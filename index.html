@@ -433,6 +433,40 @@ nav.abas button[aria-current="page"]::before { content: ""; position: absolute; 
 .campo { width: 100%; border: 2px solid var(--line); background: var(--sunken); color: var(--ink); border-radius: 10px; padding: 11px 12px; font: 600 1rem/1.4 var(--font-body); }
 textarea.campo { font: 500 .85rem/1.45 var(--font-mono); resize: vertical; }
 .campo:focus { outline: none; border-color: var(--accent); }
+/* ---------- Jornada ---------- */
+.secao-j { display: flex; flex-direction: column; gap: 6px; }
+.banner-j { background: var(--sc); color: #fff; border-radius: calc(var(--r) + 4px); padding: 14px 16px; display: flex; align-items: center; gap: 12px; box-shadow: 0 5px 0 var(--ss); margin-bottom: 14px; }
+.banner-j h2 { color: #fff; font-size: 1.3rem; }
+.eyebrow-j { font-size: .72rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; opacity: .85; }
+.banner-j .pular { background: rgba(0, 0, 0, .22); color: #fff; box-shadow: 0 3px 0 rgba(0, 0, 0, .25); flex: none; border: 2px solid rgba(255, 255, 255, .35); }
+.selo-ok { width: 38px; height: 38px; border-radius: 50%; background: rgba(255, 255, 255, .25); display: grid; place-items: center; flex: none; }
+.selo-ok svg { width: 22px; height: 22px; }
+.caminho { display: flex; flex-direction: column; align-items: center; gap: 14px; padding-bottom: 28px; }
+.no-linha { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.no { width: 72px; height: 68px; border-radius: 50%; border: 0; cursor: pointer; display: grid; place-items: center; position: relative; transition: transform .08s, box-shadow .08s; }
+.no .no-icone { width: 38px; height: 38px; display: grid; place-items: center; }
+.no .no-icone svg { width: 100%; height: 100%; }
+.no.feito { background: var(--sc); color: #fff; box-shadow: 0 6px 0 var(--ss); }
+.no.atual { background: var(--sc); color: #fff; box-shadow: 0 6px 0 var(--ss), 0 0 0 7px var(--bg), 0 0 0 11px var(--sc); animation: pulso 1.8s ease-in-out infinite; }
+.no.travado { background: var(--surface-2); color: var(--muted); box-shadow: 0 6px 0 var(--press); }
+.no.especial.travado, .no.desafio.travado { color: var(--muted); }
+.no.especial.feito, .no.especial.atual { background: #E8A33A; box-shadow: 0 6px 0 #9C6612; }
+.no.desafio { border-radius: 22px; }
+.no:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--ss); }
+.no.travado .no-icone { width: 30px; height: 30px; opacity: .8; }
+.no.feito .no-icone svg .pc, .no .no-icone > svg.pc { position: static; }
+@keyframes pulso { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+.comecar { position: absolute; bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%); background: var(--surface); color: var(--sc); border: 2px solid var(--line); font-weight: 900; font-size: .78rem; letter-spacing: .06em; text-transform: uppercase; padding: 6px 12px; border-radius: 10px; white-space: nowrap; box-shadow: 0 3px 0 var(--press); z-index: 2; }
+.comecar::after { content: ""; position: absolute; top: 100%; left: 50%; transform: translateX(-50%); border: 7px solid transparent; border-top-color: var(--surface); }
+.no-linha:has(.comecar) { margin-top: 38px; }
+.estrelas { display: inline-flex; gap: 2px; }
+.estrelas i { width: var(--t); height: var(--t); color: var(--surface-3); display: block; }
+.estrelas i.on { color: var(--gold); }
+.estrelas svg { width: 100%; height: 100%; display: block; }
+.meta-dia .anel { flex: none; }
+.no-icone.bau-aberto { width: 84px; height: 84px; color: #E8A33A; display: grid; animation: crescer .6s cubic-bezier(.3, 1.6, .5, 1) both; }
+.folha { position: fixed; left: 0; right: 0; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px)); z-index: 60; padding: 10px max(10px, env(safe-area-inset-left, 0px)) 10px max(10px, env(safe-area-inset-right, 0px)); display: flex; justify-content: center; pointer-events: none; }
+.folha-corpo { pointer-events: auto; width: 100%; max-width: 620px; background: var(--surface); color: var(--ink); border: 1px solid var(--card-border); border-radius: calc(var(--r) + 4px); padding: 16px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 -2px 0 var(--line), 0 12px 40px rgba(0, 0, 0, .45); }
 .link-mais { border: 0; background: none; color: var(--accent); font-weight: 800; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .celebra { position: relative; overflow: hidden; }
 .festa { position: absolute; inset: 0; pointer-events: none; }
@@ -497,7 +531,7 @@ textarea.campo { font: 500 .85rem/1.45 var(--font-mono); resize: vertical; }
 :root[data-tema="caderno"] .marca-app svg rect { fill: #3B2E1E; }
 :root[data-tema="caderno"] .sq .pc { filter: none; }
 
-@media (prefers-reduced-motion: reduce) { .shake, .pop, .selo-festa { animation: none; } .festa { display: none; } .progresso > i, .interruptor::after, .btn { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .shake, .pop, .selo-festa, .no.atual, .bau-aberto { animation: none; } .festa { display: none; } .progresso > i, .interruptor::after, .btn { transition: none; } }
 @media (min-width: 560px) { .temas { grid-template-columns: repeat(3, minmax(0, 1fr)); } .niveis { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 
 </style>
@@ -1429,6 +1463,8 @@ function jogar(J) {
       const d = dia(); d.jogo = (d.jogo || 0) + 1;
       ganhaXP(Math.max(5, Math.round(pts / 6))); K.salvar();
       som('fim');
+      const nota = J.total ? acertos / J.total : Math.min(1, acertos / 12);
+      setTimeout(() => K.relatar && K.relatar({ tipo: 'jogo', id: J.id, ok: J.total ? nota >= .6 : acertos >= 8, nota }), 900);
       main.innerHTML = `<div class="card pop" style="align-items:center;text-align:center;gap:10px;padding:26px 18px"><span class="eyebrow">${esc(J.nome)}</span><div class="grande-alvo">${pts}</div><p class="muted">pontos · ${acertos} acerto${acertos === 1 ? '' : 's'}${J.total ? ' de ' + J.total : ''}</p>
         ${rec ? '<span class="chip ouro">Novo recorde!</span>' : `<span class="chip">Recorde ${R.best}</span>`}${J.maxNivel > 1 ? `<span class="chip acc">Próxima rodada começa no nível ${nivel}</span>` : ''}</div>
         <div class="pilha"><button class="btn pri larg" id="dn">Jogar de novo</button><button class="btn larg" id="vt">Outros jogos</button></div>`;
@@ -2349,6 +2385,7 @@ function treinarMestre(g) {
       const M = S().mestres || (S().mestres = {});
       const rec = M[g.id] == null || pct > M[g.id];
       M[g.id] = Math.max(M[g.id] || 0, pct); ganhaXP(Math.round(pts)); K.salvar(); som('fim');
+      setTimeout(() => K.relatar && K.relatar({ tipo: 'mestre', id: g.id, ok: pct >= 40, nota: pct / 100 }), 900);
       falar('ok', `Fim: ${pct}% dos pontos`, `${pts} de ${max} pontos${rec ? ' · novo recorde!' : ''}. ${esc(g.tema)}.`);
       $('#revelar', main).outerHTML = `<button class="btn pri" id="denovo">Jogar de novo</button><button class="btn" id="outras">Outras partidas</button>`;
       $('#denovo', main).onclick = () => treinarMestre(g);
@@ -2361,7 +2398,282 @@ function treinarMestre(g) {
   }, { voltar: telaMestres });
 }
 
-return { telaImportar, telaDiagnostico, telaMestres, parsePGN, paraUci };
+return { telaImportar, telaDiagnostico, telaMestres, treinarMestre, parsePGN, paraUci };
+};
+})();
+
+/* Jornada: caminho único (estilo trilha de idiomas) que costura todas as atividades do app em ordem pedagógica.
+   Cada passo aponta para uma atividade que já existe; ao terminar, a atividade "relata" o resultado e o passo ganha 1–3 estrelas. */
+(function () {
+window.JornadaMod = function (K) {
+'use strict';
+const { X, C, tela, esc, som, hoje, ganhaXP, pecaSvg, ICON } = K;
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
+const S = () => K.S();
+
+const ICO = {
+  bau: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3.5 10h17v9.5h-17z"/><path d="M3.5 10a4 4 0 0 1 4-4h9a4 4 0 0 1 4 4"/><path d="M10 10v3.5h4V10"/></svg>',
+  trofeu: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 20h8"/></svg>',
+  importar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/></svg>',
+  cadeado: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9.5" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
+  estrela: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.6l2.8 6 6.5.7-4.9 4.4 1.4 6.4L12 16.8 6.2 20.1l1.4-6.4L2.7 9.3l6.5-.7z"/></svg>',
+};
+
+/* ---------- o caminho ---------- */
+const SECOES = [
+  { id: 's1', titulo: 'Primeiros passos', sub: 'O tabuleiro, as peças e como capturar', cor: '#3F8A2E', sombra: '#275C1B', pula: ['peca-indefesa', 'mate1'],
+    passos: [['licao', 'tabuleiro'], ['jogo', 'cor'], ['licao', 'torre'], ['licao', 'bispo'], ['licao', 'dama'], ['licao', 'rei'], ['licao', 'cavalo'], ['jogo', 'cavalo'], ['licao', 'peao'], ['licao', 'capturas'], ['bau'], ['jogo', 'livre']] },
+  { id: 's2', titulo: 'Regras e mates', sub: 'Valor das peças, xeque, mate e os primeiros golpes', cor: '#2F72B8', sombra: '#1C4D82', pula: ['mate1', 'corredor', 'peca-indefesa'],
+    passos: [['licao', 'valor'], ['jogo', 'troca'], ['licao', 'xeque'], ['licao', 'mate'], ['licao', 'especiais'], ['licao', 'corredor'], ['tema', 'mate1'], ['licao', 'beijo'], ['licao', 'escada'], ['licao', 'pastor'], ['abertura', 'e5:2'], ['partida', 1], ['bau'], ['prova', ['mate1', 'corredor', 'peca-indefesa']]] },
+  { id: 's3', titulo: 'Táticas', sub: 'Garfo, cravada, espeto e ataque descoberto', cor: '#C2561F', sombra: '#87380F', pula: ['garfo', 'cravada', 'espeto', 'mate2'],
+    passos: [['licao', 'indefesa'], ['tema', 'peca-indefesa'], ['jogo', 'solta'], ['licao', 'garfo'], ['tema', 'garfo'], ['licao', 'cravada'], ['tema', 'cravada'], ['jogo', 'conta'], ['licao', 'espeto'], ['tema', 'espeto'], ['licao', 'descoberto'], ['tema', 'ataque-descoberto'], ['licao', 'mate2'], ['tema', 'mate2'], ['jogo', 'imagine'], ['partida', 2], ['bau'], ['prova', ['garfo', 'cravada', 'espeto', 'ataque-descoberto', 'mate2']]] },
+  { id: 's4', titulo: 'Abertura e plano', sub: 'Princípios, repertório e como pensar o lance', cor: '#7C4DA8', sombra: '#53307A', pula: ['combinacao', 'captura-vantajosa', 'mate2'],
+    passos: [['licao', 'principios'], ['abertura', 'italiana:0'], ['licao', 'pensar'], ['partida', 2, { pensada: true }], ['licao', 'meiojogo'], ['mestre', 'opera'], ['abertura', 'gambito-dama:0'], ['abertura', 'caro-kann:0'], ['mestre', 'legal'], ['jogo', 'memoria'], ['tema', 'combinacao'], ['partida', 3], ['bau'], ['prova', ['combinacao', 'captura-vantajosa', 'mate2', 'garfo']]] },
+  { id: 's5', titulo: 'Finais', sub: 'Oposição, quadrado e os mates elementares', cor: '#5B6670', sombra: '#3B444C',
+    passos: [['licao', 'oposicao'], ['final', 'kpk1'], ['licao', 'quadrado'], ['final', 'quadrado'], ['final', 'casas-chave'], ['licao', 'matesbasicos'], ['final', 'krrk'], ['final', 'kqk'], ['final', 'krk'], ['bau'], ['final', 'kpk2'], ['final', 'defesa-kpk'], ['final', 'lucena'], ['final', 'philidor'], ['partida', 4]] },
+  { id: 's6', titulo: 'Rumo ao torneio', sub: 'Suas partidas reais, mestres e cálculo às cegas', cor: '#A8791A', sombra: '#73520D',
+    passos: [['importar'], ['mestre', 'reti'], ['jogo', 'cegas'], ['tema', 'mate3'], ['mestre', 'imortal'], ['partida', 5], ['jogo', 'labirinto'], ['final', 'kqkr'], ['mestre', 'sempreviva'], ['bau'], ['partida', 5, { pensada: true }], ['mestre', 'caca-rei'], ['final', 'kbnk'], ['partida', 6], ['trofeu']] },
+];
+const TODOS = [];
+SECOES.forEach(sec => sec.passos.forEach((p, i) => TODOS.push({ key: sec.id + '-' + i, sec, i, tipo: p[0], id: p[1], extra: p[2] || {} })));
+
+const TODAS_LICOES = () => C.UNIDADES.flatMap(u => u.licoes.map(l => Object.assign({ unidade: u }, l)));
+function info(n) {
+  switch (n.tipo) {
+    case 'licao': { const l = TODAS_LICOES().find(x => x.id === n.id); return { titulo: l.titulo, desc: l.resumo, rotulo: 'Lição' }; }
+    case 'tema': return { titulo: 'Puzzles: ' + (C.TEMAS[n.id] || n.id), desc: 'Resolva 5 puzzles do tema. Passa com 3 acertos.', rotulo: 'Prática' };
+    case 'jogo': { const j = K.Jogos.JOGOS.find(x => x.id === n.id); return { titulo: j.nome, desc: j.habilidade + '. Passa com 60% de acertos.', rotulo: 'Jogo de habilidade' }; }
+    case 'final': { const f = C.FINAIS.find(x => x.id === n.id); return { titulo: f.nome, desc: f.dica, rotulo: 'Final' }; }
+    case 'abertura': { const [aid, li] = n.id.split(':'); const a = C.ABERTURAS.find(x => x.id === aid); return { titulo: a.nome, desc: 'Aprenda a linha "' + a.linhas[+li].nome + '" lance por lance.', rotulo: 'Abertura' }; }
+    case 'mestre': { const g = C.MESTRES.find(x => x.id === n.id); return { titulo: g.titulo, desc: `Adivinhe os lances de ${g.lado === 'w' ? g.brancas : g.pretas}. Passa com 40% dos pontos.`, rotulo: 'Partida de mestre' }; }
+    case 'partida': { const nv = K.NIVEIS[n.id - 1]; return { titulo: `Vença o nível ${nv.n} (${nv.nome})`, desc: (n.extra.pensada ? 'Com a partida pensada ligada: checagem antes de cada lance. ' : '') + 'Partida contra o computador, com treinador.', rotulo: 'Partida' }; }
+    case 'prova': return { titulo: 'Desafio da seção', desc: 'Oito puzzles misturando os temas da seção. Passa com 6 acertos.', rotulo: 'Desafio' };
+    case 'bau': return { titulo: 'Baú de recompensa', desc: 'Abra para ganhar XP extra.', rotulo: 'Recompensa' };
+    case 'importar': return { titulo: 'Analise uma partida sua', desc: 'Importe uma partida do Chess.com ou Lichess (ou cole um PGN) e veja seus erros.', rotulo: 'Suas partidas' };
+    case 'trofeu': return { titulo: 'Troféu da Jornada', desc: 'Você percorreu o caminho inteiro.', rotulo: 'Conquista' };
+  }
+  return { titulo: '?', desc: '', rotulo: '' };
+}
+function icone(n) {
+  switch (n.tipo) {
+    case 'licao': { const l = TODAS_LICOES().find(x => x.id === n.id); const p = { u1: 'p', u2: 'k', u3: 'q', u4: null, u5: 'n', u6: 'r' }[l.unidade.id]; return p ? pecaSvg('w', p, 'classico') : ICON.taticas; }
+    case 'tema': return ICON.taticas;
+    case 'jogo': return ICON.jogos;
+    case 'final': return pecaSvg('w', 'k', 'classico');
+    case 'abertura': return ICON.livro;
+    case 'mestre': return pecaSvg('w', 'q', 'classico');
+    case 'partida': return ICON.jogar;
+    case 'prova': return ICO.trofeu;
+    case 'bau': return ICO.bau;
+    case 'importar': return ICO.importar;
+    case 'trofeu': return ICO.trofeu;
+  }
+  return '';
+}
+
+/* ---------- estado ---------- */
+function J() { const s = S(); return s.jornada || (s.jornada = { feitos: {}, ativo: null, pulos: {} }); }
+/* passos que já contam como feitos pelo que a pessoa fez fora da Jornada */
+function satisfeito(n) {
+  const s = S();
+  switch (n.tipo) {
+    case 'licao': return !!s.licoes[n.id];
+    case 'final': return !!(s.finais[n.id] && s.finais[n.id].ok);
+    case 'mestre': return ((s.mestres || {})[n.id] || 0) >= 40;
+    case 'abertura': return !!s.abert[n.id];
+    case 'importar': return Object.keys(s.importadas || {}).length > 0;
+    case 'partida': return !n.extra.pensada && s.jogos.some(j => j.nivel >= n.id && j.res === 'v');
+  }
+  return false;
+}
+const feito = n => !!J().feitos[n.key] || satisfeito(n);
+const estrelas = n => J().feitos[n.key] || (satisfeito(n) ? 1 : 0);
+function atualIdx() { const k = TODOS.findIndex(n => !feito(n)); return k < 0 ? TODOS.length : k; }
+function proximo() { const k = atualIdx(); return TODOS[k] ? { node: TODOS[k], info: info(TODOS[k]) } : null; }
+
+/* ---------- aviso flutuante (acima das abas) ---------- */
+function folha(html, botoes) {
+  fecharFolha();
+  const d = document.createElement('div');
+  d.className = 'folha pop'; d.setAttribute('role', 'dialog');
+  d.innerHTML = `<div class="folha-corpo">${html}<div class="barra-btns">${botoes.map((b, i) => `<button class="btn ${b.pri ? 'pri' : ''}" data-i="${i}">${esc(b.txt)}</button>`).join('')}</div></div>`;
+  document.body.appendChild(d);
+  $$('[data-i]', d).forEach(el => el.onclick = () => { fecharFolha(); botoes[+el.dataset.i].ir && botoes[+el.dataset.i].ir(); });
+  return d;
+}
+function fecharFolha() { $$('.folha').forEach(x => x.remove()); }
+const estrelasHtml = (n, tam) => `<span class="estrelas" style="--t:${tam || 18}px">${[1, 2, 3].map(k => `<i class="${k <= n ? 'on' : ''}">${ICO.estrela}</i>`).join('')}</span>`;
+
+/* ---------- concluir / relatar ---------- */
+function concluir(n, ok, nota) {
+  const j = J();
+  if (!ok) {
+    som('erro');
+    folha(`<b style="font-size:1.1rem">Quase lá!</b><span class="muted">${esc(info(n).titulo)}: ainda não passou. Cada tentativa conta para aprender.</span>`,
+      [{ txt: 'Tentar de novo', pri: true, ir: () => abrirNo(n) }, { txt: 'Ver a jornada', ir: telaJornada }]);
+    return;
+  }
+  const est = nota >= .95 ? 3 : nota >= .75 ? 2 : 1;
+  const antes = j.feitos[n.key] || 0;
+  j.feitos[n.key] = Math.max(antes, est);
+  j.ativo = null;
+  const d = K.dia(); d.jor = (d.jor || 0) + 1;
+  if (!antes) ganhaXP(15);
+  K.salvar(); som('certo');
+  const prox = proximo();
+  folha(`<div class="linha" style="gap:12px">${estrelasHtml(est, 26)}<div class="cresce"><b style="font-size:1.1rem">Passo concluído!</b><br><span class="muted" style="font-size:.88rem">${esc(info(n).titulo)}${antes ? '' : ' · +15 XP'}</span></div></div>`,
+    [{ txt: prox ? 'Próximo passo' : 'Ver a jornada', pri: true, ir: () => prox ? abrirNo(prox.node) : telaJornada() }, { txt: 'Ver a jornada', ir: telaJornada }]);
+}
+function relatar(ev) {
+  const j = J();
+  if (!j.ativo) return;
+  const n = TODOS.find(x => x.key === j.ativo);
+  if (!n || n.tipo !== ev.tipo) return;
+  if (n.tipo === 'partida') { if (ev.nivel < n.id || (n.extra.pensada && !ev.pensada)) return; }
+  else if (n.tipo !== 'importar' && n.id !== ev.id) return;
+  concluir(n, ev.ok, ev.nota == null ? 1 : ev.nota);
+}
+
+/* ---------- rodadas de puzzles (tema, desafio, teste de pulo) ---------- */
+function rodadaPuzzles(titulo, temas, n, precisa, aoFim) {
+  tela(titulo, main => {
+    const vistos = S().puz;
+    const pool = K.PZ().filter(p => p.themes.some(t => temas.includes(t)));
+    pool.sort((a, b) => Math.abs(a.rating - S().rating) - Math.abs(b.rating - S().rating));
+    const perto = pool.slice(0, Math.max(n * 3, 12));
+    const novos = perto.filter(p => !vistos[p.id]);
+    const base = (novos.length >= n ? novos : perto).slice().sort(() => Math.random() - .5);
+    const fila = base.slice(0, n).sort((a, b) => a.rating - b.rating);
+    let k = 0, ok = 0;
+    main.innerHTML = `<div class="linha"><div class="progresso cresce" style="height:12px"><i id="rp-bar" style="width:0%"></i></div><span class="chip ok num" id="rp-ok">0 ✓</span></div><div class="pz pilha" style="gap:12px"></div>`;
+    K.executorPuzzle($('.pz', main), { rated: true, titulo: '',
+      proximo: () => fila[k] || null,
+      aoResultado: certo => { k++; if (certo) ok++; $('#rp-bar', main).style.width = Math.round(k / fila.length * 100) + '%'; $('#rp-ok', main).textContent = ok + ' ✓'; },
+      aoAcabar: () => { main.innerHTML = `<div class="card pop" style="align-items:center;text-align:center;padding:26px"><span class="eyebrow">${esc(titulo)}</span><div class="grande-alvo">${ok}/${fila.length}</div><p class="muted">${ok >= precisa ? 'Passou!' : `Precisava de ${precisa}.`}</p></div>`; aoFim(ok >= precisa, fila.length ? ok / fila.length : 0); } });
+  }, { voltar: telaJornada });
+}
+
+/* ---------- abrir um passo ---------- */
+function abrirNo(n) {
+  fecharFolha();
+  const j = J(); j.ativo = n.key; K.salvar();
+  switch (n.tipo) {
+    case 'licao': return K.abrirLicao(n.id);
+    case 'tema': return rodadaPuzzles('Puzzles: ' + (C.TEMAS[n.id] || n.id), [n.id], 5, 3, (ok, nota) => concluir(n, ok, nota));
+    case 'prova': return rodadaPuzzles('Desafio da seção', n.id, 8, 6, (ok, nota) => concluir(n, ok, nota));
+    case 'jogo': return K.Jogos.jogar(K.Jogos.JOGOS.find(x => x.id === n.id));
+    case 'final': return K.treinarFinal(n.id);
+    case 'abertura': { const [aid, li] = n.id.split(':'); return K.treinarLinha([{ a: C.ABERTURAS.find(x => x.id === aid), i: +li }], true, telaJornada); }
+    case 'mestre': return K.Estudo.treinarMestre(C.MESTRES.find(x => x.id === n.id));
+    case 'partida': return K.iniciarPartida(n.id, !!n.extra.pensada);
+    case 'importar': return K.Estudo.telaImportar();
+    case 'bau': case 'trofeu': {
+      const xp = n.tipo === 'bau' ? 30 : 100;
+      ganhaXP(xp); som('fim');
+      tela(n.tipo === 'bau' ? 'Baú aberto!' : 'Troféu!', main => {
+        main.innerHTML = `<div class="card celebra" style="align-items:center;text-align:center;gap:12px;padding:34px 18px">${K.festa()}<span class="no-icone bau-aberto">${icone(n)}</span><h2>${n.tipo === 'bau' ? 'Recompensa!' : 'Você completou a Jornada!'}</h2><span class="chip ouro" style="font-size:1rem">+${xp} XP</span></div>`;
+      }, { voltar: telaJornada });
+      return concluir(n, true, 1);
+    }
+  }
+}
+
+/* ---------- pular seção com um teste ---------- */
+function pularSecao(sec) {
+  rodadaPuzzles('Teste: ' + sec.titulo, sec.pula, 6, 5, (ok) => {
+    if (!ok) { folha('<b>Ainda não deu para pular.</b><span class="muted">Siga pela seção: ela vai rápido para quem já sabe.</span>', [{ txt: 'Ver a jornada', pri: true, ir: telaJornada }]); return; }
+    const j = J();
+    TODOS.filter(n => n.sec === sec).forEach(n => { if (!j.feitos[n.key]) j.feitos[n.key] = 1; });
+    j.pulos[sec.id] = hoje(); K.salvar(); som('fim');
+    folha(`<b>Seção liberada!</b><span class="muted">${esc(sec.titulo)} marcada como concluída.</span>`, [{ txt: 'Ver a jornada', pri: true, ir: telaJornada }]);
+  });
+}
+
+/* ---------- cartões "para você" (revisão + reforço do diagnóstico) ---------- */
+function paraVoce() {
+  const out = [];
+  const nv = K.vencidos().length, na = K.abertVencidas().length;
+  if (nv) out.push({ ico: ICON.taticas, cor: '#b8731f', t: `Revisão: ${nv} puzzle${nv > 1 ? 's' : ''}`, s: 'O que você errou volta hoje. É o treino que mais fixa.', ir: K.revisaoPuzzles });
+  else if (na) out.push({ ico: ICON.livro, cor: '#7a4f9a', t: `Revisar ${na} linha${na > 1 ? 's' : ''} de abertura`, s: 'Repetição espaçada do seu repertório.', ir: K.revisarAberturas });
+  const imp = Object.values(S().importadas || {});
+  if (imp.length) {
+    const tipos = {}; imp.forEach(g => g.erros.forEach(e => tipos[e.tipo] = (tipos[e.tipo] || 0) + 1));
+    const top = Object.entries(tipos).sort((a, b) => b[1] - a[1])[0];
+    const R = {
+      'peca-solta': ['Reforço: peças soltas', 'Seu erro mais comum nas partidas reais.', () => K.Jogos.jogar(K.Jogos.JOGOS.find(x => x.id === 'solta'))],
+      'tatica-perdida': ['Reforço: táticas', 'Você deixa passar golpes nas suas partidas.', () => rodadaPuzzles('Reforço: táticas', ['garfo', 'cravada', 'espeto', 'ataque-descoberto', 'combinacao'], 5, 3, () => telaJornada())],
+      'mate-perdido': ['Reforço: enxergar mates', 'Havia mate nas suas partidas e passou.', () => rodadaPuzzles('Reforço: mates', ['mate1', 'mate2'], 5, 3, () => telaJornada())],
+      'permitiu-mate': ['Reforço: segurança do rei', 'Seu rei levou mates evitáveis.', () => rodadaPuzzles('Reforço: mates', ['corredor', 'mate1', 'mate2'], 5, 3, () => telaJornada())],
+      'posicional': ['Reforço: plano', 'Seus erros são de estratégia: estude mestres.', () => K.Estudo.telaMestres()],
+    }[top && top[0]];
+    if (R) out.push({ ico: ICO.importar, cor: '#2F72B8', t: R[0], s: R[1], ir: R[2] });
+  }
+  if ((S().meus || []).length && out.length < 2) out.push({ ico: ICON.taticas, cor: '#8a3b2a', t: 'Meus erros', s: `${S().meus.length} ${S().meus.length === 1 ? 'posição' : 'posições'} das suas partidas.`, ir: () => K.treinoTema('meus-erros') });
+  return out.slice(0, 2);
+}
+
+/* ---------- meta diária ---------- */
+function anelMeta(tam) {
+  const meta = S().cfg.metaXP || 50, xp = (S().dias[hoje()] || {}).xp || 0;
+  const pct = Math.min(1, xp / meta), r = 15.5, cf = 2 * Math.PI * r;
+  return `<svg class="anel" viewBox="0 0 36 36" style="width:${tam}px;height:${tam}px" role="img" aria-label="Meta do dia: ${xp} de ${meta} XP"><circle cx="18" cy="18" r="${r}" fill="none" stroke="var(--sunken)" stroke-width="4.5"/><circle cx="18" cy="18" r="${r}" fill="none" stroke="${pct >= 1 ? 'var(--gold)' : 'var(--accent)'}" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="${(cf * pct).toFixed(1)} ${cf.toFixed(1)}" transform="rotate(-90 18 18)"/></svg>`;
+}
+
+/* ---------- a tela da Jornada ---------- */
+const OFFS = [0, 52, 84, 52, 0, -52, -84, -52];
+function telaJornada() {
+  fecharFolha();
+  K.setAba('aprender');
+  tela('Aprender', main => {
+    const at = atualIdx();
+    const meta = S().cfg.metaXP || 50, xpHoje = (S().dias[hoje()] || {}).xp || 0;
+    const pv = paraVoce();
+    let h = `<div class="seg" id="ap-modo"><button aria-pressed="true">Jornada</button><button data-b="1" aria-pressed="false">Biblioteca</button></div>
+      <section class="painel meta-dia"><div class="linha" style="gap:14px">${anelMeta(58)}<div class="cresce"><b>Meta do dia</b><div class="muted" style="font-size:.86rem">${xpHoje} de ${meta} XP${xpHoje >= meta ? ' · batida!' : ''}</div></div><div style="text-align:right"><div class="fogo" style="justify-content:flex-end">${ICON.fogo}${K.sequencia()}</div><span class="muted" style="font-size:.75rem">dias seguidos</span></div></div></section>`;
+    if (pv.length) h += `<section class="secao"><header><h2>Para você hoje</h2></header>${pv.map((c, k) => `<button class="btn acao larg" data-pv="${k}"><span class="ico" style="background:${c.cor}">${c.ico}</span><span class="cresce">${esc(c.t)}<span class="sub">${esc(c.s)}</span></span></button>`).join('')}</section>`;
+    let g = 0;
+    for (const sec of SECOES) {
+      const nos = TODOS.filter(n => n.sec === sec);
+      const feitos = nos.filter(feito).length;
+      const travada = TODOS.indexOf(nos[0]) > at;
+      h += `<section class="secao-j" style="--sc:${sec.cor};--ss:${sec.sombra}"><div class="banner-j"><div class="cresce"><span class="eyebrow-j">Seção ${SECOES.indexOf(sec) + 1} · ${feitos}/${nos.length}</span><h2>${esc(sec.titulo)}</h2><span style="font-size:.86rem;opacity:.92">${esc(sec.sub)}</span></div>
+        ${sec.pula && feitos < nos.length ? `<button class="btn peq pular" data-pula="${sec.id}">${travada ? 'Já sei: pular' : 'Pular com teste'}</button>` : feitos === nos.length ? `<span class="selo-ok">${ICON.check}</span>` : ''}</div><div class="caminho">`;
+      nos.forEach((n, i) => {
+        const idx = TODOS.indexOf(n);
+        const st = feito(n) ? 'feito' : idx === at ? 'atual' : 'travado';
+        const off = OFFS[i % OFFS.length];
+        const esp = n.tipo === 'bau' || n.tipo === 'trofeu' ? ' especial' : n.tipo === 'prova' ? ' desafio' : '';
+        h += `<div class="no-linha" style="transform:translateX(${off}px)">${st === 'atual' ? '<span class="comecar">Começar</span>' : ''}<button class="no ${st}${esp}" data-no="${n.key}" aria-label="${esc(info(n).titulo)} (${st === 'feito' ? 'feito' : st === 'atual' ? 'próximo passo' : 'bloqueado'})"><span class="no-icone">${st === 'travado' && !esp ? ICO.cadeado : icone(n)}</span></button>${st === 'feito' ? estrelasHtml(estrelas(n), 14) : ''}</div>`;
+        g++;
+      });
+      h += '</div></section>';
+    }
+    main.innerHTML = h;
+    $('[data-b]', main).onclick = () => K.telaBiblioteca();
+    $$('[data-pv]', main).forEach(b => b.onclick = () => pv[+b.dataset.pv].ir());
+    $$('[data-pula]', main).forEach(b => b.onclick = () => pularSecao(SECOES.find(s => s.id === b.dataset.pula)));
+    $$('[data-no]', main).forEach(b => b.onclick = () => {
+      const n = TODOS.find(x => x.key === b.dataset.no);
+      const idx = TODOS.indexOf(n), inf = info(n);
+      const st = feito(n) ? 'feito' : idx === at ? 'atual' : 'travado';
+      folha(`<span class="eyebrow">${esc(inf.rotulo)} · ${esc(n.sec.titulo)}</span><b style="font-size:1.15rem">${esc(inf.titulo)}</b><span class="muted" style="font-size:.9rem">${esc(inf.desc)}</span>${st === 'feito' ? estrelasHtml(estrelas(n), 20) : ''}${st === 'travado' ? '<span class="muted" style="font-size:.85rem">Termine os passos anteriores para liberar.</span>' : ''}`,
+        st === 'travado' ? [{ txt: 'Ir para o passo atual', pri: true, ir: () => { const a = $('.no.atual'); if (a) a.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }]
+          : [{ txt: st === 'feito' ? 'Fazer de novo' : 'Começar', pri: true, ir: () => abrirNo(n) }, { txt: 'Fechar' }]);
+    });
+    const a = $('.no.atual', main);
+    if (a) setTimeout(() => a.scrollIntoView({ block: 'center' }), 30);
+    return fecharFolha;
+  });
+}
+
+/* meta do dia batida pela primeira vez */
+function verificarMeta(antes, depois) {
+  const meta = S().cfg.metaXP || 50;
+  if (antes < meta && depois >= meta) setTimeout(() => folha(`<div class="linha" style="gap:12px">${anelMeta(46)}<div class="cresce"><b style="font-size:1.1rem">Meta do dia batida!</b><br><span class="muted" style="font-size:.88rem">${meta} XP hoje. A sequência de dias continua.</span></div></div>`, [{ txt: 'Continuar', pri: true }]), 600);
+}
+
+return { telaJornada, relatar, proximo, abrirNo, verificarMeta, anelMeta, SECOES, TODOS, info, _feito: feito };
 };
 })();
 
@@ -2395,7 +2707,10 @@ function fmt(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padSta
 function hoje() { return fmt(new Date()); }
 function emDias(n) { const d = new Date(); d.setDate(d.getDate() + n); return fmt(d); }
 function dia() { const k = hoje(); return S.dias[k] || (S.dias[k] = { puz: 0, ok: 0, lic: 0, jog: 0, abe: 0, xp: 0 }); }
-function ganhaXP(n) { S.xp += n; dia().xp += n; }
+function ganhaXP(n) { const d = dia(), antes = d.xp; S.xp += n; d.xp += n; if (Jornada) Jornada.verificarMeta(antes, d.xp); }
+/* as atividades avisam a Jornada quando terminam; ela decide se isso conclui o passo ativo */
+let Jornada = null;
+function relatar(ev) { try { if (Jornada) Jornada.relatar(ev); } catch (e) { console.error(e); } }
 function sequencia() {
   let n = 0; const d = new Date();
   if (!S.dias[fmt(d)] || !S.dias[fmt(d)].xp) d.setDate(d.getDate() - 1);
@@ -2891,7 +3206,7 @@ function tela(titulo, render, opts) {
 function irAba(k) {
   abaAtual = k;
   if (k === 'trilha' || k === 'treinos') k = abaAtual = 'aprender';
-  ({ inicio: telaInicio, aprender: telaTrilha, taticas: telaTaticas, jogos: () => Jogos.telaJogos(), jogar: telaJogar })[k]();
+  ({ inicio: telaInicio, aprender: () => Jornada.telaJornada(), taticas: telaTaticas, jogos: () => Jogos.telaJogos(), jogar: telaJogar })[k]();
 }
 
 /* ================= INÍCIO ================= */
@@ -2957,7 +3272,9 @@ function telaInicio() {
     const total = TODAS().length, feitas = Object.keys(S.licoes).length;
     const jd = Jogos.jogoDoDia();
     const itens = [
-      { feito: d.lic > 0, t: prox ? 'Lição: ' + prox.titulo : 'Trilha completa — revise uma lição', s: prox ? prox.unidade.titulo : 'Você terminou as ' + total + ' lições', ir: () => prox ? abrirLicao(prox.id) : irAba('trilha') },
+      (() => { const pj = Jornada.proximo(); return pj
+        ? { feito: (d.jor || 0) > 0, t: 'Jornada: ' + pj.info.titulo, s: pj.node.sec.titulo + ' · ' + pj.info.rotulo, ir: () => Jornada.abrirNo(pj.node) }
+        : { feito: true, t: 'Jornada completa!', s: 'Refaça passos para ganhar mais estrelas', ir: () => irAba('aprender') }; })(),
       { feito: d.puz >= 10, t: `Resolver 10 puzzles`, s: `${Math.min(d.puz, 10)} de 10 hoje`, ir: () => treinoAdaptativo() },
       { feito: nv === 0, t: nv ? `Revisões vencidas (${nv})` : 'Revisões em dia', s: 'Puzzles errados e linhas de abertura voltam no dia certo', ir: () => vencidos().length ? revisaoPuzzles() : abertVencidas().length ? revisarAberturas() : irAba('taticas') },
       { feito: d.jog > 0, t: 'Jogar uma partida', s: 'Contra o computador, com treinador', ir: () => irAba('jogar') },
@@ -3007,7 +3324,8 @@ function telaTrilha() {
     const nva = abertVencidas().length;
     const fin = C.FINAIS.filter(f => S.finais[f.id] && S.finais[f.id].ok).length;
     const totalL = TODAS().length, feitasL = Object.keys(S.licoes).length;
-    main.innerHTML = `<div class="grade2">
+    main.innerHTML = `<div class="seg" id="ap-modo"><button data-j="1" aria-pressed="false">Jornada</button><button aria-pressed="true">Biblioteca</button></div>
+      <div class="grade2">
         <button class="card click" id="ir-abert"><span class="selo" style="width:40px;height:40px;background:rgba(122,79,154,.25);color:#C9A6E6">${ICON.livro}</span><h3>Aberturas</h3><span class="muted" style="font-size:.8rem">${nva ? `${nva} linha${nva > 1 ? 's' : ''} para revisar` : '9 aberturas com notas'}</span></button>
         <button class="card click" id="ir-finais"><span class="selo casa-ico" style="width:40px;height:40px">${pecaSvg('b', 'k')}</span><h3>Finais</h3><span class="muted" style="font-size:.8rem">${fin} de ${C.FINAIS.length} vencidos</span></button>
         <button class="card click" id="ir-mestres"><span class="selo casa-ico" style="width:40px;height:40px">${pecaSvg('w', 'q')}</span><h3>Partidas de mestres</h3><span class="muted" style="font-size:.8rem">Adivinhe o lance de Morphy, Anderssen e outros: ${C.MESTRES.length} partidas</span></button>
@@ -3023,6 +3341,7 @@ function telaTrilha() {
     $$('.licao', main).forEach(b => b.onclick = () => abrirLicao(b.dataset.id));
     $('#ir-abert', main).onclick = telaAberturas;
     $('#ir-finais', main).onclick = telaFinais;
+    $('#ap-modo [data-j]', main).onclick = () => Jornada.telaJornada();
     $('#ir-mestres', main).onclick = () => Estudo.telaMestres();
   });
 }
@@ -3125,6 +3444,7 @@ function abrirLicao(id) {
       if (fim) return; fim = true;
       const nova = !S.licoes[l.id];
       S.licoes[l.id] = hoje(); dia().lic++; ganhaXP(nova ? 30 : 10); salvar();
+      setTimeout(() => relatar({ tipo: 'licao', id: l.id, ok: true, nota: 1 }), 900);
       const prox = proximaLicao();
       main.innerHTML = `<div class="card celebra" style="align-items:center;text-align:center;gap:12px;padding:30px 18px">${festa()}<span class="selo-festa">${seloUnidade(l.unidade, true)}</span><h2>Lição concluída</h2><p class="muted">${esc(l.titulo)}</p>
         <div class="linha" style="gap:8px;justify-content:center"><span class="chip ouro" style="font-size:.95rem">+<b class="conta-xp" data-ate="${nova ? 30 : 10}">0</b> XP</span><span class="chip ouro" style="font-size:.95rem">${ICON.fogo.replace('<svg', '<svg style="width:16px;height:16px"')} ${sequencia()} dia${sequencia() === 1 ? '' : 's'}</span></div></div>
@@ -3363,6 +3683,7 @@ function partida() {
       const lances = ch.played.map(m => ch.uci(m));
       S.jogos.push({ nivel: P.nivel, cor: P.cor, res, data: hoje(), n: lances.length });
       S.partida = null; dia().jog++; ganhaXP(res === 'v' ? 40 + 10 * P.nivel : 15); salvar();
+      setTimeout(() => relatar({ tipo: 'partida', nivel: P.nivel, pensada: !!S.cfg.pensada, ok: res === 'v', nota: res === 'v' ? 1 : 0 }), 1200);
       som('fim');
       const titulo = { v: 'Você venceu!', e: 'Empate', d: 'O computador venceu' }[res];
       fb.innerHTML = `<div class="aviso ${res === 'v' ? 'ok celebra' : res === 'e' ? 'info' : 'mal'} pop">${res === 'v' ? festa() : ''}<strong>${titulo}</strong><span>${esc(motivo)}. Analise a partida: seus erros viram exercícios.</span><div class="barra-btns"><button class="btn pri peq" id="anal">Analisar partida</button><button class="btn peq" id="nova">Nova partida</button></div></div>`;
@@ -3552,6 +3873,7 @@ function analisar(J) {
         const porFase = { abertura: 0, meio: 0, final: 0 }; linhas.forEach(l => porFase[l.fase]++);
         S.importadas[J.origem.id] = Object.assign({}, J.origem, { cor: J.cor, prec, n: linhas.length, porFase, analisada: hoje(),
           erros: linhas.filter(l => l.tipo).map(l => ({ fase: l.fase, tipo: l.tipo, perda: Math.round(l.perda), san: l.san, num: l.num })) });
+        setTimeout(() => relatar({ tipo: 'importar', ok: true, nota: 1 }), 1200);
       }
       salvar();
       const conta = k => linhas.filter(l => l.cls === k).length;
@@ -3672,6 +3994,7 @@ function treinarLinha(fila, aprender, volta) {
         else if (erros === 0) { r.ok++; r.box = Math.min(r.box + 1, INTERVALOS.length); r.due = r.box >= INTERVALOS.length ? null : emDias(INTERVALOS[r.box]); }
         else { r.box = 0; r.due = emDias(1); }
         dia().abe++; ganhaXP(erros ? 5 : 15); salvar(); som('fim');
+        setTimeout(() => relatar({ tipo: 'abertura', id: a.id + ':' + i, ok: true, nota: erros ? .7 : 1 }), 700);
         fb.innerHTML = `<div class="aviso ${erros ? 'info' : 'ok'} pop"><strong>${aprender ? 'Linha vista.' : erros ? `Linha completa, com ${erros} erro${erros > 1 ? 's' : ''}.` : 'Linha perfeita!'}</strong><span>${aprender ? 'Ela volta amanhã para você jogar de memória.' : r.due ? 'Próxima revisão: ' + r.due.slice(8, 10) + '/' + r.due.slice(5, 7) + '.' : 'Linha dominada.'}</span><button class="btn pri peq" id="seg">${fila.length ? 'Próxima linha' : 'Concluir'}</button></div>`;
         $('#seg', main).onclick = proxima;
       }
@@ -3709,6 +4032,7 @@ function treinarFinal(id) {
       if (ok) { const r = S.finais[f.id] || (S.finais[f.id] = { ok: false, melhor: 999 }); r.ok = true; r.melhor = Math.min(r.melhor, n); ganhaXP(25); som('certo'); }
       else som('erro');
       salvar();
+      setTimeout(() => relatar({ tipo: 'final', id: f.id, ok, nota: ok ? (n <= f.limite * .6 ? 1 : .8) : 0 }), 900);
       fb.innerHTML = `<div class="aviso ${ok ? 'ok' : 'mal'} pop"><strong>${ok ? 'Conseguiu!' : 'Não foi desta vez.'}</strong><span>${esc(msg)}</span><button class="btn pri peq" id="denovo">Tentar de novo</button></div>`;
       $('#denovo', main).onclick = reset;
     }
@@ -3807,6 +4131,8 @@ function telaAjustes() {
         <div class="grade2" id="temas-vis">${Object.entries(TEMAS_VISUAIS).map(([k, T]) => `<button class="estilo card click${temaAt === k ? ' escolhido' : ''}" data-tema="${k}" aria-pressed="${temaAt === k}">${amostraTema(k, T)}<b>${T.nome}</b><span class="muted" style="font-size:.76rem">${T.desc}</span></button>`).join('')}</div></section>
       <section class="card"><b>Desenho das peças</b><div class="grade2" id="conj">${CONJUNTOS.map(([k, n]) => `<button class="conj card click${atual === k ? ' escolhido' : ''}" data-p="${k}" aria-pressed="${atual === k}"><span class="amostra-pecas">${['k', 'q', 'n'].map((t, i) => `<i class="${i % 2 ? 'd' : 'l'}">${pecaSvg(i === 1 ? 'b' : 'w', t, k)}</i>`).join('')}</span><b>${n}</b><span class="muted" style="font-size:.76rem">${DESC_CONJ[k]}</span></button>`).join('')}</div></section>
       <section class="card"><b>Cores do tabuleiro</b><div class="grade2" id="tabs">${tabs.map(([k, n]) => `<button class="seg-tab card click" data-t="${k}" style="flex-direction:row;align-items:center;gap:10px;padding:8px;${(S.cfg.tabuleiro || 'verde') === k ? 'outline:3px solid var(--accent)' : ''}"><span style="width:44px;flex:none" data-amostra="${k}"></span><b>${n}</b></button>`).join('')}</div></section>
+      <section class="card"><b>Meta diária de XP</b><span class="muted" style="font-size:.85rem">Quanto você quer treinar por dia. Uma lição vale cerca de 30 XP; um puzzle, 10.</span>
+        <div class="seg" id="meta">${[[20, 'Leve · 20'], [50, 'Regular · 50'], [100, 'Sério · 100'], [150, 'Intenso · 150']].map(([v, n]) => `<button data-m="${v}" aria-pressed="${(S.cfg.metaXP || 50) === v}">${n}</button>`).join('')}</div></section>
       <section class="card">${sw('som', 'Sons', 'Clique ao mover, aviso ao errar.')}${sw('coords', 'Coordenadas no tabuleiro', 'Letras e números nas bordas.')}</section>
       <section class="card texto-licao" style="font-size:.92rem"><h3>De onde vem cada técnica</h3>
         <ul><li><b>Trilha</b>: a sequência do <i>Método dos Passos</i> (Brunia &amp; van Wijgerden, Federação Holandesa): regras, mates, táticas, depois plano.</li>
@@ -3823,6 +4149,7 @@ function telaAjustes() {
     $$('[data-amostra]', main).forEach(s => { const [l, d] = CORES[s.dataset.amostra]; s.innerHTML = `<svg viewBox="0 0 4 4" style="width:44px;height:44px;border-radius:5px;display:block"><rect width="4" height="4" fill="${l}"/>${[[1, 0], [3, 0], [0, 1], [2, 1], [1, 2], [3, 2], [0, 3], [2, 3]].map(([x, y]) => `<rect x="${x}" y="${y}" width="1" height="1" fill="${d}"/>`).join('')}</svg>`; });
     $$('[data-t]', main).forEach(b => b.onclick = () => { S.cfg.tabuleiro = b.dataset.t; salvar(); aplicarTabuleiro(); telaAjustes(); });
     $$('[data-p]', main).forEach(b => b.onclick = () => { S.cfg.pecas = b.dataset.p; salvar(); telaAjustes(); });
+    $$('#meta [data-m]', main).forEach(b => b.onclick = () => { S.cfg.metaXP = +b.dataset.m; salvar(); $$('#meta [data-m]', main).forEach(x => x.setAttribute('aria-pressed', x === b)); });
     $('#apagar', main).onclick = () => {
       $('#zona', main).innerHTML = `<div class="aviso mal"><strong>Tem certeza? Não dá para desfazer.</strong><div class="barra-btns"><button class="btn peq" id="sim">Apagar</button><button class="btn pri peq" id="nao">Cancelar</button></div></div>`;
       $('#sim', main).onclick = () => { S = padrao(); salvar(); telaInicio(); };
@@ -3832,14 +4159,26 @@ function telaAjustes() {
 }
 
 const Jogos = window.JogosMod({
-  X, C, Tabuleiro, pt, esc, som, somLance, tela, irAba, ganhaXP, dia, hoje, NOME, FILES,
+  X, C, Tabuleiro, pt, esc, som, somLance, tela, irAba, ganhaXP, dia, hoje, NOME, FILES, relatar,
   S: () => S, salvar, PZ: () => PZ, telaCoord: () => telaCoord(), pzPronto: () => pzPronto && PZ.length > 0, pzCarregado, setAba: k => { abaAtual = k; },
 });
 const Estudo = window.EstudoMod({
-  X, C, Tabuleiro, tela, irAba, esc, pt, som, somLance, hoje, ganhaXP, Motor, pecaSvg, salvar, analisar,
+  X, C, Tabuleiro, tela, irAba, esc, pt, som, somLance, hoje, ganhaXP, Motor, pecaSvg, salvar, analisar, relatar,
   S: () => S, setAba: k => { abaAtual = k; }, Jogos, FASE_NOME, TIPO_ERRO,
   treinoAdaptativo: () => treinoAdaptativo(), treinoTema: t => treinoTema(t), abrirLicao: id => abrirLicao(id),
   telaAberturas: () => telaAberturas(), telaFinais: () => telaFinais(),
+});
+function iniciarPartida(nivel, pensada) {
+  S.cfg.nivel = nivel; if (pensada) S.cfg.pensada = true;
+  const cor = S.cfg.cor === '?' ? (Math.random() < .5 ? 'w' : 'b') : S.cfg.cor;
+  S.partida = { nivel, cor, lances: [], ini: X.START }; salvar(); partida();
+}
+Jornada = window.JornadaMod({
+  X, C, tela, esc, som, hoje, ganhaXP, pecaSvg, ICON, Jogos, Estudo, NIVEIS, festa, dia, salvar, sequencia,
+  S: () => S, PZ: () => PZ, setAba: k => { abaAtual = k; }, executorPuzzle,
+  abrirLicao: id => abrirLicao(id), treinarFinal: id => treinarFinal(id), treinarLinha: (f, ap, v) => treinarLinha(f, ap, v),
+  iniciarPartida, vencidos, abertVencidas, revisaoPuzzles: () => revisaoPuzzles(), revisarAberturas: () => revisarAberturas(),
+  treinoTema: t => treinoTema(t), telaBiblioteca: () => telaTrilha(),
 });
 aplicarTabuleiro();
 irAba('inicio');
