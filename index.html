@@ -169,6 +169,15 @@
   color-scheme: light;
 }
 
+/* ---------- preferências do usuário (Configurações) ---------- */
+:root[data-fonte="p"] { font-size: 93.75%; --tam-corpo: 14.5px; }
+:root[data-fonte="g"] { font-size: 112.5%; --tam-corpo: 17.5px; }
+:root[data-fonte="gg"] { font-size: 125%; --tam-corpo: 19.5px; }
+:root[data-movimento="reduzido"] *, :root[data-movimento="reduzido"] *::before, :root[data-movimento="reduzido"] *::after { animation: none !important; transition: none !important; }
+:root[data-movimento="reduzido"] .festa { display: none; }
+:root[data-tabgrande="1"] .tab-wrap { width: min(100%, 76vh, 680px); }
+:root[data-tabgrande="1"] main { padding-left: max(6px, env(safe-area-inset-left, 0px)); padding-right: max(6px, env(safe-area-inset-right, 0px)); }
+
 * { box-sizing: border-box; }
 html, body { height: 100%; }
 body { margin: 0; background: var(--body-bg); color: var(--ink); font: 500 var(--tam-corpo)/1.55 var(--font-body); -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
@@ -199,6 +208,17 @@ b, strong { font-weight: 800; }
 main { flex: 1; overflow-y: auto; overflow-x: hidden; padding-block: 12px 28px; padding-left: max(12px, env(safe-area-inset-left, 0px)); padding-right: max(12px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 14px; }
 main > * { flex-shrink: 0; }
 
+.engrenagem { width: 36px; height: 36px; border: 0; border-radius: 9px; background: var(--surface-2); color: var(--ink); display: grid; place-items: center; cursor: pointer; flex: none; box-shadow: 0 3px 0 var(--press); }
+.engrenagem svg { width: 21px; height: 21px; }
+.engrenagem:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--press); }
+.atalhos-cfg { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 6px; scrollbar-width: none; }
+.atalhos-cfg a { flex: none; text-decoration: none; color: var(--ink); background: var(--surface-2); border-radius: 999px; padding: 7px 14px; font-weight: 800; font-size: .85rem; box-shadow: 0 2px 0 var(--press); }
+.cfg-secao { scroll-margin-top: 8px; }
+.ico-cfg { width: 30px; height: 30px; border-radius: 8px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; flex: none; }
+.ico-cfg svg { width: 20px; height: 20px; position: static; }
+.seg.seg-cfg { grid-auto-flow: row; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); }
+.sobre-cfg summary { cursor: pointer; list-style-position: inside; }
+.previa-cfg .mini { box-shadow: 0 3px 10px rgba(0, 0, 0, .35); }
 .perfil-btn { width: 36px; height: 36px; border: 0; padding: 2px; cursor: pointer; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .14), 0 0 0 2px var(--accent); border-radius: 9px; }
 .perfil-btn svg { width: 30px; height: 30px; }
 nav.abas { display: grid; grid-template-columns: repeat(5, 1fr); background: var(--nav-bg); border-top: 1px solid var(--nav-line); padding-bottom: env(safe-area-inset-bottom, 0px); padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
@@ -2723,6 +2743,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function pt(san) {
+  if (S.cfg.notacao === 'int') return san;
   return san.replace(/^[KQRBN]/, c => ({ K: 'R', Q: 'D', R: 'T', B: 'B', N: 'C' }[c])).replace(/=([QRBN])/, (_, c) => '=' + ({ Q: 'D', R: 'T', B: 'B', N: 'C' }[c]));
 }
 function sanDe(fen, uci) { const c = new Chess(fen); const m = c.find(uci); return m ? pt(c.san(m)) : uci; }
@@ -2747,6 +2768,7 @@ const ICON = {
   jogos: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="8.5" cy="8.5" r="1.3" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.3" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.3" fill="currentColor"/></svg>',
   treinos: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>',
   fogo: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#F2B641" d="M12.5 2.5c.6 3.2-1.2 4.9-2.8 6.6C8 10.9 6.5 12.7 6.5 15.4A5.6 5.6 0 0 0 12 21a5.6 5.6 0 0 0 5.5-5.6c0-2.3-1-4-2-5.2-.3 1.3-1 2.3-2 2.7.6-3.6-.1-7.4-1-10.4z"/><path fill="#FFE1A0" d="M12 21a3 3 0 0 1-3-3.1c0-1.8 1.4-2.8 2.3-4 .3 1.1.9 1.7 1.6 1.9a2.8 2.8 0 0 1 2.1 2.6A3 3 0 0 1 12 21z"/></svg>',
+  engrenagem: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M10.3 3h3.4l.5 2.4a7 7 0 0 1 1.7 1l2.3-.8 1.7 2.9-1.8 1.6a7 7 0 0 1 0 2l1.8 1.6-1.7 2.9-2.3-.8a7 7 0 0 1-1.7 1l-.5 2.4h-3.4l-.5-2.4a7 7 0 0 1-1.7-1l-2.3.8-1.7-2.9 1.8-1.6a7 7 0 0 1 0-2L4.1 9.5l1.7-2.9 2.3.8a7 7 0 0 1 1.7-1z"/><circle cx="12" cy="12" r="2.8"/></svg>',
   livro: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5.5C6.5 4 9.5 4 12 5.5v14C9.5 18 6.5 18 4 19.5z"/><path d="M20 5.5C17.5 4 14.5 4 12 5.5v14c2.5-1.5 5.5-1.5 8 0z"/></svg>',
   estrela: '<svg class="estrela" viewBox="0 0 24 24"><path fill="#E8B23A" stroke="#8A5B0E" stroke-width="1.2" d="M12 2.6l2.8 6 6.5.7-4.9 4.4 1.4 6.4L12 16.8 6.2 20.1l1.4-6.4L2.7 9.3l6.5-.7z"/></svg>',
 };
@@ -2837,6 +2859,9 @@ function aplicarTabuleiro() {
     const r = document.documentElement;
     r.dataset.tab = S.cfg.tabuleiro || 'verde';
     r.dataset.tema = S.cfg.tema || 'clube';
+    r.dataset.fonte = S.cfg.fonte || 'm';
+    r.dataset.movimento = S.cfg.menosMov ? 'reduzido' : 'normal';
+    r.dataset.tabgrande = S.cfg.tabGrande ? '1' : '0';
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.content = TEMAS_VISUAIS[S.cfg.tema || 'clube'].amostra.bg;
   } catch (e) {}
@@ -2845,6 +2870,7 @@ function aplicarTabuleiro() {
 /* ---------- som ---------- */
 let audio = null;
 function som(tipo) {
+  if (tipo === 'erro' && S.cfg.vibrar !== false && navigator.vibrate) try { navigator.vibrate(60); } catch (e) {}
   if (!S.cfg.som) return;
   try {
     audio = audio || new (window.AudioContext || window.webkitAudioContext)();
@@ -2857,7 +2883,6 @@ function som(tipo) {
     o.connect(g); g.connect(audio.destination); o.start(); o.stop(audio.currentTime + 0.3);
     if (tipo === 'certo') { const o2 = audio.createOscillator(), g2 = audio.createGain(); o2.frequency.value = 1010; o2.type = 'triangle'; g2.gain.setValueAtTime(0.0001, audio.currentTime + .09); g2.gain.exponentialRampToValueAtTime(0.14, audio.currentTime + .1); g2.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + .32); o2.connect(g2); g2.connect(audio.destination); o2.start(audio.currentTime + .09); o2.stop(audio.currentTime + .4); }
   } catch (e) {}
-  if (tipo === 'erro' && navigator.vibrate) try { navigator.vibrate(60); } catch (e) {}
 }
 function somLance(m) { som(m && m.captured ? 'captura' : 'lance'); }
 
@@ -2924,7 +2949,7 @@ class Tabuleiro {
       const nm = this.nomeDe(i), d = this.sqs[i];
       const fi = FILES.indexOf(nm[0]), ri = +nm[1] - 1;
       let cls = 'sq ' + ((fi + ri) % 2 === 0 ? 'd' : 'l');
-      if (this.ult && (this.ult[0] === nm || this.ult[1] === nm)) cls += ' ult';
+      if (this.ult && S.cfg.ultimo !== false && (this.ult[0] === nm || this.ult[1] === nm)) cls += ' ult';
       if (this.sel === nm) cls += ' sel';
       if (xq === nm) cls += ' xq';
       if (this.marcas.includes(nm)) cls += ' marc';
@@ -2936,7 +2961,7 @@ class Tabuleiro {
       if (p) html += pecaSvg(p.color, p.type);
       if (this.estrelas.includes(nm) && !(p && p.color === 'w' && this.o.coleta)) html += ICON.estrela;
       const a = alvos.find(x => x.to === nm);
-      if (a) html += p ? '<i class="anel"></i>' : '<i class="ponto"></i>';
+      if (a && (S.cfg.dicas !== false || this.o.coleta)) html += p ? '<i class="anel"></i>' : '<i class="ponto"></i>';
       if (coords) {
         if (i % 8 === 0) html += `<span class="coord r">${nm[1]}</span>`;
         if (i >= 56) html += `<span class="coord f">${nm[0]}</span>`;
@@ -3014,7 +3039,10 @@ class Tabuleiro {
   _tentar(from, to) {
     const opts = this.alvos(from).filter(a => a.to === to);
     this.sel = null;
-    if (opts.some(a => a.promo)) { this._promo(from, to); return; }
+    if (opts.some(a => a.promo)) {
+      if (S.cfg.autoDama) { this.render(); this.o.aoMover && this.o.aoMover({ from, to, promo: 'q' }); return; }
+      this._promo(from, to); return;
+    }
     this.render();
     this.o.aoMover && this.o.aoMover({ from, to, promo: 0 });
   }
@@ -3191,11 +3219,12 @@ function tela(titulo, render, opts) {
   const cab = opts.marca
     ? `<div class="marca-app">${LOGO}<span>Xadrez de <em>Bolso</em></span></div>`
     : `${voltar ? `<button class="voltar" aria-label="Voltar">${ICON.voltar}</button>` : ''}<h1>${esc(titulo)}</h1>`;
-  const fogo = voltar ? '' : `<span class="fogo" title="Dias seguidos de treino">${ICON.fogo}${sequencia()}</span><button class="perfil-btn casa-ico" id="perfil-btn" aria-label="Seu perfil">${pecaSvg('w', classe(S.rating).peca)}</button>`;
+  const fogo = voltar ? '' : `<span class="fogo" title="Dias seguidos de treino">${ICON.fogo}${sequencia()}</span><button class="engrenagem" id="cfg-btn" aria-label="Configurações" title="Configurações">${ICON.engrenagem}</button><button class="perfil-btn casa-ico" id="perfil-btn" aria-label="Seu perfil">${pecaSvg('w', classe(S.rating).peca)}</button>`;
   app.innerHTML = `<header class="topbar">${cab}${opts.extra || ''}${fogo}</header><main></main>
     <nav class="abas" aria-label="Seções">${[['inicio', 'Início', ICON.inicio], ['aprender', 'Aprender', ICON.livro], ['taticas', 'Táticas', ICON.taticas], ['jogos', 'Jogos', ICON.jogos], ['jogar', 'Jogar', ICON.jogar]].map(([k, n, ic]) =>
       `<button data-aba="${k}" ${k === abaAtual ? 'aria-current="page"' : ''}>${ic}<span>${n}</span></button>`).join('')}</nav>`;
   const pf = $('#perfil-btn', app); if (pf) pf.onclick = telaPerfil;
+  const cg = $('#cfg-btn', app); if (cg) cg.onclick = () => telaAjustes();
   if (voltar) $('.voltar', app).onclick = voltar;
   $$('nav.abas button', app).forEach(b => b.onclick = () => irAba(b.dataset.aba));
   const main = $('main', app);
@@ -3913,7 +3942,7 @@ function telaPerfil() {
         <span class="muted" style="font-size:.88rem">${cl.prox ? `Rating ${S.rating}. Faltam ${cl.falta} pontos para chegar a ${cl.prox}.` : `Rating ${S.rating}. Você está na classe máxima.`}</span></section>
       <div class="pilha">
         <button class="card click" data-k="prog"><h3>Progresso</h3><span class="muted" style="font-size:.88rem">Rating, temas fortes e fracos, partidas por nível, recordes.</span></button>
-        <button class="card click" data-k="ajustes"><h3>Peças, tabuleiro e ajustes</h3><span class="muted" style="font-size:.88rem">Escolha o desenho das peças e as cores do tabuleiro. Sons e método.</span></button>
+        <button class="card click" data-k="ajustes"><h3>Configurações</h3><span class="muted" style="font-size:.88rem">Tema, peças, tabuleiro, tamanho do texto, notação, sons e backup.</span></button>
       </div>`;
     $$('[data-k]', main).forEach(b => b.onclick = () => ({ prog: telaProgresso, ajustes: telaAjustes })[b.dataset.k]());
   }, { voltar: () => irAba(abaAtual) });
@@ -4120,42 +4149,106 @@ function telaProgresso() {
   }, { voltar: voltaPerfil });
 }
 
-function telaAjustes() {
-  tela('Ajustes e método', main => {
-    const sw = (k, t, s) => `<div class="troca"><div><b>${t}</b><br><span class="muted" style="font-size:.85rem">${s}</span></div><button class="interruptor" data-cfg="${k}" aria-pressed="${!!S.cfg[k]}" aria-label="${t}"></button></div>`;
+/* opções booleanas cujo padrão é "ligado" */
+const PADRAO_LIGADO = { dicas: true, ultimo: true, vibrar: true };
+const cfgOn = k => S.cfg[k] == null ? !!PADRAO_LIGADO[k] : !!S.cfg[k];
+function telaAjustes(rolagem) {
+  tela('Configurações', main => {
+    const sw = (k, t, s) => `<div class="troca"><div><b>${t}</b><br><span class="muted" style="font-size:.85rem">${s}</span></div><button class="interruptor" data-cfg="${k}" aria-pressed="${cfgOn(k)}" aria-label="${t}"></button></div>`;
+    const seg = (id, attr, ops, atual) => `<div class="seg seg-cfg" id="${id}">${ops.map(([v, n]) => `<button data-${attr}="${v}" aria-pressed="${String(atual) === String(v)}">${n}</button>`).join('')}</div>`;
+    const T0 = TEMAS_VISUAIS[S.cfg.tema || 'clube'];
+    const conjNome = (CONJUNTOS.find(c => c[0] === (S.cfg.pecas || 'classico')) || [])[1];
+    const PREVIA = 'r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 6 5';
+    const secao = (titulo, ico, corpo, id) => `<section class="secao cfg-secao" id="${id}"><header><h2 class="linha" style="gap:8px"><span class="ico-cfg">${ico}</span>${titulo}</h2></header>${corpo}</section>`;
     const tabs = [['verde', 'Verde'], ['madeira', 'Madeira'], ['marrom', 'Marrom'], ['azul', 'Azul'], ['poster', 'Pôster'], ['rabisco', 'Nanquim'], ['caderno', 'Pergaminho']];
     const atual = S.cfg.pecas || 'classico';
     const temaAt = S.cfg.tema || 'clube';
     const amostraTema = (k, T) => { const a = T.amostra; return `<span class="amostra-tema" style="background:${a.bg}"><span class="t-tab">${[['w', 'k', a.l], ['b', 'q', a.d], ['b', 'n', a.d], ['w', 'p', a.l]].map(([c, t, f]) => `<i style="background:${f}">${pecaSvg(c, t, T.pecas)}</i>`).join('')}</span><span class="t-lado" style="color:${a.ink}"><b style="font-family:'${a.fonte}',sans-serif;font-weight:${a.fonte === 'Nunito' ? 900 : 400}">Aa</b><span style="background:${a.painel}"></span><span style="background:${a.btn}"></span></span></span>`; };
-    main.innerHTML = `<section class="card"><b>Tema visual</b><span class="muted" style="font-size:.85rem">Muda cores, letras, tabuleiro e peças do app inteiro. Depois dá para trocar peças e tabuleiro à parte.</span>
-        <div class="grade2" id="temas-vis">${Object.entries(TEMAS_VISUAIS).map(([k, T]) => `<button class="estilo card click${temaAt === k ? ' escolhido' : ''}" data-tema="${k}" aria-pressed="${temaAt === k}">${amostraTema(k, T)}<b>${T.nome}</b><span class="muted" style="font-size:.76rem">${T.desc}</span></button>`).join('')}</div></section>
-      <section class="card"><b>Desenho das peças</b><div class="grade2" id="conj">${CONJUNTOS.map(([k, n]) => `<button class="conj card click${atual === k ? ' escolhido' : ''}" data-p="${k}" aria-pressed="${atual === k}"><span class="amostra-pecas">${['k', 'q', 'n'].map((t, i) => `<i class="${i % 2 ? 'd' : 'l'}">${pecaSvg(i === 1 ? 'b' : 'w', t, k)}</i>`).join('')}</span><b>${n}</b><span class="muted" style="font-size:.76rem">${DESC_CONJ[k]}</span></button>`).join('')}</div></section>
-      <section class="card"><b>Cores do tabuleiro</b><div class="grade2" id="tabs">${tabs.map(([k, n]) => `<button class="seg-tab card click" data-t="${k}" style="flex-direction:row;align-items:center;gap:10px;padding:8px;${(S.cfg.tabuleiro || 'verde') === k ? 'outline:3px solid var(--accent)' : ''}"><span style="width:44px;flex:none" data-amostra="${k}"></span><b>${n}</b></button>`).join('')}</div></section>
-      <section class="card"><b>Meta diária de XP</b><span class="muted" style="font-size:.85rem">Quanto você quer treinar por dia. Uma lição vale cerca de 30 XP; um puzzle, 10.</span>
-        <div class="seg" id="meta">${[[20, 'Leve · 20'], [50, 'Regular · 50'], [100, 'Sério · 100'], [150, 'Intenso · 150']].map(([v, n]) => `<button data-m="${v}" aria-pressed="${(S.cfg.metaXP || 50) === v}">${n}</button>`).join('')}</div></section>
-      <section class="card">${sw('som', 'Sons', 'Clique ao mover, aviso ao errar.')}${sw('coords', 'Coordenadas no tabuleiro', 'Letras e números nas bordas.')}</section>
-      <section class="card texto-licao" style="font-size:.92rem"><h3>De onde vem cada técnica</h3>
+    main.innerHTML = `
+      <section class="painel previa-cfg"><div class="linha" style="gap:14px;align-items:center"><div style="width:42%;flex:none">${miniTab(PREVIA)}</div><div class="cresce" style="display:flex;flex-direction:column;gap:6px"><span class="eyebrow">Como está agora</span><b style="font-family:var(--font-display);font-weight:var(--peso-titulo);font-size:1.15rem">Tema ${esc(T0.nome)}</b><span class="muted" style="font-size:.85rem">Peças ${esc(conjNome)} · tabuleiro ${esc((tabs.find(t => t[0] === (S.cfg.tabuleiro || 'verde')) || [])[1])}</span><span class="mono" style="font-size:.85rem">${esc(pt('Nf3'))} · ${esc(pt('Qxd8+'))} · ${esc(pt('O-O'))}</span><button class="btn peq" id="cfg-padrao">Voltar ao visual padrão</button></div></div></section>
+      <nav class="atalhos-cfg" aria-label="Seções das configurações">${[['c-ap', 'Aparência'], ['c-tab', 'Tabuleiro'], ['c-part', 'Partidas'], ['c-tr', 'Treino'], ['c-som', 'Som'], ['c-dados', 'Dados']].map(([id, n]) => `<a href="#${id}" data-ir="${id}">${n}</a>`).join('')}</nav>
+      ${secao('Aparência', ICON.treinos, `
+        <section class="card"><b>Tema visual</b><span class="muted" style="font-size:.85rem">Muda cores, letras, tabuleiro e peças do app inteiro. Depois dá para trocar peças e tabuleiro à parte.</span>
+          <div class="grade2" id="temas-vis">${Object.entries(TEMAS_VISUAIS).map(([k, T]) => `<button class="estilo card click${temaAt === k ? ' escolhido' : ''}" data-tema="${k}" aria-pressed="${temaAt === k}">${amostraTema(k, T)}<b>${T.nome}</b><span class="muted" style="font-size:.76rem">${T.desc}</span></button>`).join('')}</div></section>
+        <section class="card"><b>Desenho das peças</b><div class="grade2" id="conj">${CONJUNTOS.map(([k, n]) => `<button class="conj card click${atual === k ? ' escolhido' : ''}" data-p="${k}" aria-pressed="${atual === k}"><span class="amostra-pecas">${['k', 'q', 'n'].map((t, i) => `<i class="${i % 2 ? 'd' : 'l'}">${pecaSvg(i === 1 ? 'b' : 'w', t, k)}</i>`).join('')}</span><b>${n}</b><span class="muted" style="font-size:.76rem">${DESC_CONJ[k]}</span></button>`).join('')}</div></section>
+        <section class="card"><b>Cores do tabuleiro</b><div class="grade2" id="tabs">${tabs.map(([k, n]) => `<button class="seg-tab card click" data-t="${k}" style="flex-direction:row;align-items:center;gap:10px;padding:8px;${(S.cfg.tabuleiro || 'verde') === k ? 'outline:3px solid var(--accent)' : ''}"><span style="width:44px;flex:none" data-amostra="${k}"></span><b>${n}</b></button>`).join('')}</div></section>
+        <section class="card"><b>Tamanho do texto</b><span class="muted" style="font-size:.85rem">Aumenta letras e botões em todo o app.</span>
+          ${seg('fonte', 'fonte', [['p', 'Menor'], ['m', 'Normal'], ['g', 'Grande'], ['gg', 'Enorme']], S.cfg.fonte || 'm')}
+          ${sw('tabGrande', 'Tabuleiro maior', 'Ocupa mais altura da tela nas partidas e puzzles.')}
+          ${sw('menosMov', 'Reduzir animações', 'Desliga pulos, confetes e transições.')}</section>`, 'c-ap')}
+      ${secao('Tabuleiro e lances', pecaSvg('w', 'n', 'classico'), `<section class="card">
+          ${sw('coords', 'Coordenadas', 'Letras e números nas bordas do tabuleiro.')}
+          ${sw('dicas', 'Mostrar lances possíveis', 'Pontinhos nas casas para onde a peça selecionada pode ir.')}
+          ${sw('ultimo', 'Destacar o último lance', 'Pinta a casa de saída e a de chegada.')}
+          ${sw('autoDama', 'Promover direto para Dama', 'Pula a escolha de peça na promoção.')}
+          <div class="pilha" style="gap:6px;border-top:1px solid var(--line);padding-top:10px"><b>Notação dos lances</b><span class="muted" style="font-size:.85rem">Português é o padrão dos livros brasileiros; a internacional é a do Chess.com e do Lichess.</span>
+          ${seg('notacao', 'not', [['pt', 'Português (C, B, T, D, R)'], ['int', 'Internacional (N, B, R, Q, K)']], S.cfg.notacao || 'pt')}</div></section>`, 'c-tab')}
+      ${secao('Partidas', ICON.jogar, `<section class="card">
+          <b>Adversário padrão</b>${seg('nivel-p', 'niv', NIVEIS.map(n => [n.n, n.nome]), S.cfg.nivel)}
+          <b>Suas peças</b>${seg('cor-p', 'corp', [['w', 'Brancas'], ['b', 'Pretas'], ['?', 'Sorteio']], S.cfg.cor)}
+          ${sw('treinador', 'Treinador', 'Avisa quando seu lance perde material e deixa desfazer.')}
+          ${sw('pensada', 'Partida pensada', 'Checagem de perigo e oportunidade antes de cada lance.')}</section>`, 'c-part')}
+      ${secao('Treino', ICON.taticas, `<section class="card"><b>Meta diária de XP</b><span class="muted" style="font-size:.85rem">Quanto você quer treinar por dia. Uma lição vale cerca de 30 XP; um puzzle, 10.</span>
+          <div class="seg" id="meta">${[[20, 'Leve · 20'], [50, 'Regular · 50'], [100, 'Sério · 100'], [150, 'Intenso · 150']].map(([v, n]) => `<button data-m="${v}" aria-pressed="${(S.cfg.metaXP || 50) === v}">${n}</button>`).join('')}</div></section>`, 'c-tr')}
+      ${secao('Som e toque', ICON.fogo, `<section class="card">${sw('som', 'Sons', 'Clique ao mover, aviso ao errar.')}${sw('vibrar', 'Vibração', 'O celular vibra de leve quando você erra.')}</section>`, 'c-som')}
+      ${secao('Seus dados', ICON.livro, `<section class="card"><b>Fazer backup do progresso</b><span class="muted" style="font-size:.85rem">Seu progresso fica só neste aparelho. Guarde uma cópia antes de trocar de celular ou limpar o navegador.</span>
+          <div class="barra-btns"><button class="btn peq" id="bk-copiar">Copiar backup</button><button class="btn peq" id="bk-baixar">Baixar arquivo</button></div><div id="bk-st"></div></section>
+        <section class="card"><b>Restaurar um backup</b><span class="muted" style="font-size:.85rem">Cole aqui o texto do backup (ou escolha o arquivo).</span>
+          <textarea id="bk-txt" class="campo" rows="3" placeholder='{"xp": ...}'></textarea><input type="file" id="bk-arq" accept=".json,application/json" class="campo" style="padding:8px">
+          <button class="btn peq" id="bk-restaurar">Restaurar</button><div id="bk-rst"></div></section>
+        <section class="card"><h3>Apagar progresso</h3><p class="muted" style="font-size:.88rem">Zera lições, rating, revisões e partidas deste aparelho.</p><div id="zona"><button class="btn peq" id="apagar">Apagar tudo</button></div></section>`, 'c-dados')}
+      <details class="card sobre-cfg"><summary><b>De onde vem cada técnica</b></summary><div class="texto-licao" style="font-size:.92rem;margin-top:8px">
         <ul><li><b>Trilha</b>: a sequência do <i>Método dos Passos</i> (Brunia &amp; van Wijgerden, Federação Holandesa): regras, mates, táticas, depois plano.</li>
         <li><b>Recolher estrelas</b>: exercício de movimento das peças, como na área "Aprender" do Lichess.</li>
         <li><b>Revisão espaçada</b>: os erros voltam em 1, 3, 7, 16 e 35 dias, como no MoveTrainer do Chessable e no Anki.</li>
         <li><b>Pica-pau</b>: o <i>Woodpecker Method</i> (Smith &amp; Tikkanen) — repetir um conjunto em ciclos mais rápidos.</li>
         <li><b>Relâmpago</b>: corrida contra o relógio, no estilo Puzzle Rush/Storm.</li>
         <li><b>Treinador e análise</b>: avisos de lance perdedor e erros que viram exercício, como os coaches dos apps atuais.</li></ul>
-        <p class="muted">Os puzzles foram gerados pelo motor do próprio app: ele jogou milhares de partidas contra si mesmo e guardou as posições com um único lance vencedor.</p></section>
-      <section class="card"><h3>Apagar progresso</h3><p class="muted" style="font-size:.88rem">Zera lições, rating, revisões e partidas deste aparelho.</p><div id="zona"><button class="btn peq" id="apagar">Apagar tudo</button></div></section>`;
-    $$('[data-cfg]', main).forEach(b => b.onclick = () => { const k = b.dataset.cfg; S.cfg[k] = !S.cfg[k]; salvar(); b.setAttribute('aria-pressed', S.cfg[k]); });
+        <p class="muted">Os puzzles foram gerados pelo motor do próprio app: ele jogou milhares de partidas contra si mesmo e guardou as posições com um único lance vencedor.</p></div></details>`;
+    const redesenhar = () => telaAjustes(main.scrollTop);
+    $$('[data-cfg]', main).forEach(b => b.onclick = () => { const k = b.dataset.cfg; S.cfg[k] = !cfgOn(k); salvar(); b.setAttribute('aria-pressed', S.cfg[k]); aplicarTabuleiro(); });
+    $$('[data-ir]', main).forEach(a => a.onclick = e => { e.preventDefault(); const alvo = $('#' + a.dataset.ir, main); if (alvo) alvo.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    $$('#fonte [data-fonte]', main).forEach(b => b.onclick = () => { S.cfg.fonte = b.dataset.fonte; salvar(); aplicarTabuleiro(); redesenhar(); });
+    $$('#notacao [data-not]', main).forEach(b => b.onclick = () => { S.cfg.notacao = b.dataset.not; salvar(); redesenhar(); });
+    $$('#nivel-p [data-niv]', main).forEach(b => b.onclick = () => { S.cfg.nivel = +b.dataset.niv; salvar(); $$('#nivel-p button', main).forEach(x => x.setAttribute('aria-pressed', x === b)); });
+    $$('#cor-p [data-corp]', main).forEach(b => b.onclick = () => { S.cfg.cor = b.dataset.corp; salvar(); $$('#cor-p button', main).forEach(x => x.setAttribute('aria-pressed', x === b)); });
+    $('#cfg-padrao', main).onclick = () => { Object.assign(S.cfg, { tema: 'clube', tabuleiro: 'verde', pecas: 'classico', fonte: 'm', tabGrande: false, menosMov: false }); salvar(); aplicarTabuleiro(); redesenhar(); };
+    /* backup */
+    const backup = () => JSON.stringify(Object.assign({ app: 'xadrez-de-bolso', versao: 1, exportado: hoje() }, S));
+    $('#bk-copiar', main).onclick = () => {
+      const txt = backup(), st = $('#bk-st', main);
+      const mostrar = () => { st.innerHTML = `<textarea class="campo" rows="3" readonly>${esc(txt)}</textarea><span class="muted" style="font-size:.82rem">Selecione o texto acima e copie.</span>`; const ta = $('textarea', st); ta.focus(); ta.select(); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(() => { st.innerHTML = `<div class="aviso ok pop"><strong>Backup copiado.</strong><span>Cole numa nota, e-mail para você mesmo ou no Drive (${Math.round(txt.length / 1024)} KB).</span></div>`; }).catch(mostrar);
+      else mostrar();
+    };
+    $('#bk-baixar', main).onclick = () => {
+      const blob = new Blob([backup()], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `xadrez-de-bolso-backup-${hoje()}.json`;
+      document.body.appendChild(a); a.click(); a.remove();
+      $('#bk-st', main).innerHTML = '<span class="muted" style="font-size:.82rem">Se o download não começar (dentro do Claude ele é bloqueado), use "Copiar backup".</span>';
+    };
+    $('#bk-arq', main).onchange = e => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { $('#bk-txt', main).value = r.result; }; r.readAsText(f); };
+    $('#bk-restaurar', main).onclick = () => {
+      const st = $('#bk-rst', main);
+      let obj = null; try { obj = JSON.parse($('#bk-txt', main).value); } catch (e) {}
+      if (!obj || typeof obj.xp !== 'number' || !obj.cfg) { st.innerHTML = '<div class="aviso mal"><strong>Esse texto não é um backup do app.</strong><span>Copie de novo o backup completo, começando por {.</span></div>'; return; }
+      st.innerHTML = `<div class="aviso ouro"><strong>Substituir o progresso deste aparelho?</strong><span>Backup de ${esc(obj.exportado || 'data desconhecida')}: ${obj.xp} XP, rating ${obj.rating}, ${Object.keys(obj.licoes || {}).length} ${Object.keys(obj.licoes || {}).length === 1 ? 'lição' : 'lições'}. O progresso atual será trocado por ele.</span><div class="barra-btns"><button class="btn pri peq" id="bk-sim">Restaurar</button><button class="btn peq" id="bk-nao">Cancelar</button></div></div>`;
+      $('#bk-nao', main).onclick = () => { st.innerHTML = ''; };
+      $('#bk-sim', main).onclick = () => { delete obj.app; delete obj.versao; delete obj.exportado; const d = padrao(); S = Object.assign(d, obj, { cfg: Object.assign(d.cfg, obj.cfg) }); salvar(); aplicarTabuleiro(); telaInicio(); };
+    };
+    if (rolagem) setTimeout(() => { main.scrollTop = rolagem; }, 0);
     const CORES = { verde: ['#EBECD0', '#739552'], madeira: ['#F0D9B5', '#B58863'], marrom: ['#EDD6B0', '#B88762'], azul: ['#DEE3E6', '#8CA2AD'], poster: ['#F6EBD3', '#2E3560'], rabisco: ['#FFFFFF', '#161616'], caderno: ['#F1E8D2', '#C2A97E'] };
-    $$('[data-tema]', main).forEach(b => b.onclick = () => { const T = TEMAS_VISUAIS[b.dataset.tema]; S.cfg.tema = b.dataset.tema; S.cfg.tabuleiro = T.tab; S.cfg.pecas = T.pecas; salvar(); aplicarTabuleiro(); telaAjustes(); });
+    $$('[data-tema]', main).forEach(b => b.onclick = () => { const T = TEMAS_VISUAIS[b.dataset.tema]; S.cfg.tema = b.dataset.tema; S.cfg.tabuleiro = T.tab; S.cfg.pecas = T.pecas; salvar(); aplicarTabuleiro(); redesenhar(); });
     $$('[data-amostra]', main).forEach(s => { const [l, d] = CORES[s.dataset.amostra]; s.innerHTML = `<svg viewBox="0 0 4 4" style="width:44px;height:44px;border-radius:5px;display:block"><rect width="4" height="4" fill="${l}"/>${[[1, 0], [3, 0], [0, 1], [2, 1], [1, 2], [3, 2], [0, 3], [2, 3]].map(([x, y]) => `<rect x="${x}" y="${y}" width="1" height="1" fill="${d}"/>`).join('')}</svg>`; });
-    $$('[data-t]', main).forEach(b => b.onclick = () => { S.cfg.tabuleiro = b.dataset.t; salvar(); aplicarTabuleiro(); telaAjustes(); });
-    $$('[data-p]', main).forEach(b => b.onclick = () => { S.cfg.pecas = b.dataset.p; salvar(); telaAjustes(); });
+    $$('[data-t]', main).forEach(b => b.onclick = () => { S.cfg.tabuleiro = b.dataset.t; salvar(); aplicarTabuleiro(); redesenhar(); });
+    $$('[data-p]', main).forEach(b => b.onclick = () => { S.cfg.pecas = b.dataset.p; salvar(); redesenhar(); });
     $$('#meta [data-m]', main).forEach(b => b.onclick = () => { S.cfg.metaXP = +b.dataset.m; salvar(); $$('#meta [data-m]', main).forEach(x => x.setAttribute('aria-pressed', x === b)); });
     $('#apagar', main).onclick = () => {
       $('#zona', main).innerHTML = `<div class="aviso mal"><strong>Tem certeza? Não dá para desfazer.</strong><div class="barra-btns"><button class="btn peq" id="sim">Apagar</button><button class="btn pri peq" id="nao">Cancelar</button></div></div>`;
       $('#sim', main).onclick = () => { S = padrao(); salvar(); telaInicio(); };
-      $('#nao', main).onclick = telaAjustes;
+      $('#nao', main).onclick = () => redesenhar();
     };
-  }, { voltar: voltaPerfil });
+  }, { voltar: () => irAba(abaAtual) });
 }
 
 const Jogos = window.JogosMod({
