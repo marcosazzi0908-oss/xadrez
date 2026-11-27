@@ -14,108 +14,229 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&family=JetBrains+Mono:wght@500;700&family=Archivo+Black&family=Permanent+Marker&family=IM+Fell+English:ital@0;1&family=EB+Garamond:wght@400;500;600;700;800&display=swap">
 <style>
-/* Layout: app de uma tela, tema escuro de "sala de clube" (madeira escura + painéis translúcidos),
-   botão principal verde que afunda ao toque, tabuleiro grande, balão do treinador para guiar. */
+/* Layout: app de uma tela — cabeçalho, conteúdo rolável, abas embaixo; o tabuleiro manda na largura.
+   Quatro temas trocam só as variáveis abaixo (+ alguns enfeites próprios no fim do arquivo):
+   clube (escuro, padrão) · poster (cartaz laranja/azul-marinho) · rabisco (nanquim + giz laranja) · caderno (esboço sépia). */
 :root {
   --bg: #262421;
-  --bg-2: #1d1b19;
+  --body-bg: radial-gradient(120% 70% at 50% 0%, #2f2c28 0%, #262421 55%, #1d1b19 100%) fixed, #262421;
   --surface: #302e2b;
   --surface-2: #3e3b37;
   --surface-3: #4a4741;
   --ink: #F4F1EC;
+  --strong: #FFFFFF;
   --muted: #ABA59B;
   --line: #403d38;
   --accent: #7FB045;
-  --accent-press: #557F27;
   --accent-soft: rgba(127, 176, 69, .17);
-  --on-accent: #FFFFFF;
+  --btn: #46801E;
+  --btn-press: #2F5A12;
+  --btn-ink: #FFFFFF;
+  --press: #23211e;
   --gold: #F2B641;
   --gold-soft: rgba(242, 182, 65, .16);
   --good: #8BC34F;
   --good-soft: rgba(139, 195, 79, .16);
   --bad: #EE6B55;
   --bad-soft: rgba(238, 107, 85, .17);
-  --blue: #5FA8E8;
+  --topbar: rgba(0, 0, 0, .18);
+  --nav-bg: #1b1a18;
+  --nav-line: #12110f;
+  --nav-ink: #8f8a82;
+  --card-border: rgba(255, 255, 255, .035);
+  --card-shadow: 0 2px 0 rgba(0, 0, 0, .28);
+  --click-bg: #34312d;
+  --click-hover: #3a3733;
+  --painel-bg: rgba(48, 46, 43, .92);
+  --continuar-bg: linear-gradient(180deg, #37452c 0%, #2f3a27 100%);
+  --sunken: #1b1a18;
+  --sunken-soft: rgba(0, 0, 0, .22);
+  --trilho: rgba(255, 255, 255, .12);
+  --ponto-borda: rgba(255, 255, 255, .22);
+  --sel-bg: #34402a;
+  --unid-head: rgba(0, 0, 0, .14);
+  --aviso-ok: #33402a;
+  --aviso-mal: #45302b;
+  --aviso-ouro: #433a26;
+  --opcao-certa: #3c5a26;
+  --opcao-errada: #6a3029;
+  --rosto: #4b6e2f;
+  --rosto-ok: #46801E;
+  --rosto-mal: #7a3329;
+  --bolha: #FFFFFF;
+  --bolha-ink: #22201d;
+  --bolha-borda: transparent;
+  --seta-g: #2C8A4B;
+  --seta-r: #C2413A;
+  --seta-a: #D9A21E;
+  --seta-b: #2F6FB0;
   --sq-light: #EBECD0;
   --sq-dark: #739552;
   --sq-sel: rgba(255, 255, 60, .42);
   --sq-last: rgba(255, 255, 51, .38);
-  --bolha: #FFFFFF;
-  --bolha-ink: #22201d;
+  --coord-l: #4A6A33;
+  --coord-d: #FFFFFF;
+  --coord-sombra: 0 1px 1.5px rgba(0, 0, 0, .55);
   --font-display: 'Nunito', 'Segoe UI', system-ui, sans-serif;
   --font-body: 'Nunito', 'Segoe UI', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  --peso-titulo: 900;
+  --tam-corpo: 15.5px;
   --r: 12px;
   --nav-h: 62px;
   color-scheme: dark;
 }
-:root[data-tab="madeira"] { --sq-light: #F0D9B5; --sq-dark: #B58863; }
-:root[data-tab="azul"] { --sq-light: #DEE3E6; --sq-dark: #8CA2AD; }
-:root[data-tab="marrom"] { --sq-light: #EDD6B0; --sq-dark: #B88762; }
+:root[data-tab="madeira"] { --sq-light: #F0D9B5; --sq-dark: #B58863; --coord-l: #7A5534; }
+:root[data-tab="azul"] { --sq-light: #DEE3E6; --sq-dark: #8CA2AD; --coord-l: #4C6470; --coord-d: #1E2C34; }
+:root[data-tab="marrom"] { --sq-light: #EDD6B0; --sq-dark: #B88762; --coord-l: #7A5233; }
+:root[data-tab="poster"] { --sq-light: #F6EBD3; --sq-dark: #2E3560; --coord-l: #2E3560; --coord-d: #F6EBD3; }
+:root[data-tab="rabisco"] { --sq-light: #FFFFFF; --sq-dark: #161616; --coord-l: #161616; --coord-d: #FFFFFF; --coord-sombra: none; }
+:root[data-tab="caderno"] { --sq-light: #F1E8D2; --sq-dark: #C2A97E; --coord-l: #5E4728; --coord-d: #2A2216; --coord-sombra: none; }
+
+/* ---------- Tema Pôster: laranja e vermelho sobre azul-marinho ---------- */
+:root[data-tema="poster"] {
+  --bg: #1C2140;
+  --body-bg: radial-gradient(60% 40% at 105% -5%, rgba(226, 80, 43, .45), transparent 70%), radial-gradient(55% 35% at -10% 105%, rgba(247, 165, 49, .28), transparent 70%), repeating-linear-gradient(135deg, rgba(255, 255, 255, .03) 0 26px, transparent 26px 52px) fixed, #1C2140;
+  --surface: #272D52; --surface-2: #343B68; --surface-3: #4A5288;
+  --ink: #FFF4E2; --strong: #FFD98A; --muted: #BFBEDA; --line: #3A4170;
+  --accent: #F7A531; --accent-soft: rgba(247, 165, 49, .18);
+  --btn: #C2391A; --btn-press: #6E1F0D; --btn-ink: #FFFFFF; --press: #12162E;
+  --gold: #FFC94A; --gold-soft: rgba(255, 201, 74, .17);
+  --good: #8FDB7B; --good-soft: rgba(143, 219, 123, .16); --bad: #FF8A6E; --bad-soft: rgba(255, 138, 110, .17);
+  --topbar: rgba(18, 22, 46, .55); --nav-bg: #141833; --nav-line: #0c0f22; --nav-ink: #9b9abb;
+  --card-border: rgba(255, 255, 255, .05); --card-shadow: 0 5px 0 #12162E;
+  --click-bg: #2C335C; --click-hover: #343C6A; --painel-bg: rgba(39, 45, 82, .95);
+  --continuar-bg: linear-gradient(150deg, #33306A 0%, #272D52 70%);
+  --sunken: #151a36; --sunken-soft: rgba(0, 0, 0, .28); --trilho: rgba(255, 244, 226, .16); --ponto-borda: rgba(255, 244, 226, .3);
+  --sel-bg: #4a3a4c; --unid-head: rgba(0, 0, 0, .18);
+  --aviso-ok: #284339; --aviso-mal: #4f2a33; --aviso-ouro: #4a3d2b; --opcao-certa: #2f5a3a; --opcao-errada: #7a2b25;
+  --rosto: #C2391A; --rosto-ok: #2f7a3a; --rosto-mal: #8f2116;
+  --seta-g: #F7A531; --seta-r: #FF5A3C; --seta-a: #FFD24A; --seta-b: #7FB2FF;
+  --sq-sel: rgba(247, 165, 49, .55); --sq-last: rgba(247, 165, 49, .38);
+  --font-display: 'Archivo Black', 'Arial Black', 'Segoe UI', sans-serif; --peso-titulo: 400;
+  --r: 16px;
+}
+/* ---------- Tema Rabisco: nanquim preto e branco, giz laranja ---------- */
+:root[data-tema="rabisco"] {
+  --bg: #F3F0E8;
+  --body-bg: radial-gradient(rgba(0, 0, 0, .07) 1px, transparent 1.3px) 0 0 / 16px 16px, #F3F0E8;
+  --surface: #FFFFFF; --surface-2: #EFEBE2; --surface-3: #B9B2A4;
+  --ink: #141414; --strong: #000000; --muted: #5A564E; --line: #DAD4C8;
+  --accent: #B93A13; --accent-soft: rgba(217, 72, 31, .12);
+  --btn: #141414; --btn-press: #D9481F; --btn-ink: #FFFFFF; --press: #141414;
+  --gold: #8A5802; --gold-soft: rgba(201, 138, 11, .14);
+  --good: #2E7A31; --good-soft: rgba(46, 122, 49, .12); --bad: #B92A18; --bad-soft: rgba(185, 42, 24, .1);
+  --topbar: #FFFFFF; --nav-bg: #FFFFFF; --nav-line: #141414; --nav-ink: #6b665e;
+  --card-border: #141414; --card-shadow: 3px 3px 0 #141414;
+  --click-bg: #FFFFFF; --click-hover: #FFF6EF; --painel-bg: #FFFFFF;
+  --continuar-bg: #FFF1E8;
+  --sunken: #EFEBE2; --sunken-soft: #F3EEE6; --trilho: rgba(0, 0, 0, .18); --ponto-borda: #141414;
+  --sel-bg: #FFE4D8; --unid-head: #F7F3EC;
+  --aviso-ok: #E5F2E1; --aviso-mal: #FBE2DC; --aviso-ouro: #FBF0D5; --opcao-certa: #DCEFD7; --opcao-errada: #F9D7CF;
+  --rosto: #141414; --rosto-ok: #2E7A31; --rosto-mal: #B92A18;
+  --bolha-borda: #141414;
+  --seta-g: #E2572E; --seta-r: #141414; --seta-a: #E2572E; --seta-b: #E2572E;
+  --sq-sel: rgba(226, 87, 46, .45); --sq-last: rgba(226, 87, 46, .3);
+  --font-display: 'Permanent Marker', 'Comic Sans MS', 'Segoe Print', cursive; --peso-titulo: 400;
+  color-scheme: light;
+}
+/* ---------- Tema Caderno: esboço sépia em pergaminho ---------- */
+:root[data-tema="caderno"] {
+  --bg: #E9E0CA;
+  --body-bg: radial-gradient(130% 95% at 50% 35%, transparent 55%, rgba(90, 60, 20, .25) 100%) fixed, repeating-linear-gradient(0deg, rgba(90, 70, 40, .07) 0 1px, transparent 1px 30px), #E9E0CA;
+  --surface: #F4EEDE; --surface-2: #E4D9BF; --surface-3: #C7B792;
+  --ink: #2A2216; --strong: #140F07; --muted: #66583F; --line: #CDBF9E;
+  --accent: #8E3B23; --accent-soft: rgba(142, 59, 35, .12);
+  --btn: #8E3B23; --btn-press: #4E1E10; --btn-ink: #FBF6E9; --press: #9C8A66;
+  --gold: #7E5A10; --gold-soft: rgba(138, 100, 20, .13);
+  --good: #4A6526; --good-soft: rgba(74, 101, 38, .12); --bad: #962A1B; --bad-soft: rgba(150, 42, 27, .1);
+  --topbar: #F1E9D5; --nav-bg: #F1E9D5; --nav-line: #2A2216; --nav-ink: #6f624a;
+  --card-border: #B9A982; --card-shadow: 0 2px 0 rgba(60, 40, 10, .18);
+  --click-bg: #F7F1E2; --click-hover: #FBF6E9; --painel-bg: #F4EEDE;
+  --continuar-bg: #F7EFD9;
+  --sunken: #E4D9BF; --sunken-soft: #E9DFC6; --trilho: rgba(42, 34, 22, .2); --ponto-borda: #6a5a3e;
+  --sel-bg: #EFDCCB; --unid-head: #EDE3CB;
+  --aviso-ok: #E6EAD3; --aviso-mal: #F1DACF; --aviso-ouro: #F1E5C6; --opcao-certa: #DFE6C8; --opcao-errada: #EED3C6;
+  --rosto: #3B2E1E; --rosto-ok: #4A6526; --rosto-mal: #8E3B23;
+  --bolha: #FBF6E9; --bolha-borda: #2A2216;
+  --seta-g: #3B2E1E; --seta-r: #8E3B23; --seta-a: #8E3B23; --seta-b: #3B2E1E;
+  --sq-sel: rgba(142, 59, 35, .35); --sq-last: rgba(142, 100, 35, .28);
+  --font-display: 'IM Fell English', Georgia, 'Times New Roman', serif; --peso-titulo: 400;
+  --font-body: 'EB Garamond', Georgia, 'Times New Roman', serif; --tam-corpo: 17px;
+  --r: 4px;
+  color-scheme: light;
+}
 
 * { box-sizing: border-box; }
 html, body { height: 100%; }
-body { margin: 0; background: radial-gradient(120% 70% at 50% 0%, #2f2c28 0%, var(--bg) 55%, var(--bg-2) 100%) fixed, var(--bg); color: var(--ink); font: 600 15.5px/1.5 var(--font-body); -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
+body { margin: 0; background: var(--body-bg); color: var(--ink); font: 500 var(--tam-corpo)/1.55 var(--font-body); -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
 button { font: inherit; color: inherit; }
-h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; text-wrap: balance; margin: 0; }
-h1 { font-size: 1.7rem; font-weight: 900; letter-spacing: -.01em; }
-h2 { font-size: 1.2rem; font-weight: 800; }
-h3 { font-size: 1.02rem; font-weight: 800; }
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; text-wrap: balance; margin: 0; font-weight: var(--peso-titulo); }
+h1 { font-size: 1.7rem; letter-spacing: -.01em; }
+h2 { font-size: 1.2rem; }
+h3 { font-size: 1.02rem; }
 p { margin: 0; }
 b, strong { font-weight: 800; }
 .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-weight: 500; }
 .muted { color: var(--muted); }
+/* a fonte mono fica reservada para notação de lances e relógios; contadores usam números tabulares */
+.chip.mono, .num { font-family: var(--font-body); font-variant-numeric: tabular-nums; font-weight: 800; }
 .eyebrow { font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 800; }
 
 #app { display: flex; flex-direction: column; height: 100%; max-width: 640px; margin: 0 auto; }
-.topbar { display: flex; align-items: center; gap: 10px; min-height: 54px; padding-block: 6px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); background: rgba(0, 0, 0, .18); }
-.topbar h1 { font-size: 1.2rem; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 900; }
-.marca-app { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; font: 900 1.2rem/1 var(--font-display); }
+.topbar { display: flex; align-items: center; gap: 10px; min-height: 54px; padding-block: 6px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); background: var(--topbar); }
+.topbar h1 { font-size: 1.2rem; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.marca-app { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; font: var(--peso-titulo) 1.2rem/1 var(--font-display); }
 .marca-app svg { width: 30px; height: 30px; flex: none; }
 .marca-app span em { font-style: normal; color: var(--accent); }
-.voltar { border: 0; background: var(--surface-2); width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; cursor: pointer; flex: none; box-shadow: 0 3px 0 #1f1d1a; }
-.voltar:active { transform: translateY(2px); box-shadow: 0 1px 0 #1f1d1a; }
+.voltar { border: 0; background: var(--surface-2); width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; cursor: pointer; flex: none; box-shadow: 0 3px 0 var(--press); }
+.voltar:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--press); }
 .voltar svg { width: 18px; height: 18px; }
-.fogo { display: flex; align-items: center; gap: 4px; font: 900 1.05rem/1 var(--font-display); color: var(--gold); }
+.fogo { display: flex; align-items: center; gap: 4px; font: 900 1.05rem/1 var(--font-body); color: var(--gold); }
 .fogo svg { width: 22px; height: 22px; }
 main { flex: 1; overflow-y: auto; overflow-x: hidden; padding-block: 12px 28px; padding-left: max(12px, env(safe-area-inset-left, 0px)); padding-right: max(12px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 14px; }
 main > * { flex-shrink: 0; }
 
-nav.abas { display: grid; grid-template-columns: repeat(6, 1fr); background: #1b1a18; border-top: 1px solid #12110f; padding-bottom: env(safe-area-inset-bottom, 0px); padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
-nav.abas button { border: 0; background: none; height: var(--nav-h); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: .7rem; font-weight: 800; color: #8f8a82; cursor: pointer; position: relative; }
+.perfil-btn { width: 36px; height: 36px; border: 0; padding: 2px; cursor: pointer; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .14), 0 0 0 2px var(--accent); border-radius: 9px; }
+.perfil-btn svg { width: 30px; height: 30px; }
+nav.abas { display: grid; grid-template-columns: repeat(5, 1fr); background: var(--nav-bg); border-top: 1px solid var(--nav-line); padding-bottom: env(safe-area-inset-bottom, 0px); padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+nav.abas button { border: 0; background: none; height: var(--nav-h); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: .7rem; font-weight: 800; color: var(--nav-ink); cursor: pointer; position: relative; font-family: var(--font-body); }
 nav.abas button svg { width: 24px; height: 24px; }
 nav.abas button[aria-current="page"] { color: var(--ink); }
 nav.abas button[aria-current="page"] svg { color: var(--accent); }
 nav.abas button[aria-current="page"]::before { content: ""; position: absolute; top: 0; left: 28%; right: 28%; height: 3px; border-radius: 0 0 3px 3px; background: var(--accent); }
 
 /* painéis */
-.card { background: var(--surface); border: 1px solid rgba(255, 255, 255, .035); border-radius: var(--r); padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 2px 0 rgba(0, 0, 0, .25); }
-.card.click { cursor: pointer; text-align: left; width: 100%; transition: background .12s; }
-.card.click:hover { background: #36332f; }
-.card.click:active { transform: translateY(1px); }
+.card { background: var(--surface); border: 1px solid var(--card-border); border-radius: var(--r); padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; box-shadow: var(--card-shadow); }
+.card.click { cursor: pointer; text-align: left; width: 100%; transition: background .12s, transform .06s, box-shadow .06s; position: relative; padding-right: 38px; background: var(--click-bg); box-shadow: 0 4px 0 var(--press); margin-bottom: 4px; }
+.card.click::after { content: ""; position: absolute; right: 16px; top: 50%; width: 9px; height: 9px; border-right: 2.5px solid var(--muted); border-top: 2.5px solid var(--muted); transform: translateY(-50%) rotate(45deg); }
+.card.click:hover { background: var(--click-hover); }
+.card.click:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--press); }
+.selo svg { width: 82%; height: 82%; }
 .card > .chip { align-self: flex-start; }
-.painel { background: rgba(48, 46, 43, .92); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 2px 0 rgba(0, 0, 0, .3); }
+.painel { background: var(--painel-bg); border: 1px solid var(--card-border); border-radius: calc(var(--r) + 2px); padding: 16px; display: flex; flex-direction: column; gap: 12px; box-shadow: var(--card-shadow); }
 .pilha { display: flex; flex-direction: column; gap: 10px; }
 .grade2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.grade2 > :last-child:nth-child(odd) { grid-column: span 2; }
 .linha { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .linha > .cresce { flex: 1; min-width: 0; }
 .secao { display: flex; flex-direction: column; gap: 10px; }
 .secao > header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding-inline: 4px; }
 
 /* botões: afundam ao toque */
-.btn { border: 0; border-radius: 10px; padding: 12px 16px; font-weight: 800; cursor: pointer; background: var(--surface-2); color: var(--ink); display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; box-shadow: 0 4px 0 #23211e; transition: transform .06s, box-shadow .06s, filter .12s; margin-bottom: 4px; }
-.btn:hover { filter: brightness(1.08); }
-.btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #23211e; }
-.btn.pri { background: var(--accent); color: var(--on-accent); box-shadow: 0 4px 0 var(--accent-press); text-shadow: 0 1px 0 rgba(0, 0, 0, .25); }
-.btn.pri:active { box-shadow: 0 1px 0 var(--accent-press); }
-.btn.grande { min-height: 62px; font-size: 1.3rem; font-weight: 900; border-radius: 12px; box-shadow: 0 5px 0 var(--accent-press); }
+.btn { border: 0; border-radius: 10px; padding: 12px 16px; font-weight: 800; cursor: pointer; background: var(--surface-2); color: var(--ink); display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; box-shadow: 0 4px 0 var(--press); transition: transform .06s, box-shadow .06s, filter .12s; margin-bottom: 4px; font-family: var(--font-body); }
+.btn:hover { filter: brightness(1.06); }
+.btn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--press); }
+.btn.pri { background: var(--btn); color: var(--btn-ink); box-shadow: 0 4px 0 var(--btn-press), inset 0 1px 0 rgba(255, 255, 255, .22); text-shadow: 0 1px 0 rgba(0, 0, 0, .3); }
+.btn.pri:active { box-shadow: 0 1px 0 var(--btn-press); }
+.btn.grande { min-height: 62px; font-size: 1.3rem; font-weight: 900; border-radius: 12px; box-shadow: 0 5px 0 var(--btn-press), inset 0 1px 0 rgba(255, 255, 255, .22); }
 .btn.ouro { background: var(--gold); color: #2a2109; box-shadow: 0 4px 0 #a8761a; }
 .btn.peq { min-height: 40px; padding: 8px 12px; font-size: .9rem; }
 .btn.larg { width: 100%; }
 .btn.acao { justify-content: flex-start; font-size: 1.06rem; min-height: 54px; padding-inline: 14px; }
-.btn.acao .ico { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; flex: none; }
+.btn.acao .ico { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; flex: none; color: #fff; }
 .btn.acao .ico svg { width: 26px; height: 26px; }
 .btn.acao .sub { display: block; font-size: .78rem; font-weight: 700; color: var(--muted); }
 .btn.acao > span.cresce { flex: 1; min-width: 0; text-align: left; line-height: 1.2; }
@@ -126,7 +247,7 @@ nav.abas button[aria-current="page"]::before { content: ""; position: absolute; 
 .barra-btns.resp .btn { font-size: 1.1rem; padding-inline: 4px; }
 .barra-btns.resp.seis .btn, .barra-btns.resp.sete .btn { font-family: var(--font-mono); }
 
-.chip { display: inline-flex; align-items: center; gap: 4px; font-size: .76rem; font-weight: 800; padding: 3px 10px; border-radius: 999px; background: var(--surface-2); color: var(--muted); white-space: nowrap; }
+.chip { display: inline-flex; align-items: center; gap: 4px; font-size: .76rem; font-weight: 800; padding: 3px 10px; border-radius: 999px; background: var(--surface-2); color: var(--muted); white-space: nowrap; font-family: var(--font-body); }
 .chip.ok { background: var(--good-soft); color: var(--good); }
 .chip.ouro { background: var(--gold-soft); color: var(--gold); }
 .chip.acc { background: var(--accent-soft); color: var(--accent); }
@@ -134,22 +255,31 @@ nav.abas button[aria-current="page"]::before { content: ""; position: absolute; 
 
 /* início */
 .perfil { display: flex; align-items: center; gap: 12px; padding-inline: 4px; }
-.avatar { width: 48px; height: 48px; border-radius: 10px; background: var(--surface-2); display: grid; place-items: center; flex: none; overflow: hidden; }
+.avatar { width: 52px; height: 52px; border-radius: 12px; background: var(--sq-light); display: grid; place-items: center; flex: none; overflow: hidden; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .14), 0 0 0 2px var(--accent); }
 .avatar svg { width: 40px; height: 40px; }
 .perfil b { font-size: 1.1rem; }
 .numeros { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.numero { background: var(--surface); border-radius: var(--r); padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
-.numero b { font-family: var(--font-display); font-size: 1.5rem; font-weight: 900; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.numero { background: var(--surface); border: 1px solid var(--card-border); border-radius: var(--r); padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; box-shadow: var(--card-shadow); }
+.numero b { font-family: var(--font-display); font-size: 1.5rem; font-weight: var(--peso-titulo); line-height: 1.1; font-variant-numeric: tabular-nums; }
 .numero span { font-size: .74rem; color: var(--muted); font-weight: 700; }
-.tile { display: grid; grid-template-columns: minmax(0, 46%) minmax(0, 1fr); gap: 14px; background: var(--surface); border-radius: 14px; padding: 12px; align-items: center; border: 0; text-align: left; cursor: pointer; width: 100%; box-shadow: 0 2px 0 rgba(0, 0, 0, .3); }
+.tile { display: grid; grid-template-columns: minmax(0, 46%) minmax(0, 1fr); gap: 14px; background: var(--surface); border: 1px solid var(--card-border); border-radius: calc(var(--r) + 2px); padding: 12px; align-items: center; text-align: left; cursor: pointer; width: 100%; box-shadow: var(--card-shadow); }
 .tile .lado { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.tile .lado .icone-grande { width: 40px; height: 40px; }
+.tile .lado b { font-family: var(--font-display); font-weight: var(--peso-titulo); font-size: 1.05rem; }
 .tile .btn { width: 100%; }
 .mini { display: grid; grid-template-columns: repeat(8, 1fr); aspect-ratio: 1; border-radius: 6px; overflow: hidden; max-width: 100%; box-shadow: 0 2px 6px rgba(0, 0, 0, .35); }
 .mini i { display: block; aspect-ratio: 1; position: relative; }
 .mini i.l { background: var(--sq-light); }
 .mini i.d { background: var(--sq-dark); }
 .mini i svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.painel.continuar { background: var(--continuar-bg); }
+.ico-plano { width: 44px; height: 44px; border-radius: 12px; background: var(--sunken-soft); display: grid; place-items: center; flex: none; color: var(--accent); }
+.ico-plano svg { width: 26px; height: 26px; }
+.pontos-plano { display: flex; align-items: center; gap: 0; padding-top: 4px; }
+.pontos-plano .trilho { flex: 1; height: 3px; background: var(--trilho); border-radius: 2px; display: block; }
+.ponto-plano { width: 38px; height: 38px; border-radius: 50%; border: 2.5px solid var(--ponto-borda); background: var(--sunken-soft); color: var(--muted); display: grid; place-items: center; cursor: pointer; flex: none; padding: 0; }
+.ponto-plano svg { width: 18px; height: 18px; }
+.ponto-plano.f { background: var(--accent); border-color: var(--accent); color: #fff; }
+.ponto-plano.a { border-color: var(--gold); color: var(--gold); box-shadow: 0 0 0 4px var(--gold-soft); }
 .plano li { list-style: none; }
 .plano { margin: 0; padding: 0; display: flex; flex-direction: column; }
 .item-plano { display: flex; align-items: center; gap: 12px; padding: 11px 2px; border-bottom: 1px solid var(--line); cursor: pointer; background: none; border-left: 0; border-right: 0; border-top: 0; width: 100%; text-align: left; }
@@ -157,27 +287,30 @@ nav.abas button[aria-current="page"]::before { content: ""; position: absolute; 
 .marca { width: 26px; height: 26px; border-radius: 50%; border: 2.5px solid var(--surface-3); flex: none; display: grid; place-items: center; }
 .marca.feito { background: var(--accent); border-color: var(--accent); color: #fff; }
 .marca svg { width: 14px; height: 14px; }
-.saudacao { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; }
 
 /* treinador (balão) */
 .treinador { display: flex; align-items: flex-end; gap: 10px; }
-.treinador .rosto { width: 54px; height: 54px; flex: none; border-radius: 12px; background: #4b6e2f; display: grid; place-items: center; overflow: hidden; }
+.treinador .rosto { width: 54px; height: 54px; flex: none; border-radius: 12px; background: var(--rosto); display: grid; place-items: center; overflow: hidden; transition: background .2s; }
+.treinador.ok .rosto { background: var(--rosto-ok); }
+.treinador.mal .rosto { background: var(--rosto-mal); }
 .treinador .rosto svg { width: 48px; height: 48px; }
-.treinador .bolha { position: relative; background: var(--bolha); color: var(--bolha-ink); border-radius: 12px; padding: 10px 14px; font-weight: 700; flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; box-shadow: 0 2px 0 rgba(0, 0, 0, .3); }
-.treinador .bolha::before { content: ""; position: absolute; left: -7px; bottom: 14px; border: 8px solid transparent; border-right-color: var(--bolha); border-left: 0; }
-.treinador .bolha .muted { color: #6b665e; }
-.treinador.ok .bolha { box-shadow: inset 4px 0 0 var(--accent), 0 2px 0 rgba(0, 0, 0, .3); }
-.treinador.mal .bolha { box-shadow: inset 4px 0 0 var(--bad), 0 2px 0 rgba(0, 0, 0, .3); }
+.treinador .bolha { position: relative; background: var(--bolha); color: var(--bolha-ink); border: 1.5px solid var(--bolha-borda); border-radius: 12px; padding: 10px 14px; font-weight: 700; flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; box-shadow: 0 2px 0 rgba(0, 0, 0, .3); }
+.treinador .bolha::before { content: ""; position: absolute; left: -8px; bottom: 14px; border: 8px solid transparent; border-right-color: var(--bolha); border-left: 0; }
+.treinador .bolha .muted, .treinador .s-pz { color: #5b564e; font-size: .88rem; }
+.treinador.ok .bolha { box-shadow: inset 5px 0 0 #46801E, 0 2px 0 rgba(0, 0, 0, .3); }
+.treinador.ok .t-pz { color: #2F6A12; }
+.treinador.mal .bolha { box-shadow: inset 5px 0 0 #C2412D, 0 2px 0 rgba(0, 0, 0, .3); }
+.treinador.mal .t-pz { color: #A8321F; }
 
 /* trilha */
-.unidade { display: flex; flex-direction: column; background: var(--surface); border-radius: 14px; overflow: hidden; box-shadow: 0 2px 0 rgba(0, 0, 0, .3); }
-.unidade > header { display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: rgba(0, 0, 0, .14); }
+.unidade { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--card-border); border-radius: calc(var(--r) + 2px); overflow: hidden; box-shadow: var(--card-shadow); }
+.unidade > header { display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: var(--unid-head); }
 .selo { width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; font-size: 1.6rem; flex: none; background: var(--accent-soft); color: var(--accent); }
 .licao { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border: 0; border-top: 1px solid var(--line); background: none; width: 100%; text-align: left; cursor: pointer; }
-.licao:hover { background: rgba(255, 255, 255, .03); }
+.licao:hover { background: var(--accent-soft); }
 .licao.proxima { background: var(--accent-soft); }
 .licao .marca { width: 24px; height: 24px; }
-.progresso { height: 8px; border-radius: 999px; background: #1f1d1b; overflow: hidden; }
+.progresso { height: 8px; border-radius: 999px; background: var(--sunken); overflow: hidden; }
 .progresso > i { display: block; height: 100%; background: var(--accent); border-radius: inherit; transition: width .3s; }
 
 /* tabuleiro */
@@ -195,13 +328,16 @@ nav.abas button[aria-current="page"]::before { content: ""; position: absolute; 
 .sq.erro-flash::before { content: ""; position: absolute; inset: 0; background: rgba(230, 80, 60, .65); }
 .sq .pc { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; filter: drop-shadow(0 1.5px 0 rgba(0, 0, 0, .22)); }
 .sq .ponto { position: absolute; left: 50%; top: 50%; width: 32%; height: 32%; transform: translate(-50%, -50%); border-radius: 50%; background: rgba(0, 0, 0, .16); z-index: 3; pointer-events: none; }
+.sq.d .ponto { background: rgba(255, 255, 255, .0); background: color-mix(in srgb, var(--sq-light) 40%, transparent); }
 .sq .anel { position: absolute; inset: 3%; border-radius: 50%; border: 6px solid rgba(0, 0, 0, .16); z-index: 3; pointer-events: none; }
 .sq .estrela { position: absolute; inset: 18%; z-index: 3; pointer-events: none; }
-.sq .coord { position: absolute; font: 800 10px/1 var(--font-body); z-index: 1; pointer-events: none; }
+.sq .coord { position: absolute; font: 900 11px/1 var(--font-body); z-index: 1; pointer-events: none; }
 .sq .coord.f { right: 3px; bottom: 2px; }
 .sq .coord.r { left: 3px; top: 3px; }
-.sq.l .coord { color: var(--sq-dark); }
-.sq.d .coord { color: var(--sq-light); }
+.sq.l .coord { color: var(--coord-l); }
+.sq.d .coord { color: var(--coord-d); text-shadow: var(--coord-sombra); }
+/* ícones de peça sempre sobre uma "casa clara", para a peça preta ficar visível */
+.casa-ico { background: var(--sq-light); border-radius: 8px; display: grid; place-items: center; flex: none; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .12); }
 .board .setas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4; }
 .fantasma { position: fixed; pointer-events: none; z-index: 50; transform: translate(-50%, -50%); }
 .promo { position: absolute; inset: 0; z-index: 6; background: rgba(10, 10, 8, .6); display: grid; place-items: center; }
@@ -214,29 +350,29 @@ nav.abas button[aria-current="page"]::before { content: ""; position: absolute; 
 .status .vez { width: 16px; height: 16px; border-radius: 4px; border: 2px solid #8d877d; flex: none; }
 .status .vez.b { background: #1a1917; }
 .status .vez.w { background: #fff; }
-.aviso { border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; background: var(--surface); box-shadow: 0 2px 0 rgba(0, 0, 0, .3); }
-.aviso.ok { background: #33402a; box-shadow: inset 4px 0 0 var(--accent), 0 2px 0 rgba(0, 0, 0, .3); }
+.aviso { border-radius: var(--r); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; background: var(--surface); border: 1px solid var(--card-border); box-shadow: var(--card-shadow); }
+.aviso.ok { background: var(--aviso-ok); box-shadow: inset 4px 0 0 var(--good), var(--card-shadow); }
 .aviso.ok strong { color: var(--good); }
-.aviso.mal { background: #45302b; box-shadow: inset 4px 0 0 var(--bad), 0 2px 0 rgba(0, 0, 0, .3); }
+.aviso.mal { background: var(--aviso-mal); box-shadow: inset 4px 0 0 var(--bad), var(--card-shadow); }
 .aviso.mal strong { color: var(--bad); }
 .aviso.info { background: var(--surface); }
-.aviso.ouro { background: #433a26; box-shadow: inset 4px 0 0 var(--gold), 0 2px 0 rgba(0, 0, 0, .3); }
+.aviso.ouro { background: var(--aviso-ouro); box-shadow: inset 4px 0 0 var(--gold), var(--card-shadow); }
 .aviso.ouro strong { color: var(--gold); }
-.lances { display: flex; flex-wrap: wrap; gap: 2px 10px; font-family: var(--font-mono); font-size: .86rem; max-height: 5.6em; overflow-y: auto; background: var(--surface); border-radius: 10px; padding: 8px 10px; }
+.lances { display: flex; flex-wrap: wrap; gap: 2px 10px; font-family: var(--font-mono); font-size: .86rem; max-height: 5.6em; overflow-y: auto; background: var(--surface); border: 1px solid var(--card-border); border-radius: 10px; padding: 8px 10px; }
 .lances .n { color: var(--muted); }
 .jogador { display: flex; align-items: center; gap: 8px; font-size: .95rem; font-weight: 800; padding-inline: 2px; }
-.jogador .mini-av { width: 28px; height: 28px; border-radius: 6px; background: var(--surface-2); display: grid; place-items: center; }
+.jogador .mini-av { width: 30px; height: 30px; border-radius: 6px; background: var(--sq-light); display: grid; place-items: center; }
 .jogador .mini-av svg { width: 24px; height: 24px; }
 .jogador .capt { color: var(--muted); font-weight: 700; font-size: .82rem; font-family: var(--font-mono); }
 
 .opcoes { display: flex; flex-direction: column; gap: 8px; }
-.opcao { border: 0; background: var(--surface-2); border-radius: 10px; padding: 13px 14px; text-align: left; cursor: pointer; font-weight: 800; box-shadow: 0 3px 0 #23211e; }
-.opcao:active { transform: translateY(2px); box-shadow: 0 1px 0 #23211e; }
-.opcao.certa { background: #3c5a26; box-shadow: 0 3px 0 #27401a; }
-.opcao.errada { background: #6a3029; box-shadow: 0 3px 0 #4a1f1a; }
-.texto-licao { display: flex; flex-direction: column; gap: 10px; font-size: 1.02rem; line-height: 1.6; max-width: 65ch; font-weight: 600; }
+.opcao { border: 1px solid var(--card-border); background: var(--surface-2); border-radius: 10px; padding: 13px 14px; text-align: left; cursor: pointer; font-weight: 800; box-shadow: 0 3px 0 var(--press); }
+.opcao:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--press); }
+.opcao.certa { background: var(--opcao-certa); }
+.opcao.errada { background: var(--opcao-errada); }
+.texto-licao { display: flex; flex-direction: column; gap: 10px; font-size: 1.02rem; line-height: 1.6; max-width: 65ch; font-weight: 500; }
 .texto-licao ol, .texto-licao ul { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 4px; }
-.texto-licao b { color: #fff; }
+.texto-licao b { color: var(--strong); }
 .tab-valor { border-collapse: collapse; width: 100%; max-width: 320px; }
 .tab-valor td { padding: 7px 4px; border-bottom: 1px solid var(--line); }
 .tab-valor td:last-child { text-align: right; font-family: var(--font-mono); font-weight: 700; }
@@ -246,22 +382,23 @@ nav.abas button[aria-current="page"]::before { content: ""; position: absolute; 
 .passos i.agora { background: var(--gold); }
 
 .temas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.tema-btn { border: 0; background: var(--surface); border-radius: 12px; padding: 11px 12px; text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 5px; min-width: 0; box-shadow: 0 2px 0 rgba(0, 0, 0, .3); }
-.tema-btn:hover { background: #36332f; }
+.tema-btn { border: 1px solid var(--card-border); background: var(--surface); border-radius: var(--r); padding: 11px 12px; text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 5px; min-width: 0; box-shadow: 0 3px 0 var(--press); }
+.tema-btn:hover { background: var(--click-hover); }
 .tema-btn b { font-size: .93rem; }
 .tema-btn span { font-size: .76rem; color: var(--muted); }
-.mini-barra { height: 5px; background: #1f1d1b; border-radius: 999px; overflow: hidden; }
+.mini-barra { height: 5px; background: var(--sunken); border-radius: 999px; overflow: hidden; }
 .mini-barra i { display: block; height: 100%; background: var(--accent); }
 
 .niveis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.nivel { border: 2px solid transparent; background: var(--surface); border-radius: 12px; padding: 10px 6px; display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; box-shadow: 0 3px 0 #1f1d1a; }
+.nivel { border: 2px solid transparent; background: var(--surface); border-radius: var(--r); padding: 10px 6px; display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; box-shadow: 0 3px 0 var(--press); }
+.nivel .casa-ico { width: 46px; height: 46px; }
 .nivel svg { width: 38px; height: 38px; }
 .nivel b { font-size: .9rem; }
 .nivel span { font-size: .72rem; color: var(--muted); }
-.nivel[aria-pressed="true"] { border-color: var(--accent); background: #34402a; }
+.nivel[aria-pressed="true"] { border-color: var(--accent); background: var(--sel-bg); }
 .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
-.seg button { border: 2px solid transparent; background: var(--surface-2); padding: 10px 6px; border-radius: 10px; font-weight: 800; cursor: pointer; font-size: .92rem; box-shadow: 0 3px 0 #23211e; }
-.seg button[aria-pressed="true"] { border-color: var(--accent); background: #34402a; }
+.seg button { border: 2px solid transparent; background: var(--surface-2); padding: 10px 6px; border-radius: 10px; font-weight: 800; cursor: pointer; font-size: .92rem; box-shadow: 0 3px 0 var(--press); }
+.seg button[aria-pressed="true"] { border-color: var(--accent); background: var(--sel-bg); }
 .troca { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0; }
 .interruptor { width: 50px; height: 30px; border-radius: 999px; border: 0; background: var(--surface-3); position: relative; cursor: pointer; flex: none; }
 .interruptor::after { content: ""; position: absolute; left: 3px; top: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: left .15s; }
@@ -271,16 +408,93 @@ nav.abas button[aria-current="page"]::before { content: ""; position: absolute; 
 .analise-item { display: grid; grid-template-columns: 3.2em 1fr auto; gap: 8px; align-items: center; padding: 10px 6px; border-bottom: 1px solid var(--line); background: none; border-left: 0; border-right: 0; border-top: 0; width: 100%; text-align: left; cursor: pointer; font-size: .92rem; }
 .analise-item.atual { background: var(--accent-soft); }
 .grafico svg { width: 100%; height: 70px; display: block; }
-.relogio { font-family: var(--font-mono); font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; background: #1b1a18; padding: 2px 10px; border-radius: 8px; }
-.grande-alvo { font-family: var(--font-display); font-size: 3rem; font-weight: 900; text-align: center; line-height: 1; }
+.relogio { font-family: var(--font-mono); font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; background: var(--sunken); padding: 2px 10px; border-radius: 8px; }
+.grande-alvo { font-family: var(--font-display); font-size: 3rem; font-weight: var(--peso-titulo); text-align: center; line-height: 1; }
 .vazio { text-align: center; color: var(--muted); padding: 18px 8px; }
 .card.jogo { justify-content: space-between; min-height: 112px; }
 .card.jogo h3 { font-size: 1rem; }
+.conj.card.click, .estilo.card.click { padding: 10px 12px 12px; gap: 6px; }
+.conj.card.click::after, .seg-tab.card.click::after, .estilo.card.click::after { display: none; }
+.seg-tab.card.click { padding-right: 8px; }
+.conj.escolhido, .estilo.escolhido { box-shadow: 0 0 0 3px var(--accent), 0 4px 0 var(--press); }
+.amostra-pecas { display: grid; grid-template-columns: repeat(3, 1fr); border-radius: 6px; overflow: hidden; width: 100%; }
+.amostra-pecas i { aspect-ratio: 1; display: grid; place-items: center; }
+.amostra-pecas i.l { background: var(--sq-light); }
+.amostra-pecas i.d { background: var(--sq-dark); }
+.amostra-pecas svg { width: 88%; height: 88%; }
+/* miniatura de tema: cada uma pinta as próprias cores, sem depender do tema ativo */
+.amostra-tema { width: 100%; aspect-ratio: 16 / 10; border-radius: 8px; overflow: hidden; position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 8px; }
+.amostra-tema .t-tab { display: grid; grid-template-columns: repeat(2, 1fr); border-radius: 4px; overflow: hidden; align-self: center; }
+.amostra-tema .t-tab i { aspect-ratio: 1; display: grid; place-items: center; }
+.amostra-tema .t-tab svg { width: 90%; height: 90%; }
+.amostra-tema .t-lado { display: flex; flex-direction: column; gap: 5px; justify-content: center; }
+.amostra-tema .t-lado b { font-size: .8rem; line-height: 1; }
+.amostra-tema .t-lado span { height: 14px; border-radius: 4px; display: block; }
+.link-mais { border: 0; background: none; color: var(--accent); font-weight: 800; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.celebra { position: relative; overflow: hidden; }
+.festa { position: absolute; inset: 0; pointer-events: none; }
+.festa span { position: absolute; top: -40px; width: 26px; height: 26px; opacity: 0; animation: cair 1.6s ease-in forwards; }
+.festa span svg { width: 100%; height: 100%; }
+@keyframes cair { 0% { transform: translateY(0) rotate(0); opacity: 0; } 12% { opacity: 1; } 100% { transform: translateY(330px) rotate(var(--giro, 180deg)); opacity: 0; } }
+.selo-festa { animation: crescer .6s cubic-bezier(.3, 1.6, .5, 1) both; display: inline-flex; }
+@keyframes crescer { from { transform: scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
 .shake { animation: shake .35s; }
 @keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
 .pop { animation: pop .3s ease-out; }
 @keyframes pop { from { transform: scale(.95); opacity: .4; } to { transform: none; opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .shake, .pop { animation: none; } .progresso > i, .interruptor::after, .btn { transition: none; } }
+
+/* ================= enfeites próprios de cada tema ================= */
+/* Pôster: títulos de cartaz, faixa laranja nos painéis, tabuleiro com moldura */
+:root[data-tema="poster"] h1, :root[data-tema="poster"] h2 { letter-spacing: .01em; }
+:root[data-tema="poster"] .painel { position: relative; overflow: hidden; }
+:root[data-tema="poster"] .painel::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: linear-gradient(180deg, #F7A531, #E2502B); }
+:root[data-tema="poster"] .painel.continuar::after { content: ""; position: absolute; right: -40px; top: -40px; width: 140px; height: 140px; background: repeating-conic-gradient(rgba(247, 165, 49, .16) 0 25%, transparent 0 50%) 0 0 / 35px 35px; transform: rotate(18deg); border-radius: 12px; pointer-events: none; }
+:root[data-tema="poster"] .board { border-radius: 8px; box-shadow: 0 0 0 5px #F7A531, 0 0 0 9px #C2391A, 0 10px 24px rgba(0, 0, 0, .5); }
+:root[data-tema="poster"] .marca-app span em { color: #F7A531; }
+:root[data-tema="poster"] .marca-app svg rect { fill: #E2502B; }
+:root[data-tema="poster"] .eyebrow { color: #F7A531; }
+
+/* Rabisco: traço à mão — bordas grossas pretas, cantos irregulares, sublinhado de giz */
+:root[data-tema="rabisco"] .card, :root[data-tema="rabisco"] .painel, :root[data-tema="rabisco"] .tile, :root[data-tema="rabisco"] .unidade, :root[data-tema="rabisco"] .numero, :root[data-tema="rabisco"] .aviso, :root[data-tema="rabisco"] .lances, :root[data-tema="rabisco"] .tema-btn {
+  border: 2.5px solid #141414; border-radius: 255px 14px 225px 14px / 14px 225px 14px 255px;
+}
+:root[data-tema="rabisco"] .btn, :root[data-tema="rabisco"] .opcao, :root[data-tema="rabisco"] .seg button, :root[data-tema="rabisco"] .nivel, :root[data-tema="rabisco"] .voltar {
+  border: 2.5px solid #141414; border-radius: 14px 225px 14px 255px / 255px 14px 225px 14px;
+}
+:root[data-tema="rabisco"] .btn { box-shadow: 3px 3px 0 #141414; }
+:root[data-tema="rabisco"] .btn.pri { box-shadow: 4px 4px 0 #D9481F; text-shadow: none; }
+:root[data-tema="rabisco"] .btn:active, :root[data-tema="rabisco"] .card.click:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #141414; }
+:root[data-tema="rabisco"] .card.click { box-shadow: 3px 3px 0 #141414; }
+:root[data-tema="rabisco"] .tile, :root[data-tema="rabisco"] .painel, :root[data-tema="rabisco"] .unidade { box-shadow: 3px 3px 0 #141414; }
+:root[data-tema="rabisco"] .topbar { border-bottom: 2.5px solid #141414; }
+:root[data-tema="rabisco"] nav.abas { border-top-width: 2.5px; }
+:root[data-tema="rabisco"] .painel h2, :root[data-tema="rabisco"] .secao > header h2, :root[data-tema="rabisco"] .card.celebra h2 {
+  padding-bottom: 7px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 8'%3E%3Cpath d='M2 5c12-4 22 3 35-1s22-3 34 0 26 2 47-2' fill='none' stroke='%23E2572E' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat left bottom / 120px 8px;
+}
+:root[data-tema="rabisco"] .board { border: 3px solid #141414; border-radius: 3px; box-shadow: 5px 5px 0 #E2572E; }
+:root[data-tema="rabisco"] .sq .ponto { background: rgba(226, 87, 46, .55); }
+:root[data-tema="rabisco"] .sq .anel { border-color: rgba(226, 87, 46, .6); }
+:root[data-tema="rabisco"] .treinador .rosto, :root[data-tema="rabisco"] .casa-ico, :root[data-tema="rabisco"] .avatar, :root[data-tema="rabisco"] .mini { border: 2px solid #141414; }
+:root[data-tema="rabisco"] .marca-app svg rect { fill: #141414; }
+:root[data-tema="rabisco"] .ponto-plano.f { color: #fff; }
+
+/* Caderno: régua dupla, linhas de construção tracejadas, letra de pena */
+:root[data-tema="caderno"] .card, :root[data-tema="caderno"] .painel, :root[data-tema="caderno"] .tile, :root[data-tema="caderno"] .unidade { outline: 1px dashed rgba(42, 34, 22, .28); outline-offset: -6px; }
+:root[data-tema="caderno"] .card.click, :root[data-tema="caderno"] .btn, :root[data-tema="caderno"] .opcao, :root[data-tema="caderno"] .seg button { border: 1px solid #8f7d58; }
+:root[data-tema="caderno"] .topbar { border-bottom: 3px double #2A2216; }
+:root[data-tema="caderno"] nav.abas { border-top: 3px double #2A2216; }
+:root[data-tema="caderno"] .secao > header { border-bottom: 1px dashed #8a7a5a; padding-bottom: 4px; }
+:root[data-tema="caderno"] h1, :root[data-tema="caderno"] .painel h2 { font-style: italic; }
+:root[data-tema="caderno"] .eyebrow { font-family: var(--font-display); text-transform: none; letter-spacing: .02em; font-size: .85rem; font-style: italic; font-weight: 400; color: #8E3B23; }
+:root[data-tema="caderno"] .board { border: 2px solid #2A2216; border-radius: 0; box-shadow: 0 0 0 4px #E9E0CA, 0 0 0 5px #2A2216, 0 8px 18px rgba(60, 40, 10, .3); }
+:root[data-tema="caderno"] .sq.d { background-image: repeating-linear-gradient(45deg, rgba(42, 34, 22, .2) 0 1px, transparent 1px 4px); }
+:root[data-tema="caderno"] .mini i.d { background-image: repeating-linear-gradient(45deg, rgba(42, 34, 22, .25) 0 1px, transparent 1px 3px); }
+:root[data-tema="caderno"] .painel.continuar::after { content: "φ 1,618"; position: absolute; right: 14px; top: 10px; font: italic 400 .8rem/1 var(--font-display); color: rgba(42, 34, 22, .45); }
+:root[data-tema="caderno"] .painel.continuar { position: relative; }
+:root[data-tema="caderno"] .marca-app svg rect { fill: #3B2E1E; }
+:root[data-tema="caderno"] .sq .pc { filter: none; }
+
+@media (prefers-reduced-motion: reduce) { .shake, .pop, .selo-festa { animation: none; } .festa { display: none; } .progresso > i, .interruptor::after, .btn { transition: none; } }
 @media (min-width: 560px) { .temas { grid-template-columns: repeat(3, minmax(0, 1fr)); } .niveis { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 
 </style>
@@ -820,7 +1034,7 @@ const UNIDADES = [
     { id: 'tabuleiro', titulo: 'O tabuleiro', resumo: 'Casas, colunas e fileiras', passos: [
       { t: 'texto', html: '<p>O tabuleiro tem <b>64 casas</b>: 8 colunas (de <b>a</b> até <b>h</b>) e 8 fileiras (de <b>1</b> até <b>8</b>).</p><p>Cada casa tem um nome: a letra da coluna + o número da fileira. A casa onde a coluna <b>e</b> cruza a fileira <b>4</b> é a <b>e4</b>.</p>' },
       { t: 'ver', fen: '8/8/8/8/4P3/8/8/8 w - - 0 1', marcas: ['e4'], html: '<p>O peão está na casa <b>e4</b>.</p><p>Regra de ouro para montar o tabuleiro: <b>casa clara à direita</b> de cada jogador. A dama branca começa em casa branca (d1) e a dama preta em casa preta (d8).</p>' },
-      { t: 'quiz', html: '<p>Qual casa fica no canto inferior <b>direito</b>, do lado das brancas?</p>', opcoes: ['a1', 'h1', 'h8', 'a8'], certa: 1, explica: 'h1 — e ela é clara, como manda a regra "casa clara à direita".' },
+      { t: 'quiz', html: '<p>Qual casa fica no canto inferior <b>direito</b>, do lado das brancas?</p>', opcoes: ['a1', 'h1', 'h8', 'a8'], certa: 1, porque: { 0: 'a1 fica no canto esquerdo das brancas, e é escura.', 2: 'h8 fica lá em cima, do lado das pretas.', 3: 'a8 é o canto oposto, do lado das pretas.' }, explica: 'h1 — e ela é clara, como manda a regra "casa clara à direita".' },
       { t: 'casas', n: 6 },
     ] },
     { id: 'torre', titulo: 'A Torre', resumo: 'Linhas retas, quantas casas quiser', passos: [
@@ -831,7 +1045,7 @@ const UNIDADES = [
     { id: 'bispo', titulo: 'O Bispo', resumo: 'Diagonais, sempre da mesma cor', passos: [
       { t: 'texto', html: '<p>O <b>Bispo</b> (B) anda só nas <b>diagonais</b>, quantas casas quiser.</p><p>Por isso ele <b>nunca muda de cor</b>: cada jogador tem um bispo das casas claras e um das escuras. Vale <b>3 pontos</b>.</p>' },
       { t: 'coletar', fen: '8/8/8/8/8/8/8/2B5 w - - 0 1', estrelas: ['e3', 'g5', 'd8', 'a5'], max: 4, html: 'Recolha as estrelas com o Bispo.' },
-      { t: 'quiz', html: '<p>Um bispo que começa numa casa <b>clara</b> pode um dia chegar a uma casa escura?</p>', opcoes: ['Sim, se der a volta', 'Não, nunca', 'Só capturando'], certa: 1, explica: 'Diagonal nunca troca de cor. É por isso que dois bispos se completam.' },
+      { t: 'quiz', html: '<p>Um bispo que começa numa casa <b>clara</b> pode um dia chegar a uma casa escura?</p>', opcoes: ['Sim, se der a volta', 'Não, nunca', 'Só capturando'], certa: 1, porque: { 0: 'Por mais voltas que dê, a diagonal mantém a cor da casa.', 2: 'Capturar é ir para outra casa da mesma diagonal: a cor continua igual.' }, explica: 'Diagonal nunca troca de cor. É por isso que dois bispos se completam.' },
     ] },
     { id: 'dama', titulo: 'A Dama', resumo: 'Torre + Bispo juntos', passos: [
       { t: 'texto', html: '<p>A <b>Dama</b> (D) é a peça mais forte: anda como a Torre <b>e</b> como o Bispo. Vale <b>9 pontos</b>.</p><p>Por ser tão valiosa, cuidado para não trazê-la cedo demais — as peças menores do adversário vão persegui-la.</p>' },
@@ -864,8 +1078,8 @@ const UNIDADES = [
   licoes: [
     { id: 'valor', titulo: 'Valor das peças', resumo: 'Quem vale mais na troca', passos: [
       { t: 'texto', html: '<table class="tab-valor"><tr><td>♟ Peão</td><td>1</td></tr><tr><td>♞ Cavalo</td><td>3</td></tr><tr><td>♝ Bispo</td><td>3</td></tr><tr><td>♜ Torre</td><td>5</td></tr><tr><td>♛ Dama</td><td>9</td></tr><tr><td>♚ Rei</td><td>∞</td></tr></table><p>Esses números ajudam a decidir trocas. Dar uma Torre (5) por um Cavalo (3) é perder 2 pontos.</p>' },
-      { t: 'quiz', html: '<p>Você captura um <b>Bispo</b> com seu <b>Peão</b>, e o adversário captura seu peão de volta. Quem ganhou com a troca?</p>', opcoes: ['Você (+2)', 'O adversário', 'Ficou igual'], certa: 0, explica: 'Você deu 1 e recebeu 3: saldo de +2.' },
-      { t: 'quiz', html: '<p>Duas Torres valem mais ou menos que uma Dama?</p>', opcoes: ['Menos', 'Um pouco mais (10 × 9)', 'Exatamente igual'], certa: 1, explica: '5 + 5 = 10, um pouco mais que os 9 da Dama.' },
+      { t: 'quiz', html: '<p>Você captura um <b>Bispo</b> com seu <b>Peão</b>, e o adversário captura seu peão de volta. Quem ganhou com a troca?</p>', opcoes: ['Você (+2)', 'O adversário', 'Ficou igual'], certa: 0, porque: { 1: 'Você deu o peão (1) e recebeu o bispo (3). Quem saiu na frente?', 2: 'Os valores são diferentes: peão vale 1, bispo vale 3.' }, explica: 'Você deu 1 e recebeu 3: saldo de +2.' },
+      { t: 'quiz', html: '<p>Duas Torres valem mais ou menos que uma Dama?</p>', opcoes: ['Menos', 'Um pouco mais (10 × 9)', 'Exatamente igual'], certa: 1, porque: { 0: 'Some: cada torre vale 5.', 2: 'Some 5 + 5 e compare com os 9 da dama.' }, explica: '5 + 5 = 10, um pouco mais que os 9 da Dama.' },
       { t: 'lance', fen: '4k3/8/5b2/2r5/4N3/8/8/4K3 w - - 0 1', aceitos: ['e4c5'], html: 'O Cavalo pode capturar duas peças. Capture a <b>mais valiosa</b>.', explica: 'A Torre vale 5; o Bispo, 3.' },
     ] },
     { id: 'xeque', titulo: 'Xeque', resumo: 'Fugir, bloquear ou capturar', passos: [
@@ -879,7 +1093,7 @@ const UNIDADES = [
       { t: 'lance', fen: '6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1', aceitos: 'mate', html: 'Dê <b>xeque-mate</b> em 1 lance.', explica: 'Os próprios peões prendem o rei preto: é o "mate do corredor".' },
       { t: 'lance', fen: '7k/8/6K1/8/8/8/8/1Q6 w - - 0 1', aceitos: 'mate', html: 'Mate em 1 com a Dama, ajudada pelo Rei.', explica: 'Db8#: a Dama fecha a 8ª fileira e o seu Rei cobre g7 e h7.' },
       { t: 'ver', fen: '7k/8/6Q1/8/8/8/8/6K1 b - - 0 1', marcas: ['h8'], html: '<p>As pretas jogam. O rei não está em xeque, mas <b>todas</b> as casas vizinhas estão atacadas pela Dama. Isso é <b>afogamento</b>: empate.</p>' },
-      { t: 'quiz', html: '<p>O lado que vai jogar não está em xeque e não tem lances legais. O que acontece?</p>', opcoes: ['Perde a partida', 'Empate (afogamento)', 'Passa a vez'], certa: 1, explica: 'Afogamento é empate. No xadrez não existe "passar a vez".' },
+      { t: 'quiz', html: '<p>O lado que vai jogar não está em xeque e não tem lances legais. O que acontece?</p>', opcoes: ['Perde a partida', 'Empate (afogamento)', 'Passa a vez'], certa: 1, porque: { 0: 'Só se perde com xeque-mate, e aqui o rei não está em xeque.', 2: 'No xadrez ninguém pode passar a vez.' }, explica: 'Afogamento é empate. No xadrez não existe "passar a vez".' },
     ] },
     { id: 'especiais', titulo: 'Lances especiais', resumo: 'Roque, en passant e promoção', passos: [
       { t: 'texto', html: '<p><b>Roque</b>: o rei anda duas casas em direção a uma torre e a torre pula para o outro lado dele. Só pode se: nem o rei nem aquela torre se moveram; não há peças entre eles; o rei não está em xeque, não passa nem chega em casa atacada.</p><p>No app, faça o roque <b>movendo o rei duas casas</b>.</p>' },
@@ -887,7 +1101,7 @@ const UNIDADES = [
       { t: 'texto', html: '<p><b>En passant</b> ("de passagem"): se um peão adversário anda <b>duas casas</b> e para ao lado do seu peão, você pode capturá-lo <b>como se ele tivesse andado só uma</b> — mas só no lance imediatamente seguinte.</p>' },
       { t: 'lance', fen: '4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1', aceitos: ['e5d6'], html: 'O peão preto acabou de ir de d7 para d5. Capture <b>en passant</b>.', explica: 'Seu peão vai para d6 e o peão de d5 sai do tabuleiro.' },
       { t: 'lance', fen: '4k3/1P6/8/8/8/8/8/4K3 w - - 0 1', aceitos: ['b7b8q', 'b7b8r'], html: 'Leve o peão à última fileira e <b>promova</b>.', explica: 'Quase sempre se promove a Dama. Aqui ela ainda dá xeque!' },
-      { t: 'quiz', html: '<p>Posso fazer o roque estando em xeque?</p>', opcoes: ['Sim', 'Não', 'Só o roque grande'], certa: 1, explica: 'Não. Primeiro resolva o xeque; o roque fica para depois (se o rei não tiver se movido).' },
+      { t: 'quiz', html: '<p>Posso fazer o roque estando em xeque?</p>', opcoes: ['Sim', 'Não', 'Só o roque grande'], certa: 1, porque: { 0: 'O roque não pode ser usado para fugir do xeque.', 2: 'A regra vale para os dois roques.' }, explica: 'Não. Primeiro resolva o xeque; o roque fica para depois (se o rei não tiver se movido).' },
     ] },
   ]
 },
@@ -959,16 +1173,16 @@ const UNIDADES = [
       { t: 'texto', html: '<ol><li><b>Ocupe o centro</b> com peões (e4, d4, e5, d5).</li><li><b>Desenvolva</b> as peças menores — cavalos e bispos — de preferência antes das torres e da dama.</li><li><b>Roque</b> cedo, para proteger o rei e ligar as torres.</li><li>Não mexa a <b>mesma peça duas vezes</b> sem motivo.</li><li>Não traga a <b>Dama</b> cedo demais.</li></ol>' },
       { t: 'lance', fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', aceitos: ['e2e4', 'd2d4', 'g1f3', 'c2c4'], html: 'Escolha um bom primeiro lance.', explica: 'e4, d4, Cf3 e c4 disputam o centro e abrem caminho para as peças.' },
       { t: 'lance', fen: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2', aceitos: ['g1f3', 'b1c3', 'f1c4', 'f1b5'], html: 'Depois de 1.e4 e5, desenvolva uma peça.', explica: 'Cf3 é o mais popular: desenvolve e já ataca o peão de e5.' },
-      { t: 'quiz', html: '<p>Qual destes lances <b>quebra</b> os princípios no início?</p>', opcoes: ['Cf3', 'Dh5 no 2º lance', 'O roque', 'd4'], certa: 1, explica: 'A Dama sai cedo e vira alvo das peças menores do adversário.' },
+      { t: 'quiz', html: '<p>Qual destes lances <b>quebra</b> os princípios no início?</p>', opcoes: ['Cf3', 'Dh5 no 2º lance', 'O roque', 'd4'], certa: 1, porque: { 0: 'Cf3 desenvolve uma peça e controla o centro: segue os princípios.', 2: 'Rocar cedo protege o rei: é um princípio.', 3: 'd4 ocupa o centro: é um princípio.' }, explica: 'A Dama sai cedo e vira alvo das peças menores do adversário.' },
     ] },
     { id: 'pensar', titulo: 'Como pensar o lance', resumo: 'A checagem anti-erro', passos: [
       { t: 'texto', html: '<p>Antes de cada lance, faça três perguntas:</p><ol><li><b>O que o adversário quer?</b> O que mudou com o último lance dele?</li><li><b>Xeques, capturas e ameaças</b> — meus e dele.</li><li><b>Depois do meu lance, alguma peça minha fica solta?</b></li></ol><p>Essa checagem simples evita a maioria das perdas de peça.</p>' },
-      { t: 'quiz', html: '<p>Qual a ordem recomendada para procurar candidatos num momento tático?</p>', opcoes: ['Ameaças, capturas, xeques', 'Xeques, capturas, ameaças', 'Lances de peão primeiro'], certa: 1, explica: 'Xeques limitam mais as respostas do adversário, então se calculam primeiro.' },
-      { t: 'quiz', html: '<p>O adversário acabou de mover um Bispo. Qual a primeira pergunta?</p>', opcoes: ['Qual peça eu desenvolvo agora?', 'O que esse Bispo ataca agora?', 'Posso rocar?'], certa: 1, explica: 'Sempre comece pelo que o lance dele ameaça.' },
+      { t: 'quiz', html: '<p>Qual a ordem recomendada para procurar candidatos num momento tático?</p>', opcoes: ['Ameaças, capturas, xeques', 'Xeques, capturas, ameaças', 'Lances de peão primeiro'], certa: 1, porque: { 0: 'Quase: comece pelo lance mais forçante, que limita mais as respostas.', 2: 'Lances de peão raramente são os mais forçantes.' }, explica: 'Xeques limitam mais as respostas do adversário, então se calculam primeiro.' },
+      { t: 'quiz', html: '<p>O adversário acabou de mover um Bispo. Qual a primeira pergunta?</p>', opcoes: ['Qual peça eu desenvolvo agora?', 'O que esse Bispo ataca agora?', 'Posso rocar?'], certa: 1, porque: { 0: 'Antes dos seus planos, veja o que mudou do lado dele.', 2: 'Antes dos seus planos, veja o que mudou do lado dele.' }, explica: 'Sempre comece pelo que o lance dele ameaça.' },
     ] },
     { id: 'meiojogo', titulo: 'Plano no meio-jogo', resumo: 'Peças ativas e colunas abertas', passos: [
       { t: 'texto', html: '<ul><li><b>Torres</b> gostam de <b>colunas abertas</b> (sem peões).</li><li><b>Cavalos</b> gostam de casas centrais onde nenhum peão inimigo pode expulsá-los (os "postos avançados").</li><li><b>Bispos</b> gostam de diagonais longas e abertas.</li><li>Melhore sempre a sua <b>pior peça</b>.</li><li>Com vantagem material, <b>troque peças</b> (não peões): o final fica mais fácil.</li></ul>' },
-      { t: 'quiz', html: '<p>Você está com uma peça a mais. O que normalmente facilita a vitória?</p>', opcoes: ['Trocar peças', 'Evitar todas as trocas', 'Trocar só peões'], certa: 0, explica: 'Cada troca aumenta o peso relativo da sua vantagem.' },
+      { t: 'quiz', html: '<p>Você está com uma peça a mais. O que normalmente facilita a vitória?</p>', opcoes: ['Trocar peças', 'Evitar todas as trocas', 'Trocar só peões'], certa: 0, porque: { 1: 'Com menos peças no tabuleiro, a peça a mais pesa mais.', 2: 'Trocar só peões dá ao adversário mais chances de empate.' }, explica: 'Cada troca aumenta o peso relativo da sua vantagem.' },
     ] },
   ]
 },
@@ -978,12 +1192,12 @@ const UNIDADES = [
     { id: 'oposicao', titulo: 'Oposição', resumo: 'Reis frente a frente', passos: [
       { t: 'texto', html: '<p>Quando os reis ficam frente a frente com <b>uma casa entre eles</b>, quem <b>não</b> tem a vez "tem a oposição": o outro rei precisa ceder passagem.</p><p>Em finais de Rei e Peão contra Rei, quem ganha a oposição normalmente decide a partida.</p>' },
       { t: 'ver', fen: '4k3/8/4K3/4P3/8/8/8/8 w - - 0 1', setas: [['e6', 'd6'], ['e6', 'f6']], html: '<p>Rei branco na 6ª fileira, <b>à frente</b> do peão: vitória, seja quem for a jogar. Ex.: 1.Rd6 Rd8 2.e6 Re8 3.e7 Rf7 4.Rd7 e o peão coroa.</p>' },
-      { t: 'quiz', html: '<p>Em Rei e Peão contra Rei, onde o rei atacante quer ficar?</p>', opcoes: ['Atrás do peão', 'À frente do peão', 'Ao lado do rei inimigo, longe do peão'], certa: 1, explica: 'O rei vai na frente e abre caminho; o peão vem depois.' },
+      { t: 'quiz', html: '<p>Em Rei e Peão contra Rei, onde o rei atacante quer ficar?</p>', opcoes: ['Atrás do peão', 'À frente do peão', 'Ao lado do rei inimigo, longe do peão'], certa: 1, porque: { 0: 'Atrás do peão, o rei não abre caminho e o rei inimigo bloqueia.', 2: 'Longe do peão, ele fica sem proteção.' }, explica: 'O rei vai na frente e abre caminho; o peão vem depois.' },
     ] },
     { id: 'quadrado', titulo: 'Regra do quadrado', resumo: 'O rei alcança o peão?', passos: [
       { t: 'texto', html: '<p>Desenhe um quadrado do peão até a casa de promoção. Se o rei inimigo <b>consegue entrar</b> nesse quadrado no lance dele, alcança o peão. Se não, o peão coroa sozinho.</p>' },
       { t: 'ver', fen: '8/8/8/8/k6P/8/8/7K b - - 0 1', marcas: ['e4', 'e8', 'h8', 'h4'], html: '<p>O quadrado do peão de h4 vai de e4 a h8. O rei preto em a4, mesmo jogando, só chega em b4/b5 — fora do quadrado. O peão coroa.</p>' },
-      { t: 'quiz', html: '<p>Se o rei preto estivesse em <b>e5</b> (e fosse a vez dele), alcançaria o peão de h4?</p>', opcoes: ['Sim', 'Não'], certa: 0, explica: 'e5 já está dentro do quadrado e4–h8.' },
+      { t: 'quiz', html: '<p>Se o rei preto estivesse em <b>e5</b> (e fosse a vez dele), alcançaria o peão de h4?</p>', opcoes: ['Sim', 'Não'], certa: 0, porque: { 1: 'Desenhe o quadrado de e4 até h8: e5 fica dentro dele.' }, explica: 'e5 já está dentro do quadrado e4–h8.' },
     ] },
     { id: 'matesbasicos', titulo: 'Mates elementares', resumo: 'Dama e Torre contra Rei', passos: [
       { t: 'texto', html: '<p><b>Dama contra Rei</b>: use a Dama para fazer uma "caixa" cada vez menor (a um salto de cavalo do rei inimigo), traga o seu rei e dê o mate na borda. <b>Cuidado com o afogamento!</b></p><p><b>Torre contra Rei</b>: a Torre corta o rei numa fileira; seu rei fica em <b>oposição</b>; então a Torre dá xeque e o empurra uma fileira.</p><p>Pratique na aba <b>Treinos → Finais</b> contra o computador.</p>' },
@@ -1748,10 +1962,14 @@ function telaJogos() {
   tela('Jogos de habilidade', main => {
     const dd = jogoDoDia();
     const card = j => { const r = (S().mini || {})[j.id]; return `<button class="card click jogo" data-j="${j.id}"><div class="pilha" style="gap:2px"><h3>${esc(j.nome)}</h3><span class="muted" style="font-size:.8rem">${esc(j.habilidade)}</span></div><div class="linha">${r ? `<span class="chip ouro">Recorde ${r.best}</span>${j.maxNivel > 1 ? `<span class="chip acc">Nível ${r.nivel}</span>` : ''}` : '<span class="chip">novo</span>'}</div></button>`; };
-    main.innerHTML = `<p class="muted" style="font-size:.9rem;max-width:65ch">Partidas e puzzles misturam várias habilidades ao mesmo tempo. Aqui cada jogo isola uma só — as que a pesquisa sobre enxadristas mostra que separam fortes de fracos: ver o tabuleiro, visualizar lances e reconhecer grupos de peças.</p>
+    main.innerHTML = `<p class="muted" style="font-size:.9rem;max-width:65ch;padding-inline:4px">Cada jogo treina uma habilidade só. <button class="link-mais" id="pq">Por quê?</button></p>
+      <p class="muted" id="pq-txt" hidden style="font-size:.88rem;max-width:65ch;padding-inline:4px">Partidas e puzzles misturam várias habilidades ao mesmo tempo. A pesquisa sobre enxadristas (de Groot, Chase &amp; Simon, Heisman) aponta três que separam fortes de fracos: ver o tabuleiro de relance, visualizar lances sem mover e reconhecer grupos de peças. Aqui cada uma é treinada isolada.</p>
       <button class="card click" data-j="${dd.id}" style="border-color:var(--accent)"><span class="eyebrow">Jogo do dia</span><h3>${esc(dd.nome)}</h3><span class="muted" style="font-size:.88rem">${esc(dd.habilidade)}</span></button>
-      ${GRUPOS.map(g => `<section class="secao"><header><h2>${esc(g.titulo)}</h2></header><p class="muted" style="font-size:.85rem;margin-top:-6px">${esc(g.sub)}</p><div class="grade2">${g.ids.map(id => card(JOGOS.find(j => j.id === id))).join('')}</div></section>`).join('')}`;
+      ${GRUPOS.map((g, gi) => `<section class="secao"><header><h2>${esc(g.titulo)}</h2></header><p class="muted" style="font-size:.85rem;margin-top:-6px;padding-inline:4px">${esc(g.sub)}</p><div class="grade2">${g.ids.map(id => card(JOGOS.find(j => j.id === id))).join('')}</div>
+        ${gi === 1 ? `<button class="card click" id="ir-coord"><h3>Coordenadas</h3><span class="muted" style="font-size:.8rem">Ache as casas pelo nome em 30 segundos · recorde ${S().coord || 0}</span></button>` : ''}</section>`).join('')}`;
     $$('[data-j]', main).forEach(b => b.onclick = () => jogar(JOGOS.find(j => j.id === b.dataset.j)));
+    $('#ir-coord', main).onclick = () => K.telaCoord();
+    $('#pq', main).onclick = () => { const t = $('#pq-txt', main); t.hidden = !t.hidden; };
   });
 }
 
@@ -1840,8 +2058,63 @@ const FORMAS = {
   k: '<path d="M21 3.5h3v3.8h3.8v3h-3.8v4.2h-3v-4.2h-3.8v-3H21z"/><path d="M11.8 34c-2.6-8.6.8-15.7 10.7-18 9.9 2.3 13.3 9.4 10.7 18z"/><path d="M10.5 39.5h24v-2.8c0-1.4-1.1-2.6-2.6-2.6H13.1c-1.4 0-2.6 1.2-2.6 2.6z"/>',
 };
 const DETALHE = { n: '<circle cx="24.5" cy="14.5" r="1.4"/>', b: '<path d="M22.5 15v7M19 18.5h7" fill="none" stroke-width="1.6"/>' };
-function pecaSvg(cor, tipo) {
+/* Conjunto "Minimalista": formas geométricas planas */
+const GEO = {
+  p: '<circle cx="22.5" cy="15.5" r="6"/><path d="M15.5 35.5 19 21.5h7l3.5 14z"/>',
+  r: '<path d="M12 9h5.2v5h2.6V9h5.4v5h2.6V9H33v8.5H12z"/><rect x="14" y="17" width="17" height="18.5" rx="1.5"/>',
+  n: '<path d="M13.5 35.5 17 23l-5.5-3.2 2.4-6.6L21.5 8l7 1.2 4.8 8.3-.8 18z"/>',
+  b: '<circle cx="22.5" cy="8.6" r="2.6"/><ellipse cx="22.5" cy="20.5" rx="7.4" ry="9.6"/><path d="M15.5 35.5 18.5 29h8l3 6.5z"/>',
+  q: '<circle cx="13.5" cy="12" r="2.6"/><circle cx="22.5" cy="8.5" r="2.6"/><circle cx="31.5" cy="12" r="2.6"/><path d="M13 30 11 15.5l6.5 7 5-11.5 5 11.5 6.5-7L32 30z"/><rect x="14" y="29.5" width="17" height="6" rx="1.5"/>',
+  k: '<path d="M21 3.5h3v4.2h4.2v3H24v4.5h-3v-4.5h-4.2v-3H21z"/><rect x="14" y="15.5" width="17" height="20" rx="4.5"/>',
+};
+const GEO_DET = { n: '<circle cx="23" cy="14.2" r="1.6"/>', b: '<path d="M19.5 17.5l6 5" stroke-width="1.8" fill="none"/>', k: '<path d="M18 22h9" stroke-width="1.6" fill="none"/>' };
+const LETRA_PT = { k: 'R', q: 'D', r: 'T', b: 'B', n: 'C', p: 'P' };
+const CONJUNTOS = [['classico', 'Clássico'], ['minimalista', 'Minimalista'], ['relevo', 'Relevo'], ['aprendiz', 'Aprendiz'], ['pop', 'Pôster'], ['tinta', 'Rabisco'], ['gravura', 'Gravura']];
+const DESC_CONJ = { classico: 'O desenho original do app', minimalista: 'Formas geométricas e planas', relevo: 'Com volume e brilho', aprendiz: 'Letras em português: R, D, T, B, C, P', pop: 'Laranja contra azul-ardósia, como um cartaz', tinta: 'Traço de nanquim feito à mão', gravura: 'Hachurado a bico de pena' };
+/* recorte (clipPath) com a silhueta da peça, para brilhos e hachuras não vazarem */
+const clipDe = (id, tipo) => `<clipPath id="${id}">${FORMAS[tipo].replace(/<path /g, '<path ').replace(/<circle /g, '<circle ')}</clipPath>`;
+function pecaSvg(cor, tipo, estilo) {
   const w = cor === 'w';
+  estilo = estilo || S.cfg.pecas || 'classico';
+  if (estilo === 'pop') {
+    const id = 'pp' + cor + tipo;
+    const g = w ? '<stop offset="0" stop-color="#FFD45E"/><stop offset=".5" stop-color="#F7A531"/><stop offset="1" stop-color="#D9431F"/>'
+                : '<stop offset="0" stop-color="#9DB1CC"/><stop offset=".5" stop-color="#5E7394"/><stop offset="1" stop-color="#2C3A57"/>';
+    const s = w ? '#7A2414' : '#141B33';
+    const det = (DETALHE[tipo] || '').replace('<circle', `<circle fill="${s}"`).replace('<path', `<path stroke="${s}"`);
+    return `<svg class="pc" viewBox="0 0 45 45"><defs><linearGradient id="g${id}" x1="0" y1="0" x2=".6" y2="1">${g}</linearGradient>${clipDe('c' + id, tipo)}</defs><g fill="url(#g${id})" stroke="${s}" stroke-width="1.5" stroke-linejoin="round">${FORMAS[tipo]}</g><g clip-path="url(#c${id})"><path d="M12 6 L19 6 L14 40 L7 40z" fill="#fff" opacity="${w ? .35 : .22}"/><path d="M30 6 L45 6 L45 40 L26 40z" fill="${w ? '#8E1E0B' : '#0E1428'}" opacity=".28"/></g>${det}</svg>`;
+  }
+  if (estilo === 'tinta') {
+    const f = w ? '#FFFFFF' : '#141414', s = w ? '#141414' : '#FFFFFF', d = w ? '#141414' : '#FFFFFF';
+    const det = (DETALHE[tipo] || '').replace('<circle', `<circle fill="${d}"`).replace('<path', `<path stroke="${d}"`);
+    return `<svg class="pc" viewBox="0 0 45 45"><defs><filter id="tinta" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="1" seed="4"/><feDisplacementMap in="SourceGraphic" scale="1.3"/></filter></defs><g filter="url(#tinta)"><g fill="${f}" stroke="${s}" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round">${FORMAS[tipo]}</g>${det}</g></svg>`;
+  }
+  if (estilo === 'gravura') {
+    const id = 'gv' + cor + tipo;
+    const tinta = '#2A2216';
+    const f = w ? '#F6EFDD' : '#6E5B3E';
+    const hach = `<pattern id="h${id}" width="2.2" height="2.2" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><line x1="0" y1="0" x2="0" y2="2.2" stroke="${tinta}" stroke-width="${w ? .45 : .9}"/></pattern>`
+      + (w ? '' : `<pattern id="x${id}" width="2.2" height="2.2" patternUnits="userSpaceOnUse" patternTransform="rotate(-40)"><line x1="0" y1="0" x2="0" y2="2.2" stroke="${tinta}" stroke-width=".7"/></pattern>`);
+    const det = (DETALHE[tipo] || '').replace('<circle', `<circle fill="${w ? tinta : '#F6EFDD'}"`).replace('<path', `<path stroke="${w ? tinta : '#F6EFDD'}"`);
+    return `<svg class="pc" viewBox="0 0 45 45"><defs>${hach}${clipDe('c' + id, tipo)}</defs><g fill="${f}" stroke="${tinta}" stroke-width="1.3" stroke-linejoin="round">${FORMAS[tipo]}</g><g clip-path="url(#c${id})">${w ? `<rect x="25" y="0" width="20" height="45" fill="url(#h${id})" opacity=".75"/>` : `<rect width="45" height="45" fill="url(#h${id})"/><rect x="24" width="21" height="45" fill="url(#x${id})"/>`}</g><g fill="none" stroke="${tinta}" stroke-width="1.3" stroke-linejoin="round">${FORMAS[tipo]}</g>${det}</svg>`;
+  }
+  if (estilo === 'aprendiz') {
+    const f = w ? '#FBF8F1' : '#2B2724', s = w ? '#2B2621' : '#0E0C0A', t = w ? '#2B2621' : '#F4F1EC';
+    return `<svg class="pc" viewBox="0 0 45 45"><circle cx="22.5" cy="23.5" r="16.5" fill="rgba(0,0,0,.22)"/><circle cx="22.5" cy="22" r="16.5" fill="${f}" stroke="${s}" stroke-width="2.2"/><circle cx="22.5" cy="22" r="12.8" fill="none" stroke="${s}" stroke-width=".9" opacity=".45"/><text x="22.5" y="29.4" text-anchor="middle" font-family="Nunito, Segoe UI, sans-serif" font-weight="900" font-size="21" fill="${t}">${LETRA_PT[tipo]}</text></svg>`;
+  }
+  if (estilo === 'minimalista') {
+    const f = w ? '#F7F2E8' : '#2A2622', s = w ? '#3A342E' : '#0D0C0B', d = w ? '#3A342E' : '#E9E1D2';
+    const det = (GEO_DET[tipo] || '').replace('<circle', `<circle fill="${d}"`).replace('<path', `<path stroke="${d}"`);
+    return `<svg class="pc" viewBox="0 0 45 45"><ellipse cx="22.5" cy="38.5" rx="11" ry="2.2" fill="rgba(0,0,0,.2)"/><g fill="${f}" stroke="${s}" stroke-width="1.3" stroke-linejoin="round">${GEO[tipo]}<rect x="11" y="35" width="23" height="3.6" rx="1.8"/></g>${det}</svg>`;
+  }
+  if (estilo === 'relevo') {
+    const id = w ? 'rw' : 'rb';
+    const g = w ? '<stop offset="0" stop-color="#FFFFFF"/><stop offset=".55" stop-color="#F1EADD"/><stop offset="1" stop-color="#C9BEAA"/>'
+                : '<stop offset="0" stop-color="#6A6158"/><stop offset=".45" stop-color="#3A342F"/><stop offset="1" stop-color="#151311"/>';
+    const s = w ? '#3B342C' : '#000000', d = w ? '#3B342C' : '#D9CFBF';
+    const det = (DETALHE[tipo] || '').replace('<circle', `<circle fill="${d}"`).replace('<path', `<path stroke="${d}"`);
+    return `<svg class="pc" viewBox="0 0 45 45"><defs><linearGradient id="${id}" x1="0" y1="0" x2=".35" y2="1">${g}</linearGradient></defs><g fill="url(#${id})" stroke="${s}" stroke-width="1.6" stroke-linejoin="round">${FORMAS[tipo]}</g>${det}<path d="M14 37.2h17" stroke="${w ? '#fff' : '#8a8178'}" stroke-width="1" opacity=".6"/></svg>`;
+  }
   const fill = w ? '#FBF8F1' : '#25211D', stroke = w ? '#2B2621' : '#0E0C0A', det = w ? '#2B2621' : '#E9E1D2';
   let det2 = DETALHE[tipo] || '';
   det2 = det2.replace('<circle', `<circle fill="${det}"`).replace('<path', `<path stroke="${det}"`);
@@ -1849,7 +2122,22 @@ function pecaSvg(cor, tipo) {
 }
 
 const LOGO = `<svg viewBox="0 0 45 45" aria-hidden="true"><rect width="45" height="45" rx="10" fill="#7FB045"/><g transform="translate(4 3) scale(.82)" fill="#FBF8F1" stroke="#2B2621" stroke-width="1.6" stroke-linejoin="round"><path d="M14.5 34.5c-.3-6.3 2.7-10.2 7-13.6-2.8-.1-5.4.9-7.6 3.1l-3-3.4c1.6-4.4 5-8.6 10.3-10.5l.8-3.6 2.6 3.1c6.8 1.4 11.2 7.9 10.8 17.3l-.4 7.6z"/><path d="M10.5 39.5h24v-2.8c0-1.4-1.1-2.6-2.6-2.6H13.1c-1.4 0-2.6 1.2-2.6 2.6z"/></g></svg>`;
-function aplicarTabuleiro() { try { document.documentElement.dataset.tab = S.cfg.tabuleiro || 'verde'; } catch (e) {} }
+/* temas visuais: cada um traz tabuleiro e peças próprios (dá para trocar separadamente depois) */
+const TEMAS_VISUAIS = {
+  clube: { nome: 'Clube', desc: 'Escuro, verde e confortável', tab: 'verde', pecas: 'classico', amostra: { bg: '#262421', painel: '#302e2b', ink: '#F4F1EC', btn: '#46801E', l: '#EBECD0', d: '#739552', fonte: 'Nunito' } },
+  poster: { nome: 'Pôster', desc: 'Laranja e vermelho no azul-marinho', tab: 'poster', pecas: 'pop', amostra: { bg: '#1C2140', painel: '#272D52', ink: '#FFF4E2', btn: '#C2391A', l: '#F6EBD3', d: '#2E3560', fonte: 'Archivo Black' } },
+  rabisco: { nome: 'Rabisco', desc: 'Nanquim com setas de giz laranja', tab: 'rabisco', pecas: 'tinta', amostra: { bg: '#F3F0E8', painel: '#FFFFFF', ink: '#141414', btn: '#141414', l: '#FFFFFF', d: '#161616', fonte: 'Permanent Marker' } },
+  caderno: { nome: 'Caderno', desc: 'Esboço sépia em pergaminho', tab: 'caderno', pecas: 'gravura', amostra: { bg: '#E9E0CA', painel: '#F4EEDE', ink: '#2A2216', btn: '#8E3B23', l: '#F1E8D2', d: '#C2A97E', fonte: 'IM Fell English' } },
+};
+function aplicarTabuleiro() {
+  try {
+    const r = document.documentElement;
+    r.dataset.tab = S.cfg.tabuleiro || 'verde';
+    r.dataset.tema = S.cfg.tema || 'clube';
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.content = TEMAS_VISUAIS[S.cfg.tema || 'clube'].amostra.bg;
+  } catch (e) {}
+}
 
 /* ---------- som ---------- */
 let audio = null;
@@ -1957,15 +2245,23 @@ class Tabuleiro {
   }
   _setas() {
     let s = '<defs>';
-    const cores = { g: '#2C8A4B', r: '#C2413A', a: '#D9A21E', b: '#2F6FB0' };
-    for (const k in cores) s += `<marker id="mk-${k}" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto-start-reverse"><path d="M0 0L10 5 0 10z" fill="${cores[k]}"/></marker>`;
+    const cs = getComputedStyle(document.documentElement);
+    const cor = (v, pad) => (cs.getPropertyValue(v) || '').trim() || pad;
+    const cores = { g: cor('--seta-g', '#2C8A4B'), r: cor('--seta-r', '#C2413A'), a: cor('--seta-a', '#D9A21E'), b: cor('--seta-b', '#2F6FB0') };
+    const rabisco = (S.cfg.tema || 'clube') === 'rabisco';
+    // no tema Rabisco a seta é traço de giz: curva leve, tremida e sem opacidade
+    if (rabisco) s += '<filter id="giz" x="-20%" y="-20%" width="140%" height="140%"><feTurbulence type="fractalNoise" baseFrequency="3.2" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale=".09"/></filter>';
+    for (const k in cores) s += `<marker id="mk-${k}" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="${rabisco ? 3.6 : 3.2}" markerHeight="${rabisco ? 3.6 : 3.2}" orient="auto-start-reverse">${rabisco ? `<path d="M1 1L9 5 1 9" fill="none" stroke="${cores[k]}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>` : `<path d="M0 0L10 5 0 10z" fill="${cores[k]}"/>`}</marker>`;
     s += '</defs>';
     for (const [a, b, c] of this.setas) {
       const k = c || 'g';
       const [x1, y1] = this.xy(a), [x2, y2] = this.xy(b);
       const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1;
       const ex = x2 - dx / L * .32, ey = y2 - dy / L * .32;
-      s += `<line x1="${x1}" y1="${y1}" x2="${ex}" y2="${ey}" stroke="${cores[k]}" stroke-width=".16" stroke-linecap="round" opacity=".85" marker-end="url(#mk-${k})"/>`;
+      if (rabisco) {
+        const mx = (x1 + ex) / 2 - dy / L * .35, my = (y1 + ey) / 2 + dx / L * .35;
+        s += `<path d="M${x1} ${y1} Q${mx} ${my} ${ex} ${ey}" fill="none" stroke="${cores[k]}" stroke-width=".13" stroke-linecap="round" filter="url(#giz)" marker-end="url(#mk-${k})"/>`;
+      } else s += `<line x1="${x1}" y1="${y1}" x2="${ex}" y2="${ey}" stroke="${cores[k]}" stroke-width=".16" stroke-linecap="round" opacity=".85" marker-end="url(#mk-${k})"/>`;
     }
     this.svg.innerHTML = s;
   }
@@ -2079,6 +2375,16 @@ function executorPuzzle(host, o) {
   const tb = new Tabuleiro($('.tb', host), { pode: c => !st.feito && !st.animando && c === st.lado, aoMover: mv => lance(mv) });
   const st = { p: null, ch: null, i: 0, falhou: false, feito: false, lado: 'w', animando: false };
   const fb = $('.fb', host), acoes = $('.acoes', host);
+  /* o treinador dá todo o retorno no próprio balão: tipo '' (neutro), 'ok', 'mal' */
+  function falar(tipo, titulo, html) {
+    const t = $('.treinador', host);
+    t.classList.remove('ok', 'mal'); if (tipo) t.classList.add(tipo);
+    $('.vez', host).hidden = !!tipo;
+    $('.t-pz', host).textContent = titulo;
+    $('.s-pz', host).innerHTML = html;
+    const b = $('.bolha', host); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
+  }
+  const solTxt = () => `<span class="mono" style="color:#2b2621">${esc(linhaSan(st.p.fen, st.p.line, true))}</span>`;
   function carregar(p) {
     if (!p) { o.aoAcabar && o.aoAcabar(); return; }
     Object.assign(st, { p, ch: new Chess(p.fen), i: 0, falhou: false, feito: false, animando: false });
@@ -2086,9 +2392,8 @@ function executorPuzzle(host, o) {
     tb.orient = st.lado; tb.setas = []; tb.dica = null; tb.marcas = [];
     tb.posicao(st.ch, null);
     $('.vez', host).style.background = st.lado === 'w' ? '#fff' : '#1a1917';
-    $('.t-pz', host).textContent = (st.lado === 'w' ? 'Brancas' : 'Pretas') + ' jogam';
-    $('.s-pz', host).textContent = descTema(p) + (o.titulo ? ' · ' + o.titulo : '');
     $('.r-pz', host).textContent = p.rating;
+    falar('', (st.lado === 'w' ? 'Brancas' : 'Pretas') + ' jogam', esc(descTema(p) + (o.titulo ? ' · ' + o.titulo : '')));
     fb.innerHTML = '';
     botoes();
   }
@@ -2103,7 +2408,7 @@ function executorPuzzle(host, o) {
     const a = e.target.closest('button'); if (!a) return;
     const k = a.dataset.a;
     if (k === 'prox' || k === 'pular') carregar(o.proximo());
-    if (k === 'dica') { falhar(true); const u = st.p.line[st.i]; tb.dica = u.slice(0, 2); tb.render(); fb.innerHTML = `<div class="aviso info">Mova a peça destacada. <span class="muted">(Com dica, o puzzle conta como erro e volta na revisão.)</span></div>`; }
+    if (k === 'dica') { falhar(true); const u = st.p.line[st.i]; tb.dica = u.slice(0, 2); tb.render(); falar('', 'Mova a peça destacada', 'Com dica, o puzzle conta como erro e volta na revisão.'); }
     if (k === 'sol') mostrarSolucao();
     if (k === 'analisar') { const c = new Chess(st.p.fen); tb.posicao(c, null); animarLinha(st.p.line, 0, c); }
   });
@@ -2127,7 +2432,7 @@ function executorPuzzle(host, o) {
     falhar(true);
     st.feito = true; botoes();
     tb.dica = null;
-    fb.innerHTML = `<div class="aviso info"><strong>Solução</strong><span class="mono">${esc(linhaSan(st.p.fen, st.p.line, true))}</span></div>`;
+    falar('', 'Veja a solução', solTxt());
     await animarLinha(st.p.line, st.i, st.ch);
     if (o.auto) { await esperar(700); carregar(o.proximo()); }
   }
@@ -2143,15 +2448,15 @@ function executorPuzzle(host, o) {
       som('erro');
       tb.piscar(mv.to, 'erro-flash', 450);
       falhar(false);
-      if (o.auto) { fb.innerHTML = `<div class="aviso mal"><strong>Errou.</strong></div>`; st.feito = true; mostrarSolucao(); return; }
-      fb.innerHTML = `<div class="aviso mal pop"><strong>Não é esse.</strong><span>Procure xeques, capturas e ameaças. Tente de novo.</span></div>`;
+      if (o.auto) { st.feito = true; mostrarSolucao(); falar('mal', 'Errou', solTxt()); return; }
+      falar('mal', 'Não é esse.', 'Procure xeques, capturas e ameaças. Tente de novo.');
       return;
     }
     const m = st.ch.play(uFinal); somLance(m);
     st.i++;
     tb.dica = null; tb.posicao(st.ch, [uFinal.slice(0, 2), uFinal.slice(2, 4)]);
     if (st.i >= st.p.line.length || (ok && ultimo)) return resolvido();
-    fb.innerHTML = `<div class="aviso ok pop"><strong>Isso!</strong><span>Continue…</span></div>`;
+    falar('ok', 'Isso!', 'Continue: qual é o próximo lance?');
     st.animando = true;
     setTimeout(() => {
       const r = st.p.line[st.i]; const mm = st.ch.play(r); somLance(mm); st.i++;
@@ -2165,9 +2470,8 @@ function executorPuzzle(host, o) {
     if (!st.falhou) { d = registrarPuzzle(st.p, true, o.rated); som('certo'); o.aoResultado && o.aoResultado(true, st.p, d); }
     if (o.auto) { if (!st.falhou) setTimeout(() => carregar(o.proximo()), 350); else setTimeout(() => carregar(o.proximo()), 600); return; }
     const temas = st.p.themes.map(t => C.TEMAS[t] || t).join(' · ');
-    fb.innerHTML = st.falhou
-      ? `<div class="aviso info pop"><strong>Resolvido, depois de errar.</strong><span>Ele volta amanhã na revisão. Tema: ${esc(temas)}.</span><span class="mono">${esc(linhaSan(st.p.fen, st.p.line, true))}</span></div>`
-      : `<div class="aviso ok pop"><strong>Correto!</strong><span>Tema: ${esc(temas)}${o.rated && d ? ` · rating ${d > 0 ? '+' : ''}${d}` : ''}</span><span class="mono">${esc(linhaSan(st.p.fen, st.p.line, true))}</span></div>`;
+    if (st.falhou) falar('', 'Resolvido, depois de errar', `Volta amanhã na revisão. ${esc(temas)}<br>${solTxt()}`);
+    else falar('ok', o.rated && d ? `Correto! ${d > 0 ? '+' : ''}${d}` : 'Correto!', `${esc(temas)}<br>${solTxt()}`);
     botoes();
   }
   carregar(o.proximo());
@@ -2184,10 +2488,11 @@ function tela(titulo, render, opts) {
   const cab = opts.marca
     ? `<div class="marca-app">${LOGO}<span>Xadrez de <em>Bolso</em></span></div>`
     : `${voltar ? `<button class="voltar" aria-label="Voltar">${ICON.voltar}</button>` : ''}<h1>${esc(titulo)}</h1>`;
-  const fogo = voltar ? '' : `<span class="fogo" title="Dias seguidos de treino">${ICON.fogo}${sequencia()}</span>`;
+  const fogo = voltar ? '' : `<span class="fogo" title="Dias seguidos de treino">${ICON.fogo}${sequencia()}</span><button class="perfil-btn casa-ico" id="perfil-btn" aria-label="Seu perfil">${pecaSvg('w', classe(S.rating).peca)}</button>`;
   app.innerHTML = `<header class="topbar">${cab}${opts.extra || ''}${fogo}</header><main></main>
-    <nav class="abas" aria-label="Seções">${[['inicio', 'Início'], ['trilha', 'Trilha'], ['taticas', 'Táticas'], ['jogos', 'Jogos'], ['jogar', 'Jogar'], ['treinos', 'Treinos']].map(([k, n]) =>
-      `<button data-aba="${k}" ${k === abaAtual ? 'aria-current="page"' : ''}>${ICON[k]}<span>${n}</span></button>`).join('')}</nav>`;
+    <nav class="abas" aria-label="Seções">${[['inicio', 'Início', ICON.inicio], ['aprender', 'Aprender', ICON.livro], ['taticas', 'Táticas', ICON.taticas], ['jogos', 'Jogos', ICON.jogos], ['jogar', 'Jogar', ICON.jogar]].map(([k, n, ic]) =>
+      `<button data-aba="${k}" ${k === abaAtual ? 'aria-current="page"' : ''}>${ic}<span>${n}</span></button>`).join('')}</nav>`;
+  const pf = $('#perfil-btn', app); if (pf) pf.onclick = telaPerfil;
   if (voltar) $('.voltar', app).onclick = voltar;
   $$('nav.abas button', app).forEach(b => b.onclick = () => irAba(b.dataset.aba));
   const main = $('main', app);
@@ -2197,7 +2502,8 @@ function tela(titulo, render, opts) {
 }
 function irAba(k) {
   abaAtual = k;
-  ({ inicio: telaInicio, trilha: telaTrilha, taticas: telaTaticas, jogos: () => Jogos.telaJogos(), jogar: telaJogar, treinos: telaTreinos })[k]();
+  if (k === 'trilha' || k === 'treinos') k = abaAtual = 'aprender';
+  ({ inicio: telaInicio, aprender: telaTrilha, taticas: telaTaticas, jogos: () => Jogos.telaJogos(), jogar: telaJogar })[k]();
 }
 
 /* ================= INÍCIO ================= */
@@ -2227,6 +2533,30 @@ function puzzleDoDia() {
   const k = hoje().split('-').reduce((a, x) => a * 31 + +x, 7);
   return lista[k % lista.length];
 }
+/* celebração curta: peças caindo + XP contando (respeita "reduzir movimento") */
+function festa() {
+  const tipos = ['p', 'n', 'b', 'r', 'q', 'k'];
+  let h = '<div class="festa" aria-hidden="true">';
+  for (let i = 0; i < 14; i++) {
+    const t = tipos[i % 6], cor = i % 2 ? 'b' : 'w';
+    h += `<span style="left:${4 + i * 6.8}%;animation-delay:${(i % 5) * .12 + Math.random() * .2}s;--giro:${(i % 2 ? -1 : 1) * (90 + i * 20)}deg">${pecaSvg(cor, t)}</span>`;
+  }
+  return h + '</div>';
+}
+function contarXP(host) {
+  const el = $('.conta-xp', host); if (!el) return;
+  const ate = +el.dataset.ate, t0 = performance.now();
+  const reduz = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduz) { el.textContent = ate; return; }
+  const passo = t => { const k = Math.min(1, (t - t0) / 700); el.textContent = Math.round(ate * k); if (k < 1) requestAnimationFrame(passo); };
+  requestAnimationFrame(passo);
+}
+const CLASSES = [[0, 'p', 'Peão'], [600, 'n', 'Cavalo'], [900, 'b', 'Bispo'], [1200, 'r', 'Torre'], [1500, 'q', 'Dama'], [1800, 'k', 'Rei']];
+function classe(r) {
+  let i = 0; CLASSES.forEach((c, k) => { if (r >= c[0]) i = k; });
+  const p = CLASSES[i + 1];
+  return { peca: CLASSES[i][1], nome: CLASSES[i][2], prox: p && p[2], falta: p ? p[0] - r : 0, pct: p ? Math.round((r - CLASSES[i][0]) / (p[0] - CLASSES[i][0]) * 100) : 100 };
+}
 function acao(id, ico, cor, titulo, sub) {
   return `<button class="btn acao larg" id="${id}"><span class="ico" style="background:${cor}">${ico}</span><span class="cresce">${esc(titulo)}${sub ? `<span class="sub">${esc(sub)}</span>` : ''}</span></button>`;
 }
@@ -2246,39 +2576,30 @@ function telaInicio() {
       { feito: (d.jogo || 0) > 0, t: 'Jogo de habilidade: ' + jd.nome, s: jd.habilidade, ir: () => Jogos.jogar(jd) },
     ];
     const nivel = NIVEIS[S.cfg.nivel - 1];
-    const fenLic = prox ? ((prox.passos.find(p => p.fen) || {}).fen || X.START) : X.START;
-    const nva = abertVencidas().length;
+    const ICO_PLANO = [ICON.trilha, ICON.taticas, ICON.livro, ICON.jogar, ICON.jogos];
     const desenhar = () => {
       const pd = puzzleDoDia();
+      const cl = classe(S.rating);
+      const feitosHoje = itens.filter(i => i.feito).length;
+      const ki = itens.findIndex(i => !i.feito);
+      const prox1 = itens[ki];
       main.innerHTML = `
-      <section class="perfil"><div class="avatar">${pecaSvg('w', 'k')}</div><div class="cresce"><b>Seu treino de hoje</b><div class="muted" style="font-size:.86rem">Rating tático <b style="color:var(--ink)">${S.rating}</b> · ${S.xp} XP · lições ${feitas}/${total}</div></div></section>
-      <section class="painel">
-        <h2>Jogar</h2>
-        <div class="seg" id="cor">${[['w', 'Brancas'], ['b', 'Pretas'], ['?', 'Sorteio']].map(([k, n]) => `<button data-c="${k}" aria-pressed="${S.cfg.cor === k}">${n}</button>`).join('')}</div>
-        <button class="btn pri grande larg" id="comecar">Começar partida</button>
-        <div class="linha" style="font-size:.88rem"><span class="muted cresce">Contra o computador · nível ${nivel.n}, ${esc(nivel.nome)} (${nivel.elo})</span><button class="btn peq" id="trocar" style="min-height:34px">Trocar</button></div>
-        ${S.partida ? acao('cont-part', ICON.jogar, '#5b7a3a', 'Continuar partida', `${S.partida.lances.length} lances · nível ${S.partida.nivel}`) : ''}
-        ${acao('a-pz', ICON.taticas, '#b8731f', 'Puzzles no seu nível', nv ? `${vencidos().length} revisões para hoje` : `${d.puz} resolvidos hoje`)}
-        ${acao('a-jogo', ICON.jogos, '#3d6f9e', 'Jogo do dia: ' + jd.nome, jd.habilidade)}
-        ${acao('a-ab', ICON.livro, '#7a4f9a', 'Aberturas', nva ? `${nva} linha${nva > 1 ? 's' : ''} para revisar` : 'Monte seu repertório')}
+      <section class="perfil"><div class="avatar" title="Sua classe">${pecaSvg('w', cl.peca)}</div><div class="cresce" style="display:flex;flex-direction:column;gap:3px"><div class="linha" style="gap:8px"><b>Classe ${cl.nome}</b><span class="chip acc">${S.rating}</span></div>
+        <div class="progresso" style="height:6px"><i style="width:${cl.pct}%"></i></div><span class="muted" style="font-size:.8rem">${cl.prox ? `Faltam ${cl.falta} pontos de rating para a classe ${cl.prox}` : 'Classe máxima. Parabéns!'}</span></div></section>
+      <section class="painel continuar">
+        ${prox1 ? `<span class="eyebrow">Próximo passo · ${feitosHoje + 1} de ${itens.length}</span><div class="linha" style="align-items:flex-start;gap:12px"><span class="ico-plano">${ICO_PLANO[ki]}</span><div class="cresce"><h2>${esc(prox1.t)}</h2><span class="muted" style="font-size:.9rem">${esc(prox1.s)}</span></div></div>
+          <button class="btn pri grande larg" id="continuar">Continuar</button>`
+        : `<span class="eyebrow">Plano de hoje</span><h2>Tudo feito hoje!</h2><span class="muted" style="font-size:.9rem">Volte amanhã para manter a sequência de ${sequencia()} dia${sequencia() === 1 ? '' : 's'}. Se quiser mais, jogue uma partida.</span>`}
+        <div class="pontos-plano" role="list">${itens.map((it, k) => `<button class="ponto-plano ${it.feito ? 'f' : k === ki ? 'a' : ''}" data-k="${k}" role="listitem" aria-label="${esc(it.t)}${it.feito ? ' (feito)' : ''}" title="${esc(it.t)}">${it.feito ? ICON.check : ICO_PLANO[k]}</button>`).join('<i class="trilho"></i>')}</div>
       </section>
-      ${pd ? `<button class="tile" id="pzdia">${miniTab(pd.fen, pd.fen.split(' ')[1])}<div class="lado"><span class="eyebrow">Puzzle do dia</span><b>${esc(descTema(pd))}</b><span class="muted" style="font-size:.85rem">${pd.fen.split(' ')[1] === 'w' ? 'Brancas' : 'Pretas'} jogam · ${pd.rating}</span><span class="btn pri peq">Resolver</span></div></button>` : ''}
-      ${prox ? `<button class="tile" id="cont">${miniTab(fenLic)}<div class="lado"><span class="eyebrow">${esc(prox.unidade.titulo)}</span><b>${esc(prox.titulo)}</b><div class="progresso"><i style="width:${Math.round(feitas / total * 100)}%"></i></div><span class="btn peq">Próxima aula</span></div></button>` : ''}
-      <section class="painel"><div class="linha"><h2 class="cresce">Plano de hoje</h2><span class="chip ${itens.every(i => i.feito) ? 'ok' : ''}">${itens.filter(i => i.feito).length}/${itens.length}</span></div>
-        <div class="progresso"><i style="width:${Math.round(itens.filter(i => i.feito).length / itens.length * 100)}%"></i></div>
-        <ul class="plano">${itens.map((it, k) => `<li><button class="item-plano" data-k="${k}"><span class="marca ${it.feito ? 'feito' : ''}">${it.feito ? ICON.check : ''}</span><span class="cresce"><b>${esc(it.t)}</b><br><span class="muted" style="font-size:.82rem">${esc(it.s)}</span></span></button></li>`).join('')}</ul>
-      </section>
-      <p class="muted" style="font-size:.85rem;padding-inline:6px">Pouco todo dia rende mais que muito de vez em quando. Seus erros nas partidas viram exercícios.</p>`;
-      $$('.item-plano', main).forEach(b => b.onclick = () => itens[+b.dataset.k].ir());
-      $$('#cor button', main).forEach(b => b.onclick = () => { S.cfg.cor = b.dataset.c; salvar(); $$('#cor button', main).forEach(x => x.setAttribute('aria-pressed', x === b)); });
-      $('#comecar', main).onclick = () => { const cor = S.cfg.cor === '?' ? (Math.random() < .5 ? 'w' : 'b') : S.cfg.cor; S.partida = { nivel: S.cfg.nivel, cor, lances: [], ini: X.START }; salvar(); partida(); };
-      $('#trocar', main).onclick = () => irAba('jogar');
+      ${S.partida ? acao('cont-part', ICON.jogar, '#5b7a3a', 'Continuar partida', `${S.partida.lances.length} lances · nível ${S.partida.nivel}`) : ''}
+      <button class="tile" id="jogar-tile">${miniTab(X.START, S.cfg.cor === 'b' ? 'b' : 'w')}<div class="lado"><span class="eyebrow">Jogar</span><b>Contra o computador</b><span class="muted" style="font-size:.85rem">Nível ${nivel.n} · ${esc(nivel.nome)} (${nivel.elo})</span><span class="btn pri peq">Jogar</span></div></button>
+      ${pd ? `<button class="tile" id="pzdia">${miniTab(pd.fen, pd.fen.split(' ')[1])}<div class="lado"><span class="eyebrow">Puzzle do dia</span><b>${esc(descTema(pd))}</b><span class="muted" style="font-size:.85rem">${pd.fen.split(' ')[1] === 'w' ? 'Brancas' : 'Pretas'} jogam · ${pd.rating}</span><span class="btn peq">Resolver</span></div></button>` : ''}`;
+      $$('.ponto-plano', main).forEach(b => b.onclick = () => itens[+b.dataset.k].ir());
+      const ct = $('#continuar', main); if (ct) ct.onclick = () => prox1.ir();
+      $('#jogar-tile', main).onclick = () => irAba('jogar');
       const cp = $('#cont-part', main); if (cp) cp.onclick = partida;
-      $('#a-pz', main).onclick = () => vencidos().length ? revisaoPuzzles() : treinoAdaptativo();
-      $('#a-jogo', main).onclick = () => Jogos.jogar(jd);
-      $('#a-ab', main).onclick = () => { abaAtual = 'treinos'; nva ? revisarAberturas() : telaAberturas(); };
       const pz = $('#pzdia', main); if (pz) pz.onclick = () => { let primeiro = true; abaAtual = 'taticas'; const vistos = new Set([pd.id]); sessaoPuzzles('Puzzle do dia', { rated: true, proximo: () => { if (primeiro) { primeiro = false; return pd; } const p = proximoAdaptativo(vistos); if (p) vistos.add(p.id); return p; } }); };
-      const c = $('#cont', main); if (c) c.onclick = () => abrirLicao(prox.id);
     };
     desenhar();
     if (!PZ.length) pzCarregado.then(() => { if (abaAtual === 'inicio' && $('#comecar')) desenhar(); });
@@ -2286,18 +2607,33 @@ function telaInicio() {
 }
 
 /* ================= TRILHA ================= */
+const SELO = { u1: 'p', u2: 'k', u3: 'q', u4: null, u5: 'n', u6: 'r' };
+function seloUnidade(u, grande) {
+  const p = SELO[u.id];
+  return p ? `<span class="selo casa-ico"${grande ? ' style="width:64px;height:64px"' : ''}>${pecaSvg('b', p)}</span>` : `<span class="selo"${grande ? ' style="width:64px;height:64px"' : ''}>${ICON.taticas}</span>`;
+}
 function telaTrilha() {
-  abaAtual = 'trilha';
-  tela('Trilha de lições', main => {
+  abaAtual = 'aprender';
+  tela('Aprender', main => {
     const prox = proximaLicao();
-    main.innerHTML = `<p class="muted" style="font-size:.9rem">Da regra ao plano, na ordem do Método dos Passos: primeiro as peças, depois os mates, as táticas, a abertura e os finais.</p>` +
+    const nva = abertVencidas().length;
+    const fin = C.FINAIS.filter(f => S.finais[f.id] && S.finais[f.id].ok).length;
+    const totalL = TODAS().length, feitasL = Object.keys(S.licoes).length;
+    main.innerHTML = `<div class="grade2">
+        <button class="card click" id="ir-abert"><span class="selo" style="width:40px;height:40px;background:rgba(122,79,154,.25);color:#C9A6E6">${ICON.livro}</span><h3>Aberturas</h3><span class="muted" style="font-size:.8rem">${nva ? `${nva} linha${nva > 1 ? 's' : ''} para revisar` : '9 aberturas com notas'}</span></button>
+        <button class="card click" id="ir-finais"><span class="selo casa-ico" style="width:40px;height:40px">${pecaSvg('b', 'k')}</span><h3>Finais</h3><span class="muted" style="font-size:.8rem">${fin} de ${C.FINAIS.length} vencidos</span></button>
+      </div>
+      <div class="secao"><header><h2>Trilha de lições</h2><span class="muted" style="font-size:.85rem">${feitasL} de ${totalL}</span></header>
+      <p class="muted" style="font-size:.88rem;padding-inline:4px">Na ordem do Método dos Passos: peças, regras, mates, táticas, abertura e finais.</p></div>` +
       C.UNIDADES.map(u => {
         const f = u.licoes.filter(l => S.licoes[l.id]).length;
-        return `<section class="unidade"><header><span class="selo">${u.icone}</span><div class="cresce"><h2>${esc(u.titulo)}</h2><span class="muted mono" style="font-size:.8rem">${f}/${u.licoes.length} lições</span></div></header>
+        return `<section class="unidade"><header>${seloUnidade(u)}<div class="cresce" style="display:flex;flex-direction:column;gap:4px"><h2>${esc(u.titulo)}</h2><div class="linha" style="gap:8px"><div class="progresso cresce" style="height:6px"><i style="width:${Math.round(f / u.licoes.length * 100)}%"></i></div><span class="muted" style="font-size:.8rem">${f}/${u.licoes.length}</span></div></div></header>
           ${u.licoes.map(l => `<button class="licao ${prox && prox.id === l.id ? 'proxima' : ''}" data-id="${l.id}"><span class="marca ${S.licoes[l.id] ? 'feito' : ''}">${S.licoes[l.id] ? ICON.check : ''}</span><span class="cresce"><b>${esc(l.titulo)}</b><br><span class="muted" style="font-size:.82rem">${esc(l.resumo)}</span></span>${prox && prox.id === l.id ? '<span class="chip acc">agora</span>' : ''}</button>`).join('')}
         </section>`;
       }).join('');
     $$('.licao', main).forEach(b => b.onclick = () => abrirLicao(b.dataset.id));
+    $('#ir-abert', main).onclick = telaAberturas;
+    $('#ir-finais', main).onclick = telaFinais;
   });
 }
 
@@ -2330,7 +2666,7 @@ function abrirLicao(id) {
             if (feito) return;
             const i = +b.dataset.i;
             if (i === p.certa) { feito = true; b.classList.add('certa'); som('certo'); $('.fb', corpo).innerHTML = `<div class="aviso ok pop"><strong>Certo!</strong><span>${esc(p.explica)}</span></div>`; avancar(); }
-            else { b.classList.add('errada', 'shake'); som('erro'); $('.fb', corpo).innerHTML = `<div class="aviso mal pop"><strong>Ainda não.</strong><span>Pense de novo.</span></div>`; }
+            else { b.classList.add('errada', 'shake'); som('erro'); $('.fb', corpo).innerHTML = `<div class="aviso mal pop"><strong>Ainda não.</strong><span>${esc((p.porque && p.porque[i]) || 'Pense de novo.')}</span></div>`; }
           });
         },
         lance() {
@@ -2400,11 +2736,12 @@ function abrirLicao(id) {
       const nova = !S.licoes[l.id];
       S.licoes[l.id] = hoje(); dia().lic++; ganhaXP(nova ? 30 : 10); salvar();
       const prox = proximaLicao();
-      main.innerHTML = `<div class="card pop" style="align-items:center;text-align:center;gap:12px;padding:28px 18px"><span class="selo" style="width:64px;height:64px;font-size:2rem">${l.unidade.icone}</span><h2>Lição concluída</h2><p class="muted">${esc(l.titulo)} · +${nova ? 30 : 10} XP</p></div>
+      main.innerHTML = `<div class="card celebra" style="align-items:center;text-align:center;gap:12px;padding:30px 18px">${festa()}<span class="selo-festa">${seloUnidade(l.unidade, true)}</span><h2>Lição concluída</h2><p class="muted">${esc(l.titulo)}</p>
+        <div class="linha" style="gap:8px;justify-content:center"><span class="chip ouro" style="font-size:.95rem">+<b class="conta-xp" data-ate="${nova ? 30 : 10}">0</b> XP</span><span class="chip ouro" style="font-size:.95rem">${ICON.fogo.replace('<svg', '<svg style="width:16px;height:16px"')} ${sequencia()} dia${sequencia() === 1 ? '' : 's'}</span></div></div>
         <div class="pilha">${prox ? `<button class="btn pri larg" id="px">Próxima: ${esc(prox.titulo)}</button>` : ''}<button class="btn larg" id="vt">Voltar à trilha</button></div>`;
-      som('fim');
+      som('fim'); contarXP(main);
       if (prox) $('#px', main).onclick = () => abrirLicao(prox.id);
-      $('#vt', main).onclick = () => { abaAtual = 'trilha'; telaTrilha(); };
+      $('#vt', main).onclick = () => { abaAtual = 'aprender'; telaTrilha(); };
     }
     passo();
   }, { voltar: volta });
@@ -2439,7 +2776,10 @@ function drillCasas(host, n, aoFim, cronometro) {
 
 /* ================= TÁTICAS ================= */
 function sparkline(vals, w, h) {
-  if (vals.length < 2) return `<svg viewBox="0 0 ${w} ${h}" aria-hidden="true"><text x="0" y="${h / 2 + 4}" fill="var(--muted)" font-size="11">Seu gráfico aparece depois de alguns dias de puzzles.</text></svg>`;
+  if (vals.length < 2) {
+    const faltam = 3 - vals.length;
+    return `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Gráfico ainda vazio"><path d="M4 ${h - 14} C ${w * .25} ${h - 20}, ${w * .4} ${h * .45}, ${w * .6} ${h * .5} S ${w * .85} ${h * .25}, ${w - 4} ${h * .2}" fill="none" stroke="var(--surface-3)" stroke-width="2.5" stroke-dasharray="5 6" stroke-linecap="round"/>${vals.length ? `<circle cx="4" cy="${h - 14}" r="4" fill="var(--accent)"/>` : ''}<text x="${w / 2}" y="${h - 4}" text-anchor="middle" fill="var(--muted)" font-size="11.5" font-weight="700">Resolva puzzles em ${faltam} dia${faltam > 1 ? 's' : ''} diferente${faltam > 1 ? 's' : ''} para ver sua curva</text></svg>`;
+  }
   const mn = Math.min(...vals) - 20, mx = Math.max(...vals) + 20;
   const pts = vals.map((v, i) => [i / (vals.length - 1) * (w - 8) + 4, h - 6 - (v - mn) / (mx - mn) * (h - 14)]);
   const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('');
@@ -2461,7 +2801,7 @@ function telaTaticas() {
           <button class="card click" data-m="rev"><div class="linha"><div class="cresce"><h3>Revisão espaçada</h3><span class="muted" style="font-size:.88rem">O que você errou volta em 1, 3, 7, 16 e 35 dias.</span></div><span class="chip ${nv ? 'ouro' : 'ok'}">${nv ? nv + ' para hoje' : 'em dia'}</span></div></button>
           <div class="grade2">
             <button class="card click" data-m="rush"><h3>Relâmpago</h3><span class="muted" style="font-size:.85rem">3 minutos, dificuldade crescente, 3 erros e acabou.</span><span class="chip ouro">Recorde ${S.rush}</span></button>
-            <button class="card click" data-m="pica"><h3>Pica-pau</h3><span class="muted" style="font-size:.85rem">O mesmo conjunto em ciclos cada vez mais rápidos.</span><span class="chip">${S.pica ? S.pica.ciclos.length + ' ciclo(s)' : 'começar'}</span></button>
+            <button class="card click" data-m="pica"><h3>Pica-pau</h3><span class="muted" style="font-size:.85rem">O mesmo conjunto em ciclos cada vez mais rápidos.</span><span class="chip">${S.pica ? S.pica.ciclos.length + (S.pica.ciclos.length === 1 ? ' ciclo' : ' ciclos') : 'nenhum ciclo'}</span></button>
           </div>
           <button class="card click" data-m="meus"><div class="linha"><div class="cresce"><h3>Meus erros</h3><span class="muted" style="font-size:.88rem">Lances ruins das suas partidas, transformados em exercício.</span></div><span class="chip">${S.meus.length}</span></div></button>
         </section>
@@ -2561,7 +2901,7 @@ function telaJogar() {
     const placar = n => { const j = jogos.filter(x => x.nivel === n); return { v: j.filter(x => x.res === 'v').length, e: j.filter(x => x.res === 'e').length, d: j.filter(x => x.res === 'd').length }; };
     main.innerHTML = `
       ${S.partida ? `<button class="card click" id="cont"><span class="eyebrow">Partida em andamento</span><h3>Continuar contra o nível ${S.partida.nivel}</h3><span class="muted">${S.partida.lances.length} lances jogados</span></button>` : ''}
-      <section class="secao"><header><h2>Adversário</h2></header><div class="niveis">${NIVEIS.map(n => { const p = placar(n.n); return `<button class="nivel" data-n="${n.n}" aria-pressed="${cfg.nivel === n.n}">${pecaSvg('b', n.peca).replace('class="pc"', '')}<b>${n.nome}</b><span>${n.elo}</span>${p.v + p.e + p.d ? `<span class="mono">${p.v}-${p.e}-${p.d}</span>` : ''}</button>`; }).join('')}</div>
+      <section class="secao"><header><h2>Adversário</h2></header><div class="niveis">${NIVEIS.map(n => { const p = placar(n.n); return `<button class="nivel" data-n="${n.n}" aria-pressed="${cfg.nivel === n.n}"><span class="casa-ico">${pecaSvg('b', n.peca).replace('class="pc"', '')}</span><b>${n.nome}</b><span>${n.elo}</span>${p.v + p.e + p.d ? `<span class="mono">${p.v}-${p.e}-${p.d}</span>` : ''}</button>`; }).join('')}</div>
         <p class="muted" style="font-size:.8rem">Força aproximada. Os níveis baixos erram de propósito, como um iniciante.</p></section>
       <section class="secao"><header><h2>Suas peças</h2></header><div class="seg" id="cor">${[['w', 'Brancas'], ['b', 'Pretas'], ['?', 'Sorteio']].map(([k, n]) => `<button data-c="${k}" aria-pressed="${cfg.cor === k}">${n}</button>`).join('')}</div></section>
       <section class="card"><div class="troca"><div><b>Treinador</b><br><span class="muted" style="font-size:.85rem">Avisa quando seu lance perde material e deixa desfazer.</span></div><button class="interruptor" id="trein" aria-pressed="${cfg.treinador}" aria-label="Treinador"></button></div></section>
@@ -2628,7 +2968,7 @@ function partida() {
       S.partida = null; dia().jog++; ganhaXP(res === 'v' ? 40 + 10 * P.nivel : 15); salvar();
       som('fim');
       const titulo = { v: 'Você venceu!', e: 'Empate', d: 'O computador venceu' }[res];
-      fb.innerHTML = `<div class="aviso ${res === 'v' ? 'ok' : res === 'e' ? 'info' : 'mal'} pop"><strong>${titulo}</strong><span>${esc(motivo)}. Analise a partida: seus erros viram exercícios.</span><div class="barra-btns"><button class="btn pri peq" id="anal">Analisar partida</button><button class="btn peq" id="nova">Nova partida</button></div></div>`;
+      fb.innerHTML = `<div class="aviso ${res === 'v' ? 'ok celebra' : res === 'e' ? 'info' : 'mal'} pop">${res === 'v' ? festa() : ''}<strong>${titulo}</strong><span>${esc(motivo)}. Analise a partida: seus erros viram exercícios.</span><div class="barra-btns"><button class="btn pri peq" id="anal">Analisar partida</button><button class="btn peq" id="nova">Nova partida</button></div></div>`;
       $('#anal', main).onclick = () => analisar({ ini: P.ini, lances, cor: P.cor, nivel: P.nivel });
       $('#nova', main).onclick = () => { S.partida = { nivel: P.nivel, cor: P.cor, lances: [], ini: X.START }; salvar(); partida(); };
       atualizar();
@@ -2778,22 +3118,23 @@ function analisar(J) {
 }
 
 /* ================= TREINOS ================= */
-function telaTreinos() {
-  abaAtual = 'treinos';
-  tela('Treinos', main => {
-    const nva = abertVencidas().length;
-    const fin = C.FINAIS.filter(f => S.finais[f.id] && S.finais[f.id].ok).length;
-    main.innerHTML = `<div class="pilha">
-      <button class="card click" data-k="abert"><div class="linha"><div class="cresce"><h3>Aberturas</h3><span class="muted" style="font-size:.88rem">Monte um repertório e treine as linhas de memória, com repetição espaçada.</span></div>${nva ? `<span class="chip ouro">${nva} para revisar</span>` : ''}</div></button>
-      <button class="card click" data-k="finais"><div class="linha"><div class="cresce"><h3>Finais contra o computador</h3><span class="muted" style="font-size:.88rem">Mate com Dama, Torre, oposição de reis, regra do quadrado.</span></div><span class="chip">${fin}/${C.FINAIS.length}</span></div></button>
-      <button class="card click" data-k="coord"><div class="linha"><div class="cresce"><h3>Coordenadas</h3><span class="muted" style="font-size:.88rem">Ache as casas em 30 segundos. Ajuda a ler livros e a calcular.</span></div><span class="chip ouro">Recorde ${S.coord}</span></div></button>
-      <button class="card click" data-k="prog"><div class="linha"><div class="cresce"><h3>Progresso</h3><span class="muted" style="font-size:.88rem">Rating, temas fortes e fracos, partidas por nível.</span></div></div></button>
-      <button class="card click" data-k="ajustes"><div class="linha"><div class="cresce"><h3>Ajustes e método</h3><span class="muted" style="font-size:.88rem">Som, coordenadas no tabuleiro, de onde vem cada técnica.</span></div></div></button>
-    </div>`;
-    $$('[data-k]', main).forEach(b => b.onclick = () => ({ abert: telaAberturas, finais: telaFinais, coord: telaCoord, prog: telaProgresso, ajustes: telaAjustes })[b.dataset.k]());
-  });
+/* Perfil (botão no cabeçalho): classe, progresso e ajustes */
+function telaPerfil() {
+  tela('Seu perfil', main => {
+    const cl = classe(S.rating);
+    main.innerHTML = `<section class="card" style="align-items:center;text-align:center;gap:10px;padding:22px 16px"><div class="avatar" style="width:84px;height:84px">${pecaSvg('w', cl.peca).replace('class="pc"', 'style="width:72px;height:72px"')}</div><h2>Classe ${cl.nome}</h2>
+        <div class="linha" style="gap:6px;flex-wrap:wrap;justify-content:center">${CLASSES.map(c => `<span class="casa-ico" style="width:34px;height:34px;opacity:${S.rating >= c[0] ? 1 : .35}" title="${c[2]} (${c[0]}+)">${pecaSvg('w', c[1]).replace('class="pc"', 'style="width:28px;height:28px"')}</span>`).join('')}</div>
+        <span class="muted" style="font-size:.88rem">${cl.prox ? `Rating ${S.rating}. Faltam ${cl.falta} pontos para chegar a ${cl.prox}.` : `Rating ${S.rating}. Você está na classe máxima.`}</span></section>
+      <div class="pilha">
+        <button class="card click" data-k="prog"><h3>Progresso</h3><span class="muted" style="font-size:.88rem">Rating, temas fortes e fracos, partidas por nível, recordes.</span></button>
+        <button class="card click" data-k="ajustes"><h3>Peças, tabuleiro e ajustes</h3><span class="muted" style="font-size:.88rem">Escolha o desenho das peças e as cores do tabuleiro. Sons e método.</span></button>
+      </div>`;
+    $$('[data-k]', main).forEach(b => b.onclick = () => ({ prog: telaProgresso, ajustes: telaAjustes })[b.dataset.k]());
+  }, { voltar: () => irAba(abaAtual) });
 }
-const voltaTreinos = () => irAba('treinos');
+const telaTreinos = telaPerfil;
+const voltaTreinos = () => irAba('aprender');
+const voltaPerfil = () => telaPerfil();
 
 function telaAberturas() {
   tela('Aberturas', main => {
@@ -2969,7 +3310,7 @@ function telaCoord() {
     };
     inicio();
     return () => parar && parar();
-  }, { voltar: voltaTreinos });
+  }, { voltar: () => irAba('jogos') });
 }
 
 function telaProgresso() {
@@ -2982,20 +3323,26 @@ function telaProgresso() {
       <section class="numeros"><div class="numero"><b>${S.rating}</b><span>rating tático</span></div><div class="numero"><b>${resolvidos}</b><span>puzzles certos</span></div><div class="numero"><b>${feitas}/${total}</b><span>lições</span></div></section>
       <section class="card"><span class="eyebrow">Rating — últimos dias de treino</span><div class="grafico">${sparkline(hist, 320, 70)}</div></section>
       <section class="secao"><header><h2>Temas</h2><span class="muted" style="font-size:.8rem">do mais fraco ao mais forte</span></header>
-        ${temas.length ? `<div class="card" style="gap:10px">${temas.map(x => `<div class="pilha" style="gap:4px"><div class="linha"><span class="cresce">${esc(C.TEMAS[x.t] || x.t)}</span><span class="mono muted" style="font-size:.82rem">${x.pct}% de ${x.n}</span></div><div class="mini-barra"><i style="width:${x.pct}%"></i></div></div>`).join('')}</div>
+        ${temas.length ? `<div class="card" style="gap:10px">${temas.map(x => `<div class="pilha" style="gap:4px"><div class="linha"><span class="cresce">${esc(C.TEMAS[x.t] || x.t)}</span><span class="num muted" style="font-size:.82rem">${x.pct}% de ${x.n}</span></div><div class="mini-barra"><i style="width:${x.pct}%"></i></div></div>`).join('')}</div>
         ${temas[0] && temas[0].pct < 70 ? `<button class="btn larg" id="fraco">Treinar ${esc(C.TEMAS[temas[0].t] || temas[0].t)}</button>` : ''}` : '<p class="muted">Resolva alguns puzzles para ver seus pontos fortes e fracos.</p>'}</section>
-      <section class="secao"><header><h2>Partidas</h2></header><div class="card" style="gap:0">${NIVEIS.map(nv => { const j = S.jogos.filter(x => x.nivel === nv.n); return `<div class="linha" style="padding:8px 0;border-bottom:1px solid var(--line)"><span class="cresce">Nível ${nv.n} · ${nv.nome}</span><span class="mono" style="font-size:.88rem">${j.filter(x => x.res === 'v').length}V ${j.filter(x => x.res === 'e').length}E ${j.filter(x => x.res === 'd').length}D</span></div>`; }).join('')}</div></section>
-      <section class="secao"><header><h2>Jogos de habilidade</h2></header><div class="card" style="gap:0">${Jogos.JOGOS.map(j => { const r = (S.mini || {})[j.id]; return `<div class="linha" style="padding:8px 0;border-bottom:1px solid var(--line)"><span class="cresce">${esc(j.nome)}</span><span class="mono muted" style="font-size:.85rem">${r ? `recorde ${r.best} · nível ${r.nivel}` : '—'}</span></div>`; }).join('')}</div></section>
+      <section class="secao"><header><h2>Partidas</h2></header><div class="card" style="gap:0">${NIVEIS.map(nv => { const j = S.jogos.filter(x => x.nivel === nv.n); return `<div class="linha" style="padding:8px 0;border-bottom:1px solid var(--line)"><span class="cresce">Nível ${nv.n} · ${nv.nome}</span><span class="num" style="font-size:.88rem">${j.filter(x => x.res === 'v').length}V ${j.filter(x => x.res === 'e').length}E ${j.filter(x => x.res === 'd').length}D</span></div>`; }).join('')}</div></section>
+      <section class="secao"><header><h2>Jogos de habilidade</h2></header><div class="card" style="gap:0">${Jogos.JOGOS.map(j => { const r = (S.mini || {})[j.id]; return `<div class="linha" style="padding:8px 0;border-bottom:1px solid var(--line)"><span class="cresce">${esc(j.nome)}</span><span class="num muted" style="font-size:.85rem">${r ? `recorde ${r.best} · nível ${r.nivel}` : '—'}</span></div>`; }).join('')}</div></section>
       <section class="numeros"><div class="numero"><b>${S.rush}</b><span>recorde relâmpago</span></div><div class="numero"><b>${S.coord}</b><span>recorde coordenadas</span></div><div class="numero"><b>${sequencia()}</b><span>dias seguidos</span></div></section>`;
     const fr = $('#fraco', main); if (fr) fr.onclick = () => treinoTema(temas[0].t);
-  }, { voltar: voltaTreinos });
+  }, { voltar: voltaPerfil });
 }
 
 function telaAjustes() {
   tela('Ajustes e método', main => {
     const sw = (k, t, s) => `<div class="troca"><div><b>${t}</b><br><span class="muted" style="font-size:.85rem">${s}</span></div><button class="interruptor" data-cfg="${k}" aria-pressed="${!!S.cfg[k]}" aria-label="${t}"></button></div>`;
-    const tabs = [['verde', 'Verde'], ['madeira', 'Madeira'], ['marrom', 'Marrom'], ['azul', 'Azul']];
-    main.innerHTML = `<section class="card"><b>Cores do tabuleiro</b><div class="grade2" id="tabs">${tabs.map(([k, n]) => `<button class="seg-tab card click" data-t="${k}" style="flex-direction:row;align-items:center;gap:10px;padding:8px;${(S.cfg.tabuleiro || 'verde') === k ? 'outline:3px solid var(--accent)' : ''}"><span style="width:44px;flex:none" data-amostra="${k}"></span><b>${n}</b></button>`).join('')}</div></section>
+    const tabs = [['verde', 'Verde'], ['madeira', 'Madeira'], ['marrom', 'Marrom'], ['azul', 'Azul'], ['poster', 'Pôster'], ['rabisco', 'Nanquim'], ['caderno', 'Pergaminho']];
+    const atual = S.cfg.pecas || 'classico';
+    const temaAt = S.cfg.tema || 'clube';
+    const amostraTema = (k, T) => { const a = T.amostra; return `<span class="amostra-tema" style="background:${a.bg}"><span class="t-tab">${[['w', 'k', a.l], ['b', 'q', a.d], ['b', 'n', a.d], ['w', 'p', a.l]].map(([c, t, f]) => `<i style="background:${f}">${pecaSvg(c, t, T.pecas)}</i>`).join('')}</span><span class="t-lado" style="color:${a.ink}"><b style="font-family:'${a.fonte}',sans-serif;font-weight:${a.fonte === 'Nunito' ? 900 : 400}">Aa</b><span style="background:${a.painel}"></span><span style="background:${a.btn}"></span></span></span>`; };
+    main.innerHTML = `<section class="card"><b>Tema visual</b><span class="muted" style="font-size:.85rem">Muda cores, letras, tabuleiro e peças do app inteiro. Depois dá para trocar peças e tabuleiro à parte.</span>
+        <div class="grade2" id="temas-vis">${Object.entries(TEMAS_VISUAIS).map(([k, T]) => `<button class="estilo card click${temaAt === k ? ' escolhido' : ''}" data-tema="${k}" aria-pressed="${temaAt === k}">${amostraTema(k, T)}<b>${T.nome}</b><span class="muted" style="font-size:.76rem">${T.desc}</span></button>`).join('')}</div></section>
+      <section class="card"><b>Desenho das peças</b><div class="grade2" id="conj">${CONJUNTOS.map(([k, n]) => `<button class="conj card click${atual === k ? ' escolhido' : ''}" data-p="${k}" aria-pressed="${atual === k}"><span class="amostra-pecas">${['k', 'q', 'n'].map((t, i) => `<i class="${i % 2 ? 'd' : 'l'}">${pecaSvg(i === 1 ? 'b' : 'w', t, k)}</i>`).join('')}</span><b>${n}</b><span class="muted" style="font-size:.76rem">${DESC_CONJ[k]}</span></button>`).join('')}</div></section>
+      <section class="card"><b>Cores do tabuleiro</b><div class="grade2" id="tabs">${tabs.map(([k, n]) => `<button class="seg-tab card click" data-t="${k}" style="flex-direction:row;align-items:center;gap:10px;padding:8px;${(S.cfg.tabuleiro || 'verde') === k ? 'outline:3px solid var(--accent)' : ''}"><span style="width:44px;flex:none" data-amostra="${k}"></span><b>${n}</b></button>`).join('')}</div></section>
       <section class="card">${sw('som', 'Sons', 'Clique ao mover, aviso ao errar.')}${sw('coords', 'Coordenadas no tabuleiro', 'Letras e números nas bordas.')}</section>
       <section class="card texto-licao" style="font-size:.92rem"><h3>De onde vem cada técnica</h3>
         <ul><li><b>Trilha</b>: a sequência do <i>Método dos Passos</i> (Brunia &amp; van Wijgerden, Federação Holandesa): regras, mates, táticas, depois plano.</li>
@@ -3007,20 +3354,22 @@ function telaAjustes() {
         <p class="muted">Os puzzles foram gerados pelo motor do próprio app: ele jogou milhares de partidas contra si mesmo e guardou as posições com um único lance vencedor.</p></section>
       <section class="card"><h3>Apagar progresso</h3><p class="muted" style="font-size:.88rem">Zera lições, rating, revisões e partidas deste aparelho.</p><div id="zona"><button class="btn peq" id="apagar">Apagar tudo</button></div></section>`;
     $$('[data-cfg]', main).forEach(b => b.onclick = () => { const k = b.dataset.cfg; S.cfg[k] = !S.cfg[k]; salvar(); b.setAttribute('aria-pressed', S.cfg[k]); });
-    const CORES = { verde: ['#EBECD0', '#739552'], madeira: ['#F0D9B5', '#B58863'], marrom: ['#EDD6B0', '#B88762'], azul: ['#DEE3E6', '#8CA2AD'] };
+    const CORES = { verde: ['#EBECD0', '#739552'], madeira: ['#F0D9B5', '#B58863'], marrom: ['#EDD6B0', '#B88762'], azul: ['#DEE3E6', '#8CA2AD'], poster: ['#F6EBD3', '#2E3560'], rabisco: ['#FFFFFF', '#161616'], caderno: ['#F1E8D2', '#C2A97E'] };
+    $$('[data-tema]', main).forEach(b => b.onclick = () => { const T = TEMAS_VISUAIS[b.dataset.tema]; S.cfg.tema = b.dataset.tema; S.cfg.tabuleiro = T.tab; S.cfg.pecas = T.pecas; salvar(); aplicarTabuleiro(); telaAjustes(); });
     $$('[data-amostra]', main).forEach(s => { const [l, d] = CORES[s.dataset.amostra]; s.innerHTML = `<svg viewBox="0 0 4 4" style="width:44px;height:44px;border-radius:5px;display:block"><rect width="4" height="4" fill="${l}"/>${[[1, 0], [3, 0], [0, 1], [2, 1], [1, 2], [3, 2], [0, 3], [2, 3]].map(([x, y]) => `<rect x="${x}" y="${y}" width="1" height="1" fill="${d}"/>`).join('')}</svg>`; });
     $$('[data-t]', main).forEach(b => b.onclick = () => { S.cfg.tabuleiro = b.dataset.t; salvar(); aplicarTabuleiro(); telaAjustes(); });
+    $$('[data-p]', main).forEach(b => b.onclick = () => { S.cfg.pecas = b.dataset.p; salvar(); telaAjustes(); });
     $('#apagar', main).onclick = () => {
       $('#zona', main).innerHTML = `<div class="aviso mal"><strong>Tem certeza? Não dá para desfazer.</strong><div class="barra-btns"><button class="btn peq" id="sim">Apagar</button><button class="btn pri peq" id="nao">Cancelar</button></div></div>`;
       $('#sim', main).onclick = () => { S = padrao(); salvar(); telaInicio(); };
       $('#nao', main).onclick = telaAjustes;
     };
-  }, { voltar: voltaTreinos });
+  }, { voltar: voltaPerfil });
 }
 
 const Jogos = window.JogosMod({
   X, C, Tabuleiro, pt, esc, som, somLance, tela, irAba, ganhaXP, dia, hoje, NOME, FILES,
-  S: () => S, salvar, PZ: () => PZ, pzPronto: () => pzPronto && PZ.length > 0, pzCarregado, setAba: k => { abaAtual = k; },
+  S: () => S, salvar, PZ: () => PZ, telaCoord: () => telaCoord(), pzPronto: () => pzPronto && PZ.length > 0, pzCarregado, setAba: k => { abaAtual = k; },
 });
 aplicarTabuleiro();
 irAba('inicio');
