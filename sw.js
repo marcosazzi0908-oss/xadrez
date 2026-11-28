@@ -1,5 +1,5 @@
-const CACHE = 'xadrez-v6';
-const CORE = ['./', 'index.html', 'puzzles.json', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'xadrez-v8';
+const CORE = ['./', 'index.html', 'puzzles.json', 'motivos.json', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
 });
@@ -10,7 +10,7 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
   const url = new URL(e.request.url);
-  if (e.request.mode === 'navigate' || url.pathname.endsWith('puzzles.json')) {
+  if (e.request.mode === 'navigate' || url.pathname.endsWith('.json')) {
     e.respondWith(fetch(e.request).then(r => { const c = r.clone(); caches.open(CACHE).then(x => x.put(e.request, c)); return r; })
       .catch(() => caches.match(e.request).then(h => h || caches.match('index.html'))));
     return;

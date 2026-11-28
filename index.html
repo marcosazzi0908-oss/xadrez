@@ -358,6 +358,15 @@ nav.abas button[aria-current="page"]::before { content: ""; position: absolute; 
 .sq.d .coord { color: var(--coord-d); text-shadow: var(--coord-sombra); }
 /* ícones de peça sempre sobre uma "casa clara", para a peça preta ficar visível */
 .casa-ico { background: var(--sq-light); border-radius: 8px; display: grid; place-items: center; flex: none; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .12); }
+.explicar-caixa { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.btn-explicar { align-self: flex-start; background: var(--gold-soft); color: var(--gold); }
+.explicacao p { margin: 0; line-height: 1.5; }
+.seg.seg-mini button { padding: 6px 10px; font-size: .82rem; }
+.texto-licao li[hidden], .texto-licao p[hidden] { display: none; }
+.ops-mot .btn:disabled { opacity: .5; }
+.ops-mot .btn.pri:disabled { opacity: 1; }
+/* recorte do tabuleiro (jogo Motivo tático): borda tracejada indica que o tabuleiro continua */
+.board.recorte { border-radius: 2px; outline: 2px dashed var(--muted); outline-offset: 5px; }
 .board .setas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4; }
 .fantasma { position: fixed; pointer-events: none; z-index: 50; transform: translate(-50%, -50%); }
 .promo { position: absolute; inset: 0; z-index: 6; background: rgba(10, 10, 8, .6); display: grid; place-items: center; }
@@ -1153,7 +1162,7 @@ const UNIDADES = [
       { t: 'quiz', html: '<p>O lado que vai jogar não está em xeque e não tem lances legais. O que acontece?</p>', opcoes: ['Perde a partida', 'Empate (afogamento)', 'Passa a vez'], certa: 1, porque: { 0: 'Só se perde com xeque-mate, e aqui o rei não está em xeque.', 2: 'No xadrez ninguém pode passar a vez.' }, explica: 'Afogamento é empate. No xadrez não existe "passar a vez".' },
     ] },
     { id: 'especiais', titulo: 'Lances especiais', resumo: 'Roque, en passant e promoção', passos: [
-      { t: 'texto', html: '<p><b>Roque</b>: o rei anda duas casas em direção a uma torre e a torre pula para o outro lado dele. Só pode se: nem o rei nem aquela torre se moveram; não há peças entre eles; o rei não está em xeque, não passa nem chega em casa atacada.</p><p>No app, faça o roque <b>movendo o rei duas casas</b>.</p>' },
+      { t: 'texto', html: '<p><b>Roque</b>: o rei anda duas casas em direção a uma torre, e a torre pula para o outro lado dele. No app, faça o roque <b>movendo o rei duas casas</b>.</p><p>O roque só é permitido quando:</p><ol><li>O rei <b>ainda não se moveu</b> nesta partida.</li><li>Aquela torre <b>ainda não se moveu</b>.</li><li><b>Não há peças</b> entre o rei e a torre.</li><li>O rei <b>não está em xeque</b> agora.</li><li>O rei <b>não passa</b> por casa atacada nem <b>termina</b> em casa atacada.</li></ol>' },
       { t: 'lance', fen: '4k3/8/8/8/8/8/5PPP/4K2R w K - 0 1', aceitos: ['e1g1'], html: 'Faça o <b>roque pequeno</b> (para o lado do rei).', explica: 'O rei vai para g1 e a torre para f1: rei protegido, torre ativa.' },
       { t: 'texto', html: '<p><b>En passant</b> ("de passagem"): se um peão adversário anda <b>duas casas</b> e para ao lado do seu peão, você pode capturá-lo <b>como se ele tivesse andado só uma</b> — mas só no lance imediatamente seguinte.</p>' },
       { t: 'lance', fen: '4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1', aceitos: ['e5d6'], html: 'O peão preto acabou de ir de d7 para d5. Capture <b>en passant</b>.', explica: 'Seu peão vai para d6 e o peão de d5 sai do tabuleiro.' },
@@ -1218,7 +1227,7 @@ const UNIDADES = [
       { t: 'tema', tema: 'ataque-descoberto', n: 3, html: 'Ataques descobertos de partidas reais.' },
     ] },
     { id: 'mate2', titulo: 'Mate em 2', resumo: 'Calcular dois lances à frente', passos: [
-      { t: 'texto', html: '<p>Para achar um mate em 2, comece pelos <b>lances forçantes</b>: <b>xeques</b> primeiro, depois <b>capturas</b>, depois <b>ameaças</b>. Para cada candidato, imagine a melhor resposta do adversário.</p>' },
+      { t: 'texto', html: '<p>Para achar um mate em 2, examine os lances nesta ordem:</p><ol><li><b>Xeques</b>: eles deixam o adversário com poucas respostas.</li><li><b>Capturas</b>: principalmente as que abrem o rei.</li><li><b>Ameaças</b>: lances que ameaçam mate no lance seguinte.</li></ol><p>Para cada lance candidato, imagine a <b>melhor resposta</b> do adversário antes de jogar.</p>' },
       { t: 'tema', tema: 'mate2', n: 4, html: 'Mates em 2 de partidas reais.' },
     ] },
   ]
@@ -1257,7 +1266,8 @@ const UNIDADES = [
       { t: 'quiz', html: '<p>Se o rei preto estivesse em <b>e5</b> (e fosse a vez dele), alcançaria o peão de h4?</p>', opcoes: ['Sim', 'Não'], certa: 0, porque: { 1: 'Desenhe o quadrado de e4 até h8: e5 fica dentro dele.' }, explica: 'e5 já está dentro do quadrado e4–h8.' },
     ] },
     { id: 'matesbasicos', titulo: 'Mates elementares', resumo: 'Dama e Torre contra Rei', passos: [
-      { t: 'texto', html: '<p><b>Dama contra Rei</b>: use a Dama para fazer uma "caixa" cada vez menor (a um salto de cavalo do rei inimigo), traga o seu rei e dê o mate na borda. <b>Cuidado com o afogamento!</b></p><p><b>Torre contra Rei</b>: a Torre corta o rei numa fileira; seu rei fica em <b>oposição</b>; então a Torre dá xeque e o empurra uma fileira.</p><p>Pratique na aba <b>Treinos → Finais</b> contra o computador.</p>' },
+      { t: 'texto', html: '<p><b>Dama contra Rei</b>, em três passos:</p><ol><li>Ponha a Dama a <b>um salto de cavalo</b> do rei inimigo: ele fica preso numa "caixa".</li><li>Encolha a caixa até o rei ficar na <b>borda</b>.</li><li>Traga o <b>seu rei</b> para perto e dê o mate. Antes de cada lance de Dama, confira se o rei inimigo ainda tem casa para ir: se não tiver e não estiver em xeque, é <b>afogamento</b> (empate).</li></ol>' },
+      { t: 'texto', html: '<p><b>Torre contra Rei</b>, em três passos que se repetem:</p><ol><li>A Torre <b>corta</b> o rei inimigo numa fileira (ou coluna).</li><li>Seu rei fica <b>de frente</b> para o rei inimigo, com uma casa entre eles (a oposição).</li><li>A Torre dá <b>xeque</b> e empurra o rei uma fileira para a borda.</li></ol><p>Pratique em <b>Aprender → Finais</b>, contra o computador.</p>' },
       { t: 'lance', fen: '7k/8/5K2/8/8/8/8/6Q1 w - - 0 1', aceitos: 'mate', html: 'Mate em 1 (e não afogue!).', explica: 'Dg7#, protegida pelo Rei. Mas Dg6?? seria afogamento!' },
       { t: 'lance', fen: '6k1/8/6K1/8/8/8/8/R7 w - - 0 1', aceitos: 'mate', html: 'Mate em 1 com a Torre.', explica: 'Ta8#: os reis estão em oposição e a Torre fecha a última fileira.' },
     ] },
@@ -1441,15 +1451,26 @@ function posicoesReais(filtro) { return K.PZ().filter(p => filtro(new Chess(p.fe
 function reg(id) { const s = S(); s.mini = s.mini || {}; return s.mini[id] || (s.mini[id] = { nivel: 1, best: 0, n: 0, ult: null }); }
 
 /* ================= executor genérico de rodada ================= */
+/* "achar 1, 2 ou todas": meta escolhida pela pessoa nos jogos de marcar casas/peças */
+const META_NOME = { 1: 'Achar 1', 2: 'Achar 2', todas: 'Achar todas' };
+function metaDe(id) { const m = reg(id).meta; return m === 1 || m === 2 ? m : 'todas'; }
+function avaliarMarcas(alvos, marc, m) {
+  const certos = [...marc].filter(s => alvos.includes(s)), errou = [...marc].filter(s => !alvos.includes(s));
+  const precisa = m === 'todas' ? alvos.length : Math.min(m, alvos.length);
+  return { certos, errou, faltou: alvos.filter(s => !marc.has(s)), precisa, ok: !errou.length && certos.length >= precisa };
+}
+const textoMeta = (m, um, varios) => m === 'todas' ? `Ache <b>todas</b> as ${varios}` : m === 1 ? `Ache <b>1</b> ${um}` : `Ache <b>2</b> ${varios}`;
 function jogar(J) {
   tela(J.nome, main => {
     const R = reg(J.id);
     let nivel = Math.min(R.nivel, J.maxNivel), k = 0, pts = 0, acertos = 0, seq = 0, errSeq = 0, acabou = false, timer = null, t0 = 0;
     main.innerHTML = `<div class="card" style="gap:12px"><span class="eyebrow">${esc(J.habilidade)}</span><h2>${esc(J.nome)}</h2><div class="texto-licao" style="font-size:.95rem">${J.como}</div>
       <p class="muted" style="font-size:.85rem">${esc(J.porque)}</p>
+      ${J.metas ? `<div class="pilha" style="gap:6px"><b>Quanto você quer achar em cada desafio?</b><div class="seg" id="meta-j">${[1, 2, 'todas'].map(v => `<button data-meta="${v}" aria-pressed="${metaDe(J.id) === v}">${META_NOME[v]}</button>`).join('')}</div><span class="muted" style="font-size:.8rem">Comece com 1 e aumente quando ficar fácil. Marcar algo errado conta como erro em qualquer meta.</span></div>` : ''}
       <div class="linha"><span class="chip ouro">Recorde ${R.best}</span>${J.maxNivel > 1 ? `<span class="chip acc">Nível ${nivel} de ${J.maxNivel}</span>` : ''}<span class="chip">${J.seg ? J.seg + ' segundos' : J.total + ' desafios'}</span></div>
       <button class="btn pri larg" id="go">Começar</button></div>`;
-    $('#go', main).onclick = () => ((K.pzPronto() || !J.real) ? Promise.resolve() : K.pzCarregado).then(comecar);
+    $$('#meta-j [data-meta]', main).forEach(b => b.onclick = () => { const v = b.dataset.meta; R.meta = v === 'todas' ? 'todas' : +v; K.salvar(); $$('#meta-j button', main).forEach(x => x.setAttribute('aria-pressed', x === b)); });
+    $('#go', main).onclick = () => (J.carregar ? J.carregar() : (K.pzPronto() || !J.real) ? Promise.resolve() : K.pzCarregado).then(comecar);
     function cabeca() {
       $('.cab', main).innerHTML = `${J.maxNivel > 1 ? `<span class="chip acc">Nível ${nivel}</span>` : ''}<span class="chip mono">${J.total ? Math.min(k, J.total) + '/' + J.total : acertos + ' certos'}</span><span class="cresce"></span>${J.seg ? '<span class="relogio rl" style="font-size:1.2rem"></span>' : ''}<span class="chip ok mono">${pts} pts</span>`;
     }
@@ -1641,7 +1662,7 @@ function montarLab(nivel) {
 }
 const labirinto = {
   id: 'labirinto', nome: 'Labirinto', habilidade: 'Planejar rotas seguras', maxNivel: 5, total: 5,
-  como: '<p>Leve a sua peça até a estrela <b>no menor número de lances</b>. Você não pode capturar nem parar numa casa atacada pelas peças pretas — elas não se mexem.</p>',
+  como: '<p>Leve a sua peça até a estrela <b>no menor número de lances</b>. As peças pretas não se mexem.</p><ul><li>Você <b>não pode parar</b> numa casa atacada por uma peça preta.</li><li>Você <b>pode passar</b> por cima de uma casa atacada (só não pode parar nela).</li><li>Você <b>não pode capturar</b> as peças pretas.</li></ul>',
   porque: 'Planejar a rota de uma peça por casas seguras é o que se faz ao manobrar um cavalo para um posto ou levar o rei no final. Inspirado nos "Chess Mazes" de Bruce Albertson.',
   desafio(area, nivel, feito) {
     const L = montarLab(nivel) || montarLab(1);
@@ -1695,7 +1716,8 @@ function casasSeguras(ch, sq) {
 }
 const casaLivre = {
   id: 'livre', nome: 'Casa livre', habilidade: 'Ver casas seguras', maxNivel: 3, total: 6,
-  como: '<p>Toque em <b>todas as casas</b> para onde a peça branca pode ir <b>sem ser capturada</b> (capturar uma peça desprotegida também vale). Depois aperte <b>Conferir</b>.</p>',
+  metas: true,
+  como: '<p>Toque nas casas para onde a peça branca pode ir <b>sem ser capturada</b>. Depois aperte <b>Conferir</b>.</p><ul><li>Vale <b>casa vazia</b> que nenhuma peça preta ataca.</li><li>Vale <b>casa com peça preta</b> que nenhuma outra peça preta defende (você captura de graça).</li><li><b>Não</b> vale casa atacada por peça preta, mesmo que você capture algo nela.</li></ul>',
   porque: 'Antes de cada lance o jogador precisa saber, de relance, quais casas são seguras. É a base do "não deixar peça solta" — Dan Heisman chama isso de visão do tabuleiro.',
   desafio(area, nivel, feito) {
     const L = LIVRE[nivel];
@@ -1713,7 +1735,8 @@ const casaLivre = {
       if (seg.size >= 2 && seg.size <= 9 && todos.size - seg.size >= 2) break;
     }
     const p = ch.get(alvo);
-    area.innerHTML = `<div class="status"><b class="cresce">Casas seguras para ${NOME[p.type] === 'Dama' || NOME[p.type] === 'Torre' ? 'a' : 'o'} ${NOME[p.type]} de ${alvo}</b><span class="chip mono cnt">0 marcadas</span></div><div class="tb"></div><div class="fb"></div><div class="barra-btns"><button class="btn pri" id="conf">Conferir</button></div>`;
+    const m = metaDe('livre');
+    area.innerHTML = `<div class="status"><span class="cresce">${textoMeta(m, 'casa segura', 'casas seguras')} para ${NOME[p.type] === 'Dama' || NOME[p.type] === 'Torre' ? 'a' : 'o'} ${NOME[p.type]} de ${alvo}.</span><span class="chip mono cnt">0 marcadas</span></div><div class="tb"></div><div class="fb"></div><div class="barra-btns"><button class="btn pri" id="conf">Conferir</button></div>`;
     const marc = new Set();
     let fimx = false;
     const tb = new Tabuleiro($('.tb', area), { aoTocar: sq => {
@@ -1724,17 +1747,19 @@ const casaLivre = {
     tb.posicao(ch);
     $('#conf', area).onclick = () => {
       if (fimx) return; fimx = true;
-      const faltou = [...seg].filter(s => !marc.has(s)), errou = [...marc].filter(s => !seg.has(s));
+      const A = avaliarMarcas([...seg], marc, m);
       tb.marcas = []; tb.flash = {};
       seg.forEach(s => tb.flash[s] = 'ok-flash');
-      errou.forEach(s => tb.flash[s] = 'erro-flash');
+      A.errou.forEach(s => tb.flash[s] = 'erro-flash');
       tb.render();
-      faltou.forEach(s => { const el = $(`[data-sq="${s}"]`, area); if (el) el.classList.add('dica'); });
       $('#conf', area).remove();
-      const ok = !faltou.length && !errou.length;
-      $('.fb', area).innerHTML = ok ? `<div class="aviso ok pop"><strong>Exato!</strong><span>${seg.size} casas seguras.</span></div>`
-        : `<div class="aviso mal pop"><strong>${seg.size} casas seguras (em verde).</strong><span>${faltou.length ? `Faltaram ${faltou.join(', ')} (contorno dourado). ` : ''}${errou.length ? `${errou.join(', ')} ${errou.length > 1 ? 'são atacadas ou inalcançáveis' : 'é atacada ou inalcançável'} (vermelho).` : ''}</span></div>`;
-      feito(ok, { botao: true, pts: ok ? undefined : Math.max(0, seg.size - faltou.length - errou.length) });
+      const ok = A.ok;
+      const motivoErro = A.errou.length ? `${A.errou.join(', ')} ${A.errou.length > 1 ? 'não são seguras: são atacadas ou a peça não chega lá' : 'não é segura: é atacada ou a peça não chega lá'} (em vermelho). ` : '';
+      const curto = !A.errou.length && A.certos.length < A.precisa ? `Você achou ${A.certos.length} de ${A.precisa}. ` : '';
+      $('.fb', area).innerHTML = ok
+        ? `<div class="aviso ok pop"><strong>Certo!</strong><span>${m === 'todas' ? `Eram ${seg.size} casas seguras.` : `Ao todo havia ${seg.size} casas seguras (em verde).`}</span></div>`
+        : `<div class="aviso mal pop"><strong>Ainda não.</strong><span>${motivoErro}${curto}As ${seg.size} casas seguras estão em verde.</span></div>`;
+      feito(ok, { botao: true, pts: ok ? (m === 'todas' ? undefined : m * 4 + nivel * 2) : Math.max(0, A.certos.length - A.errou.length) });
     };
   }
 };
@@ -1754,15 +1779,17 @@ function soltas(ch) {
 }
 const pecaSolta = {
   id: 'solta', nome: 'Peça solta', habilidade: 'Checagem anti-erro', maxNivel: 3, total: 6, real: true,
-  como: '<p>Posições de partidas. Toque em <b>todas as peças soltas</b>, das duas cores: atacadas e sem defesa, ou atacadas por uma peça de menor valor. Depois aperte <b>Conferir</b>.</p>',
+  metas: true,
+  como: '<p>Posições de partidas. Toque nas <b>peças soltas</b>, brancas ou pretas, e aperte <b>Conferir</b>. Uma peça está solta quando:</p><ul><li>é atacada e <b>ninguém a defende</b>; <b>ou</b></li><li>é atacada por uma peça que <b>vale menos</b> que ela (ex.: torre atacada por peão).</li></ul><p class="muted">Reis não contam.</p>',
   porque: 'A maioria das partidas até ~1500 de rating é decidida por uma peça que ficou solta. Treinar a varredura de peças isoladamente deixa isso automático.',
   desafio(area, nivel, feito) {
     const max = [0, 14, 22, 32][nivel];
-    const pool = embaralha(K.PZ().slice()).slice(0, 200);
+    const m = metaDe('solta'), minimo = m === 'todas' ? 1 : m;
+    const pool = embaralha(K.PZ().slice()).slice(0, 300);
     let ch = null, alvos = [];
-    for (const p of pool) { const c = new Chess(p.fen); const n = pecasDo(c).length; if (n > max) continue; const s = soltas(c); if (s.length >= 1 && s.length <= 3) { ch = c; alvos = s; break; } }
+    for (const p of pool) { const c = new Chess(p.fen); const n = pecasDo(c).length; if (n > max) continue; const s = soltas(c); if (s.length >= minimo && s.length <= 3) { ch = c; alvos = s; break; } }
     if (!ch) { ch = new Chess(pool[0].fen); alvos = soltas(ch); }
-    area.innerHTML = `<div class="status"><b class="cresce">Ache as peças soltas</b><span class="chip mono cnt">0 marcadas</span></div><div class="tb"></div><div class="fb"></div><div class="barra-btns"><button class="btn pri" id="conf">Conferir</button></div>`;
+    area.innerHTML = `<div class="status"><span class="cresce">${textoMeta(m, 'peça solta', 'peças soltas')} (brancas ou pretas).</span><span class="chip mono cnt">0 marcadas</span></div><div class="tb"></div><div class="fb"></div><div class="barra-btns"><button class="btn pri" id="conf">Conferir</button></div>`;
     const marc = new Set(); let fimx = false;
     const tb = new Tabuleiro($('.tb', area), { aoTocar: sq => {
       if (fimx || !ch.get(sq)) return;
@@ -1772,16 +1799,17 @@ const pecaSolta = {
     tb.posicao(ch);
     $('#conf', area).onclick = () => {
       if (fimx) return; fimx = true;
-      const faltou = alvos.filter(s => !marc.has(s)), errou = [...marc].filter(s => !alvos.includes(s));
+      const A = avaliarMarcas(alvos, marc, m), errou = A.errou;
       tb.marcas = []; tb.flash = {}; alvos.forEach(s => tb.flash[s] = 'ok-flash'); errou.forEach(s => tb.flash[s] = 'erro-flash');
       tb.setas = [];
       for (const s of alvos) { const i = X.sqIndex(s); const at = ch.attackers(i, (ch.board[i] & 8) ^ 8); if (at[0] != null) tb.setas.push([X.sqName(at[0]), s, 'r']); }
       tb.render();
       $('#conf', area).remove();
-      const ok = !faltou.length && !errou.length;
+      const ok = A.ok;
       const desc = alvos.map(s => { const q = ch.get(s); return `${nomePeca(q.type, q.color)} em ${s}`; }).join('; ');
-      $('.fb', area).innerHTML = `<div class="aviso ${ok ? 'ok' : 'mal'} pop"><strong>${ok ? 'Achou todas!' : 'Peças soltas (em verde):'}</strong><span>${esc(desc)}. As setas vermelhas mostram quem ataca.</span></div>`;
-      feito(ok, { botao: true });
+      const titulo = ok ? (m === 'todas' ? 'Achou todas!' : 'Certo!') : errou.length ? `${errou.join(', ')} não ${errou.length > 1 ? 'estão soltas' : 'está solta'} (em vermelho).` : `Você achou ${A.certos.length} de ${A.precisa}.`;
+      $('.fb', area).innerHTML = `<div class="aviso ${ok ? 'ok' : 'mal'} pop"><strong>${titulo}</strong><span>${alvos.length > 1 ? 'As peças soltas eram' : 'A peça solta era'}: ${esc(desc)} (em verde). As setas vermelhas mostram quem ataca.</span></div>`;
+      feito(ok, { botao: true, pts: ok ? (m === 'todas' ? undefined : m * 4 + nivel * 2) : 0 });
     };
   }
 };
@@ -1799,7 +1827,7 @@ function forcantes(ch, tipo) {
 }
 const contaLances = {
   id: 'conta', nome: 'Conta-lances', habilidade: 'Ver lances forçantes', maxNivel: 2, total: 6, real: true,
-  como: '<p>Quantos <b>xeques</b> (ou <b>capturas</b>) o lado que joga tem? Conte todos, até os ruins.</p>',
+  como: '<p>Conte quantos lances diferentes dão <b>xeque</b> (ou, quando a pergunta pedir, quantos <b>capturam</b>) para o lado que joga.</p><ul><li>Lance ruim <b>também conta</b>.</li><li>Cada lance conta <b>uma vez</b>: o mesmo peão promovendo para Dama ou Torre é um lance só.</li></ul>',
   porque: 'Mestres olham primeiro para xeques, capturas e ameaças. Contar todos treina a varredura completa — é aí que se acha o lance que ninguém viu (inspirado no Chess Count Quiz).',
   desafio(area, nivel, feito) {
     const tipo = nivel === 1 ? 'xeques' : pick(['xeques', 'capturas']);
@@ -1841,7 +1869,7 @@ function avaliarTroca(ch, m) {
 }
 const trocaVale = {
   id: 'troca', nome: 'Troca vale?', habilidade: 'Contar atacantes e defensores', maxNivel: 1, total: 8, real: true,
-  como: '<p>A seta mostra uma captura. Contando todas as trocas que podem seguir na mesma casa, ela <b>ganha</b>, <b>empata</b> ou <b>perde</b> material?</p><p class="muted">Valores: peão 1, cavalo e bispo 3, torre 5, dama 9.</p>',
+  como: '<p>A seta mostra uma captura. Responda se ela <b>ganha</b>, <b>empata</b> ou <b>perde</b> material. Para calcular:</p><ol><li>Imagine as recapturas <b>na mesma casa</b>, alternando os lados.</li><li>Cada lado recaptura sempre com a <b>peça mais barata</b>, e para quando continuar não compensa.</li><li>Some o que você ganhou e o que perdeu.</li></ol><p class="muted">Valores: peão 1, cavalo e bispo 3, torre 5, dama 9.</p>',
   porque: 'Contar atacantes e defensores de uma casa e prever a sequência de trocas é uma conta que todo lance de captura exige. Errar essa conta é a forma mais comum de perder material.',
   desafio(area, nivel, feito) {
     const quer = pick(['g', 'e', 'p']);
@@ -2065,7 +2093,7 @@ const cegas = {
       const mv = ch.find(ok && esperado.startsWith(u) ? esperado : (ch.find(u + 'q') ? u + 'q' : u));
       if (!mv) { tb.piscar(sq, 'erro-flash', 400); som('erro'); reg.insertAdjacentHTML('beforeend', `<span class="muted">Esse lance não é possível daqui. Tente de novo.</span>`); return; }
       const san = pt(ch.san(mv));
-      if (!ok) { reg.insertAdjacentHTML('beforeend', `<span style="color:var(--bad)">Você: ${esc(san)} ✗</span>`); return revelar(false); }
+      if (!ok) { reg.insertAdjacentHTML('beforeend', `<span style="color:var(--bad)">Você: ${esc(san)} ✗</span>`); return revelar(false, i === 0 ? ch.uci(mv) : null); }
       ch.play(mv); i++; somLance(mv);
       reg.insertAdjacentHTML('beforeend', `<span>Você: <b>${esc(san)}</b> ✓</span>`);
       if (i >= p.line.length || (ok && ultimo)) return revelar(true);
@@ -2083,21 +2111,99 @@ const cegas = {
       reg.insertAdjacentHTML('beforeend', `<span class="muted" style="font-family:var(--font-body)">Toque na casa de saída e depois na de chegada.</span>`);
     }
     $('#esconder', area).onclick = esconder;
-    function revelar(ok) {
+    function revelar(ok, jogadoErrado) {
       fase = 'fim'; clearInterval(timer);
       const c0 = new Chess(p.fen);
       tb.posicao(c0);
       tb.setas = p.line.map((u, k) => [u.slice(0, 2), u.slice(2, 4), k % 2 ? 'a' : 'g']); tb.render();
       const sol = []; const c1 = new Chess(p.fen); for (const u of p.line) { const m = c1.find(u); sol.push(pt(c1.san(m))); c1.make(m); }
       aviso($('.fb', area), ok ? 'ok' : 'mal', ok ? 'Resolvido de cabeça!' : 'Não foi desta vez.', `Solução: <span class="mono">${esc(sol.join(' '))}</span>`);
+      if (!ok && K.botaoExplicar) K.botaoExplicar($('.fb', area), { fen: p.fen, jogado: jogadoErrado || null, certo: p.line[0], temas: p.themes }, tb);
       feito(ok, { botao: true, pts: ok ? 15 + 10 * nivel : 0 });
     }
   }
 };
 
-const JOGOS = [casaLivre, pecaSolta, contaLances, trocaVale, corDaCasa, linhasCegas, saltoCavalo, imagine, cegas, labirinto, memoria];
+/* ================= 12. Motivo tático (janela que cresce de 4x4 a 8x8) ================= */
+const NOME_MOT = { garfo: 'Garfo', cravada: 'Cravada', espeto: 'Espeto', descoberto: 'Ataque descoberto', 'xeque-duplo': 'Xeque duplo', mate: 'Mate', promocao: 'Promoção' };
+const EXPLICA_MOT = {
+  garfo: 'Uma peça ataca duas ao mesmo tempo; o adversário só salva uma.',
+  cravada: 'Uma peça não pode sair do lugar sem expor outra mais valiosa atrás dela. Peça cravada é alvo: ataque-a.',
+  espeto: 'A peça valiosa está na frente; quando ela sai, a de trás é capturada.',
+  descoberto: 'Uma peça sai da frente e revela o ataque de outra que estava atrás. Os dois lances ameaçam ao mesmo tempo.',
+  'xeque-duplo': 'Duas peças dão xeque juntas. Bloquear ou capturar não resolve: o rei é obrigado a fugir.',
+  mate: 'O rei fica em xeque sem casa de fuga, sem bloqueio e sem captura.',
+  promocao: 'O peão chega à última fileira e vira Dama, e o adversário não consegue impedir.',
+};
+// distratores parecidos com o motivo certo (fica mais difícil "chutar")
+const PARECIDOS = { garfo: ['xeque-duplo', 'espeto', 'descoberto'], cravada: ['espeto', 'descoberto', 'garfo'], espeto: ['cravada', 'garfo', 'descoberto'], descoberto: ['xeque-duplo', 'cravada', 'garfo'], 'xeque-duplo': ['descoberto', 'garfo', 'mate'], mate: ['xeque-duplo', 'garfo', 'promocao'], promocao: ['garfo', 'mate', 'descoberto'] };
+const vistosMot = new Set();
+const TEMA_MOT = { garfo: 'garfo', cravada: 'cravada', espeto: 'espeto', descoberto: 'ataque-descoberto', 'xeque-duplo': 'xeque-duplo', mate: 'mate1', promocao: 'promocao' };
+const motivoTatico = {
+  id: 'motivo', nome: 'Motivo tático', habilidade: 'Reconhecer o padrão', maxNivel: 5, total: 8,
+  carregar: () => K.carregarMotivos(),
+  como: '<p>Aparece um <b>pedaço</b> do tabuleiro. Primeiro diga <b>qual é o motivo tático</b> que as brancas têm. Depois <b>jogue o lance</b> para provar que viu.</p><p class="muted">O pedaço começa em 4×4 e cresce até o tabuleiro inteiro conforme você acerta.</p>',
+  porque: 'Jogadores fortes reconhecem o padrão antes de calcular. Dar nome ao motivo treina esse reconhecimento; jogar o lance confirma que você viu de verdade.',
+  desafio(area, nivel, feito) {
+    const n = 3 + nivel;
+    const todos = K.MOT();
+    let pool = todos.filter(b => b.n === n && !vistosMot.has(b.id));
+    if (!pool.length) { todos.filter(b => b.n === n).forEach(b => vistosMot.delete(b.id)); pool = todos.filter(b => b.n === n); }
+    if (!pool.length) pool = todos;
+    // equilibra os motivos: sorteia o motivo primeiro, depois a posição
+    const motivos = [...new Set(pool.map(b => b.motivo))];
+    const mot = pick(motivos);
+    const p = pick(pool.filter(b => b.motivo === mot));
+    vistosMot.add(p.id);
+    const ch = new Chess(p.fen);
+    const ops = embaralha([p.motivo, ...embaralha(PARECIDOS[p.motivo].slice()).slice(0, 2), ...embaralha(Object.keys(NOME_MOT).filter(m => m !== p.motivo && !PARECIDOS[p.motivo].includes(m))).slice(0, 1)]).slice(0, 4);
+    area.innerHTML = `<div class="treinador"><div class="rosto">${K.pecaSvg('w', 'n')}</div><div class="bolha"><div class="linha"><b class="t-pz cresce">Brancas jogam. Qual é o motivo?</b><span class="chip" style="background:#ece7dd;color:#5a554d">${n}×${n}</span></div><div class="s-pz">Olhe todas as peças antes de responder.</div></div></div>
+      <div class="tb"></div><div class="barra-btns resp ops-mot" style="display:grid;grid-template-columns:1fr 1fr">${ops.map((o, i) => `<button class="btn" data-i="${i}">${esc(NOME_MOT[o])}</button>`).join('')}</div><div class="fb"></div>`;
+    let fase = 'nomear', acertouNome = false, i = 0;
+    const tb = new Tabuleiro($('.tb', area), { janela: { f0: p.f0, r0: p.r0, n: p.n }, pode: c => fase === 'jogar' && c === 'w', aoMover: mv => lance(mv) });
+    tb.wrap.style.width = `min(100%, ${n * 8}vh, ${n * 74}px)`;
+    tb.posicao(ch);
+    const falar = (tipo, t, s) => { const tr = $('.treinador', area); tr.classList.remove('ok', 'mal'); if (tipo) tr.classList.add(tipo); $('.t-pz', area).textContent = t; $('.s-pz', area).innerHTML = s; };
+    $$('.ops-mot button', area).forEach(b => b.onclick = () => {
+      if (fase !== 'nomear') return;
+      const esc2 = ops[+b.dataset.i];
+      acertouNome = esc2 === p.motivo;
+      $$('.ops-mot button', area).forEach((x, k) => { x.disabled = true; if (ops[k] === p.motivo) x.classList.add('pri'); });
+      if (!acertouNome) { b.style.background = 'var(--bad-soft)'; b.style.color = 'var(--bad)'; b.classList.add('shake'); som('erro'); } else som('certo');
+      fase = 'jogar';
+      falar(acertouNome ? 'ok' : 'mal', acertouNome ? `Isso: ${NOME_MOT[p.motivo]}! Agora jogue o lance.` : `É ${NOME_MOT[p.motivo]}. Agora jogue o lance.`, esc(EXPLICA_MOT[p.motivo]));
+    });
+    function lance(mv) {
+      const u = mv.from + mv.to + (mv.promo || '');
+      const esperado = p.line[i], ultimo = i === p.line.length - 1;
+      let ok = u === esperado || u + 'q' === esperado;
+      if (!ok && ultimo && p.motivo === 'mate') { const c = ch.clone(); const m = c.find(u); if (m) { c.make(m); ok = c.isCheckmate(); } }
+      if (!ok) { som('erro'); tb.piscar(mv.to, 'erro-flash', 450); return terminar(false, i === 0 ? (ch.find(u + 'q') ? u + 'q' : u) : null); }
+      const m = ch.play(ok && esperado.startsWith(u) ? esperado : u); somLance(m); i++;
+      tb.posicao(ch, [mv.from, mv.to]);
+      if (i >= p.line.length || ultimo) return terminar(true);
+      fase = 'espera';
+      setTimeout(() => { const r = p.line[i]; const mm = ch.play(r); somLance(mm); i++; tb.posicao(ch, [r.slice(0, 2), r.slice(2, 4)]); fase = 'jogar'; falar('ok', 'Continue: qual é o próximo lance?', esc(EXPLICA_MOT[p.motivo])); }, 550);
+    }
+    function terminar(jogouCerto, jogadoErrado) {
+      fase = 'fim';
+      setTimeout(() => { if (!(acertouNome && jogouCerto) && K.botaoExplicar) K.botaoExplicar($('.fb', area), { fen: p.fen, jogado: jogadoErrado || null, certo: p.line[0], temas: [TEMA_MOT[p.motivo]] }, tb); }, 0);
+      const c0 = new Chess(p.fen);
+      tb.posicao(c0);
+      tb.setas = p.line.map((u, k) => [u.slice(0, 2), u.slice(2, 4), k % 2 ? 'a' : 'g']);
+      tb.marcas = p.marcas.slice(); tb.render();
+      const sol = []; const c1 = new Chess(p.fen); for (const u of p.line) { const m = c1.find(u); sol.push(pt(c1.san(m))); c1.make(m); }
+      const tudo = acertouNome && jogouCerto;
+      falar(tudo ? 'ok' : 'mal', tudo ? 'Perfeito: viu o motivo e jogou!' : jogouCerto ? 'Jogou certo, mas o nome era outro.' : acertouNome ? 'Reconheceu o motivo, faltou o lance.' : 'Desta vez não.',
+        `<b>${esc(NOME_MOT[p.motivo])}</b>: <span class="mono" style="color:#2b2621">${esc(sol.join(' '))}</span><br>Casas em destaque: ${esc(p.marcas.join(', '))}.`);
+      feito(tudo, { botao: true, pts: (acertouNome ? 5 + 3 * nivel : 0) + (jogouCerto ? 5 + 3 * nivel : 0) });
+    }
+  }
+};
+
+const JOGOS = [casaLivre, pecaSolta, contaLances, trocaVale, motivoTatico, corDaCasa, linhasCegas, saltoCavalo, imagine, cegas, labirinto, memoria];
 const GRUPOS = [
-  { titulo: 'Visão do tabuleiro', sub: 'Enxergar o que já está na posição, de relance.', ids: ['livre', 'solta', 'conta', 'troca'] },
+  { titulo: 'Visão do tabuleiro', sub: 'Enxergar o que já está na posição, de relance.', ids: ['motivo', 'livre', 'solta', 'conta', 'troca'] },
   { titulo: 'Visualização às cegas', sub: 'Ver o tabuleiro e os lances na cabeça.', ids: ['cor', 'linhas', 'cavalo', 'imagine', 'cegas'] },
   { titulo: 'Planejamento e memória', sub: 'Rotas de peças e reconhecimento de grupos.', ids: ['labirinto', 'memoria'] },
 ];
@@ -2292,7 +2398,7 @@ function telaDiagnostico() {
     const piorTipo = tiposOrd[0] && tiposOrd[0][0];
     const RECO = {
       'peca-solta': ['Você entrega peças. Antes de cada lance, confira o que ficou sem defesa.', 'Jogar "Peça solta"', () => K.Jogos.jogar(K.Jogos.JOGOS.find(j => j.id === 'solta')), 'Partida pensada', () => { S().cfg.pensada = true; K.salvar(); K.irAba('jogar'); }],
-      'tatica-perdida': ['Você deixa passar táticas que ganham material.', 'Treinar táticas', () => K.treinoAdaptativo(), 'Conta-lances', () => K.Jogos.jogar(K.Jogos.JOGOS.find(j => j.id === 'conta'))],
+      'tatica-perdida': ['Você deixa passar táticas que ganham material.', 'Jogar "Motivo tático"', () => K.Jogos.jogar(K.Jogos.JOGOS.find(j => j.id === 'motivo')), 'Treinar táticas', () => K.treinoAdaptativo()],
       'mate-perdido': ['Você não enxergou mates que estavam lá.', 'Mates em 2', () => K.treinoTema('mate2'), 'Mates em 1', () => K.treinoTema('mate1')],
       'permitiu-mate': ['Seu rei ficou exposto a mates.', 'Mate do corredor', () => K.treinoTema('corredor'), 'Partida pensada', () => { S().cfg.pensada = true; K.salvar(); K.irAba('jogar'); }],
       'posicional': ['Seus erros são de plano, não de tática.', 'Adivinhe o lance do mestre', () => telaMestres(), 'Plano no meio-jogo', () => K.abrirLicao('meiojogo')],
@@ -2447,16 +2553,38 @@ const SECOES = [
   { id: 's2', titulo: 'Regras e mates', sub: 'Valor das peças, xeque, mate e os primeiros golpes', cor: '#2F72B8', sombra: '#1C4D82', pula: ['mate1', 'corredor', 'peca-indefesa'],
     passos: [['licao', 'valor'], ['jogo', 'troca'], ['licao', 'xeque'], ['licao', 'mate'], ['licao', 'especiais'], ['licao', 'corredor'], ['tema', 'mate1'], ['licao', 'beijo'], ['licao', 'escada'], ['licao', 'pastor'], ['abertura', 'e5:2'], ['partida', 1], ['bau'], ['prova', ['mate1', 'corredor', 'peca-indefesa']]] },
   { id: 's3', titulo: 'Táticas', sub: 'Garfo, cravada, espeto e ataque descoberto', cor: '#C2561F', sombra: '#87380F', pula: ['garfo', 'cravada', 'espeto', 'mate2'],
-    passos: [['licao', 'indefesa'], ['tema', 'peca-indefesa'], ['jogo', 'solta'], ['licao', 'garfo'], ['tema', 'garfo'], ['licao', 'cravada'], ['tema', 'cravada'], ['jogo', 'conta'], ['licao', 'espeto'], ['tema', 'espeto'], ['licao', 'descoberto'], ['tema', 'ataque-descoberto'], ['licao', 'mate2'], ['tema', 'mate2'], ['jogo', 'imagine'], ['partida', 2], ['bau'], ['prova', ['garfo', 'cravada', 'espeto', 'ataque-descoberto', 'mate2']]] },
+    passos: [['licao', 'indefesa'], ['tema', 'peca-indefesa'], ['jogo', 'solta'], ['licao', 'garfo'], ['tema', 'garfo'], ['licao', 'cravada'], ['tema', 'cravada'], ['jogo', 'conta'], ['licao', 'espeto'], ['tema', 'espeto'], ['licao', 'descoberto'], ['tema', 'ataque-descoberto'], ['jogo', 'motivo', { v2: 1 }], ['licao', 'mate2'], ['tema', 'mate2'], ['jogo', 'imagine'], ['partida', 2], ['bau'], ['prova', ['garfo', 'cravada', 'espeto', 'ataque-descoberto', 'mate2']]] },
   { id: 's4', titulo: 'Abertura e plano', sub: 'Princípios, repertório e como pensar o lance', cor: '#7C4DA8', sombra: '#53307A', pula: ['combinacao', 'captura-vantajosa', 'mate2'],
-    passos: [['licao', 'principios'], ['abertura', 'italiana:0'], ['licao', 'pensar'], ['partida', 2, { pensada: true }], ['licao', 'meiojogo'], ['mestre', 'opera'], ['abertura', 'gambito-dama:0'], ['abertura', 'caro-kann:0'], ['mestre', 'legal'], ['jogo', 'memoria'], ['tema', 'combinacao'], ['partida', 3], ['bau'], ['prova', ['combinacao', 'captura-vantajosa', 'mate2', 'garfo']]] },
+    passos: [['licao', 'principios'], ['abertura', 'italiana:0'], ['licao', 'pensar'], ['partida', 2, { pensada: true }], ['licao', 'meiojogo'], ['mestre', 'opera'], ['abertura', 'gambito-dama:0'], ['abertura', 'caro-kann:0'], ['mestre', 'legal'], ['jogo', 'memoria'], ['tema', 'combinacao'], ['jogo', 'motivo', { v2: 1 }], ['partida', 3], ['bau'], ['prova', ['combinacao', 'captura-vantajosa', 'mate2', 'garfo']]] },
   { id: 's5', titulo: 'Finais', sub: 'Oposição, quadrado e os mates elementares', cor: '#5B6670', sombra: '#3B444C',
     passos: [['licao', 'oposicao'], ['final', 'kpk1'], ['licao', 'quadrado'], ['final', 'quadrado'], ['final', 'casas-chave'], ['licao', 'matesbasicos'], ['final', 'krrk'], ['final', 'kqk'], ['final', 'krk'], ['bau'], ['final', 'kpk2'], ['final', 'defesa-kpk'], ['final', 'lucena'], ['final', 'philidor'], ['partida', 4]] },
   { id: 's6', titulo: 'Rumo ao torneio', sub: 'Suas partidas reais, mestres e cálculo às cegas', cor: '#A8791A', sombra: '#73520D',
-    passos: [['importar'], ['mestre', 'reti'], ['jogo', 'cegas'], ['tema', 'mate3'], ['mestre', 'imortal'], ['partida', 5], ['jogo', 'labirinto'], ['final', 'kqkr'], ['mestre', 'sempreviva'], ['bau'], ['partida', 5, { pensada: true }], ['mestre', 'caca-rei'], ['final', 'kbnk'], ['partida', 6], ['trofeu']] },
+    passos: [['importar'], ['mestre', 'reti'], ['jogo', 'cegas'], ['jogo', 'motivo', { v2: 1 }], ['tema', 'mate3'], ['mestre', 'imortal'], ['partida', 5], ['jogo', 'labirinto'], ['final', 'kqkr'], ['mestre', 'sempreviva'], ['bau'], ['partida', 5, { pensada: true }], ['mestre', 'caca-rei'], ['final', 'kbnk'], ['partida', 6], ['trofeu']] },
 ];
+/* chave estável por passo (seção:tipo:id[:p]) — inserir passos novos não desloca o progresso de ninguém */
 const TODOS = [];
-SECOES.forEach(sec => sec.passos.forEach((p, i) => TODOS.push({ key: sec.id + '-' + i, sec, i, tipo: p[0], id: p[1], extra: p[2] || {} })));
+SECOES.forEach(sec => {
+  const usadas = {};
+  sec.passos.forEach((p, i) => {
+    const extra = p[2] || {};
+    let key = `${sec.id}:${p[0]}:${p[1] == null ? '' : Array.isArray(p[1]) ? 'mix' : p[1]}${extra.pensada ? ':p' : ''}`;
+    usadas[key] = (usadas[key] || 0) + 1; if (usadas[key] > 1) key += '#' + usadas[key];
+    TODOS.push({ key, sec, i, tipo: p[0], id: p[1], extra });
+  });
+});
+/* migração: chaves antigas "s3-12" (posição na seção, antes dos passos v2) → chave estável */
+function migrar(j) {
+  const novo = {};
+  for (const [k, v] of Object.entries(j.feitos || {})) {
+    const m = /^(s\d)-(\d+)$/.exec(k);
+    if (!m) { novo[k] = Math.max(novo[k] || 0, v); continue; }
+    const antigos = TODOS.filter(n => n.sec.id === m[1] && !n.extra.v2);
+    const n = antigos[+m[2]]; if (n) novo[n.key] = Math.max(novo[n.key] || 0, v);
+  }
+  j.feitos = novo;
+  if (j.ativo && /^s\d-\d+$/.test(j.ativo)) { const m = /^(s\d)-(\d+)$/.exec(j.ativo); const n = TODOS.filter(x => x.sec.id === m[1] && !x.extra.v2)[+m[2]]; j.ativo = n ? n.key : null; }
+  j.versao = 2;
+}
 
 const TODAS_LICOES = () => C.UNIDADES.flatMap(u => u.licoes.map(l => Object.assign({ unidade: u }, l)));
 function info(n) {
@@ -2493,7 +2621,12 @@ function icone(n) {
 }
 
 /* ---------- estado ---------- */
-function J() { const s = S(); return s.jornada || (s.jornada = { feitos: {}, ativo: null, pulos: {} }); }
+function J() {
+  const s = S();
+  const j = s.jornada || (s.jornada = { feitos: {}, ativo: null, pulos: {}, versao: 2 });
+  if (j.versao !== 2) { migrar(j); K.salvar(); }
+  return j;
+}
 /* passos que já contam como feitos pelo que a pessoa fez fora da Jornada */
 function satisfeito(n) {
   const s = S();
@@ -2622,7 +2755,7 @@ function paraVoce() {
     const top = Object.entries(tipos).sort((a, b) => b[1] - a[1])[0];
     const R = {
       'peca-solta': ['Reforço: peças soltas', 'Seu erro mais comum nas partidas reais.', () => K.Jogos.jogar(K.Jogos.JOGOS.find(x => x.id === 'solta'))],
-      'tatica-perdida': ['Reforço: táticas', 'Você deixa passar golpes nas suas partidas.', () => rodadaPuzzles('Reforço: táticas', ['garfo', 'cravada', 'espeto', 'ataque-descoberto', 'combinacao'], 5, 3, () => telaJornada())],
+      'tatica-perdida': ['Reforço: reconhecer táticas', 'Você deixa passar golpes nas suas partidas. Treine o "Motivo tático".', () => K.Jogos.jogar(K.Jogos.JOGOS.find(x => x.id === 'motivo'))],
       'mate-perdido': ['Reforço: enxergar mates', 'Havia mate nas suas partidas e passou.', () => rodadaPuzzles('Reforço: mates', ['mate1', 'mate2'], 5, 3, () => telaJornada())],
       'permitiu-mate': ['Reforço: segurança do rei', 'Seu rei levou mates evitáveis.', () => rodadaPuzzles('Reforço: mates', ['corredor', 'mate1', 'mate2'], 5, 3, () => telaJornada())],
       'posicional': ['Reforço: plano', 'Seus erros são de estratégia: estude mestres.', () => K.Estudo.telaMestres()],
@@ -2770,6 +2903,7 @@ const ICON = {
   fogo: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#F2B641" d="M12.5 2.5c.6 3.2-1.2 4.9-2.8 6.6C8 10.9 6.5 12.7 6.5 15.4A5.6 5.6 0 0 0 12 21a5.6 5.6 0 0 0 5.5-5.6c0-2.3-1-4-2-5.2-.3 1.3-1 2.3-2 2.7.6-3.6-.1-7.4-1-10.4z"/><path fill="#FFE1A0" d="M12 21a3 3 0 0 1-3-3.1c0-1.8 1.4-2.8 2.3-4 .3 1.1.9 1.7 1.6 1.9a2.8 2.8 0 0 1 2.1 2.6A3 3 0 0 1 12 21z"/></svg>',
   engrenagem: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M10.3 3h3.4l.5 2.4a7 7 0 0 1 1.7 1l2.3-.8 1.7 2.9-1.8 1.6a7 7 0 0 1 0 2l1.8 1.6-1.7 2.9-2.3-.8a7 7 0 0 1-1.7 1l-.5 2.4h-3.4l-.5-2.4a7 7 0 0 1-1.7-1l-2.3.8-1.7-2.9 1.8-1.6a7 7 0 0 1 0-2L4.1 9.5l1.7-2.9 2.3.8a7 7 0 0 1 1.7-1z"/><circle cx="12" cy="12" r="2.8"/></svg>',
   livro: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5.5C6.5 4 9.5 4 12 5.5v14C9.5 18 6.5 18 4 19.5z"/><path d="M20 5.5C17.5 4 14.5 4 12 5.5v14c2.5-1.5 5.5-1.5 8 0z"/></svg>',
+  lampada: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg>',
   estrela: '<svg class="estrela" viewBox="0 0 24 24"><path fill="#E8B23A" stroke="#8A5B0E" stroke-width="1.2" d="M12 2.6l2.8 6 6.5.7-4.9 4.4 1.4 6.4L12 16.8 6.2 20.1l1.4-6.4L2.7 9.3l6.5-.7z"/></svg>',
 };
 
@@ -2923,16 +3057,28 @@ class Tabuleiro {
     this.el = document.createElement('div'); this.el.className = 'board';
     this.el.setAttribute('role', 'grid'); this.el.setAttribute('aria-label', 'Tabuleiro');
     this.sqs = [];
-    for (let i = 0; i < 64; i++) { const d = document.createElement('div'); d.className = 'sq'; this.el.appendChild(d); this.sqs.push(d); }
+    /* janela: mostra só um recorte NxN do tabuleiro (f0 = coluna inicial, r0 = linha inicial com 0 = 8ª fileira) */
+    this.J = this.o.janela || { f0: 0, r0: 0, n: 8 };
+    this.N = this.J.n;
+    if (this.N !== 8) { this.el.style.gridTemplateColumns = `repeat(${this.N}, 1fr)`; this.el.classList.add('recorte'); }
+    for (let i = 0; i < this.N * this.N; i++) { const d = document.createElement('div'); d.className = 'sq'; this.el.appendChild(d); this.sqs.push(d); }
     this.svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    this.svg.setAttribute('class', 'setas'); this.svg.setAttribute('viewBox', '0 0 8 8');
+    this.svg.setAttribute('class', 'setas'); this.svg.setAttribute('viewBox', `0 0 ${this.N} ${this.N}`);
     this.el.appendChild(this.svg);
     this.wrap.appendChild(this.el); host.appendChild(this.wrap);
     this.ch = new Chess('8/8/8/8/8/8/8/8 w - - 0 1');
     this._eventos();
   }
-  nomeDe(i) { const r = Math.floor(i / 8), f = i % 8; return this.orient === 'w' ? FILES[f] + (8 - r) : FILES[7 - f] + (r + 1); }
-  xy(sq) { const f = FILES.indexOf(sq[0]), r = +sq[1]; return this.orient === 'w' ? [f + .5, 8 - r + .5] : [7 - f + .5, r - 1 + .5]; }
+  nomeDe(i) {
+    const N = this.N, r = Math.floor(i / N), f = i % N, { f0, r0 } = this.J;
+    const col = this.orient === 'w' ? f0 + f : f0 + N - 1 - f, lin = this.orient === 'w' ? r0 + r : r0 + N - 1 - r;
+    return FILES[col] + (8 - lin);
+  }
+  xy(sq) {
+    const N = this.N, { f0, r0 } = this.J;
+    const f = FILES.indexOf(sq[0]) - f0, r = (8 - +sq[1]) - r0;
+    return this.orient === 'w' ? [f + .5, r + .5] : [N - 1 - f + .5, N - 1 - r + .5];
+  }
   posicao(ch, ult) { this.ch = ch; if (ult !== undefined) this.ult = ult; this.sel = null; this.render(); }
   virar() { this.orient = this.orient === 'w' ? 'b' : 'w'; this.render(); }
   alvos(from) {
@@ -2945,7 +3091,8 @@ class Tabuleiro {
     const xq = ch.inCheck() ? X.sqName(ch.kings[ch.turn >> 3]) : null;
     const alvos = this.sel ? this.alvos(this.sel) : [];
     const coords = this.o.coords !== false && S.cfg.coords;
-    for (let i = 0; i < 64; i++) {
+    const N = this.N;
+    for (let i = 0; i < N * N; i++) {
       const nm = this.nomeDe(i), d = this.sqs[i];
       const fi = FILES.indexOf(nm[0]), ri = +nm[1] - 1;
       let cls = 'sq ' + ((fi + ri) % 2 === 0 ? 'd' : 'l');
@@ -2963,8 +3110,8 @@ class Tabuleiro {
       const a = alvos.find(x => x.to === nm);
       if (a && (S.cfg.dicas !== false || this.o.coleta)) html += p ? '<i class="anel"></i>' : '<i class="ponto"></i>';
       if (coords) {
-        if (i % 8 === 0) html += `<span class="coord r">${nm[1]}</span>`;
-        if (i >= 56) html += `<span class="coord f">${nm[0]}</span>`;
+        if (i % N === 0) html += `<span class="coord r">${nm[1]}</span>`;
+        if (i >= N * (N - 1)) html += `<span class="coord f">${nm[0]}</span>`;
       }
       d.innerHTML = html;
       d.setAttribute('aria-label', nm + (p ? ' ' + NOME[p.type] + (p.color === 'w' ? ' branco' : ' preto') : ''));
@@ -3164,6 +3311,7 @@ function executorPuzzle(host, o) {
     st.feito = true; botoes();
     tb.dica = null;
     falar('', 'Veja a solução', solTxt());
+    if (!o.auto) { fb.innerHTML = ''; botaoExplicar(fb, { fen: st.ch.fen(), certo: st.p.line[st.i], temas: st.p.themes }, tb); }
     await animarLinha(st.p.line, st.i, st.ch);
     if (o.auto) { await esperar(700); carregar(o.proximo()); }
   }
@@ -3181,6 +3329,7 @@ function executorPuzzle(host, o) {
       falhar(false);
       if (o.auto) { st.feito = true; mostrarSolucao(); falar('mal', 'Errou', solTxt()); return; }
       falar('mal', 'Não é esse.', 'Procure xeques, capturas e ameaças. Tente de novo.');
+      fb.innerHTML = ''; botaoExplicar(fb, { fen: st.ch.fen(), jogado: u, certo: esperado, temas: st.p.themes }, tb);
       return;
     }
     const m = st.ch.play(uFinal); somLance(m);
@@ -3311,6 +3460,7 @@ function telaInicio() {
     ];
     const nivel = NIVEIS[S.cfg.nivel - 1];
     const ICO_PLANO = [ICON.trilha, ICON.taticas, ICON.livro, ICON.jogar, ICON.jogos];
+    itens.length = Math.min(itens.length, S.cfg.planoTam || 5); // plano de 1, 2 ou 5 tarefas
     const desenhar = () => {
       const pd = puzzleDoDia();
       const cl = classe(S.rating);
@@ -3325,12 +3475,14 @@ function telaInicio() {
           <button class="btn pri grande larg" id="continuar">Continuar</button>`
         : `<span class="eyebrow">Plano de hoje</span><h2>Tudo feito hoje!</h2><span class="muted" style="font-size:.9rem">Volte amanhã para manter a sequência de ${sequencia()} dia${sequencia() === 1 ? '' : 's'}. Se quiser mais, jogue uma partida.</span>`}
         <div class="pontos-plano" role="list">${itens.map((it, k) => `<button class="ponto-plano ${it.feito ? 'f' : k === ki ? 'a' : ''}" data-k="${k}" role="listitem" aria-label="${esc(it.t)}${it.feito ? ' (feito)' : ''}" title="${esc(it.t)}">${it.feito ? ICON.check : ICO_PLANO[k]}</button>`).join('<i class="trilho"></i>')}</div>
+        <div class="linha" style="justify-content:center;gap:8px;flex-wrap:wrap"><span class="muted" style="font-size:.8rem">Tarefas no plano de hoje:</span><div class="seg seg-mini" id="plano-mini">${[[1, '1'], [2, '2'], [5, 'Todas']].map(([v, n]) => `<button data-pt="${v}" aria-pressed="${(S.cfg.planoTam || 5) === v}" aria-label="${v === 5 ? 'Todas as 5 tarefas' : v + (v === 1 ? ' tarefa' : ' tarefas')}">${n}</button>`).join('')}</div></div>
       </section>
       ${S.partida ? acao('cont-part', ICON.jogar, '#5b7a3a', 'Continuar partida', `${S.partida.lances.length} lances · nível ${S.partida.nivel}`) : ''}
       <button class="tile" id="jogar-tile">${miniTab(X.START, S.cfg.cor === 'b' ? 'b' : 'w')}<div class="lado"><span class="eyebrow">Jogar</span><b>Contra o computador</b><span class="muted" style="font-size:.85rem">Nível ${nivel.n} · ${esc(nivel.nome)} (${nivel.elo})</span><span class="btn pri peq">Jogar</span></div></button>
       ${pd ? `<button class="tile" id="pzdia">${miniTab(pd.fen, pd.fen.split(' ')[1])}<div class="lado"><span class="eyebrow">Puzzle do dia</span><b>${esc(descTema(pd))}</b><span class="muted" style="font-size:.85rem">${pd.fen.split(' ')[1] === 'w' ? 'Brancas' : 'Pretas'} jogam · ${pd.rating}</span><span class="btn peq">Resolver</span></div></button>` : ''}`;
       $$('.ponto-plano', main).forEach(b => b.onclick = () => itens[+b.dataset.k].ir());
       const ct = $('#continuar', main); if (ct) ct.onclick = () => prox1.ir();
+      $$('#plano-mini [data-pt]', main).forEach(b => b.onclick = () => { S.cfg.planoTam = +b.dataset.pt; salvar(); telaInicio(); });
       $('#jogar-tile', main).onclick = () => irAba('jogar');
       const cp = $('#cont-part', main); if (cp) cp.onclick = partida;
       const pz = $('#pzdia', main); if (pz) pz.onclick = () => { let primeiro = true; abaAtual = 'taticas'; const vistos = new Set([pd.id]); sessaoPuzzles('Puzzle do dia', { rated: true, proximo: () => { if (primeiro) { primeiro = false; return pd; } const p = proximoAdaptativo(vistos); if (p) vistos.add(p.id); return p; } }); };
@@ -3389,7 +3541,36 @@ function abrirLicao(id) {
       main.scrollTop = 0;
       const avancar = (txt) => { const b = document.createElement('button'); b.className = 'btn pri larg pop'; b.textContent = txt || 'Continuar'; b.onclick = () => { k++; passo(); }; corpo.appendChild(b); b.focus({ preventScroll: true }); };
       const RENDER = {
-        texto() { corpo.innerHTML = `<div class="texto-licao">${p.html}</div>`; avancar(); },
+        texto() {
+          // textos com uma lista de 3+ regras: a pessoa escolhe ver 1 por vez, 2 por vez ou todas
+          const tmp = document.createElement('div'); tmp.innerHTML = p.html;
+          const lista = [...tmp.querySelectorAll('ol, ul')].find(l => l.children.length >= 3);
+          if (!lista) { corpo.innerHTML = `<div class="texto-licao">${p.html}</div>`; avancar(); return; }
+          const itens = [...lista.children];
+          const depois = []; let el = lista.nextElementSibling; while (el) { depois.push(el); el = el.nextElementSibling; }
+          const modo = () => { const m = S.cfg.regras; return m === 2 || m === 'todas' ? m : 1; };
+          let mostradas = modo() === 'todas' ? itens.length : modo(), avancou = false;
+          corpo.innerHTML = `<div class="linha" style="gap:8px;flex-wrap:wrap"><span class="muted" style="font-size:.85rem">Ver as ${itens.length} regras:</span><div class="seg seg-mini" id="modo-regras">${[[1, '1 por vez'], [2, '2 por vez'], ['todas', 'Todas']].map(([v, n]) => `<button data-r="${v}" aria-pressed="${modo() === v}">${n}</button>`).join('')}</div></div><div class="texto-licao" id="txt-regras"></div><div id="nav-regras"></div>`;
+          $('#txt-regras', corpo).append(...tmp.childNodes);
+          const mostrar = () => {
+            const total = itens.length;
+            itens.forEach((li, k) => { li.hidden = k >= mostradas; });
+            depois.forEach(d => { d.hidden = mostradas < total; });
+            const nav = $('#nav-regras', corpo);
+            if (mostradas < total) {
+              const passo = modo() === 2 ? 2 : 1;
+              nav.innerHTML = `<button class="btn pri larg" id="prox-regra">${passo === 2 && total - mostradas > 1 ? 'Próximas 2 regras' : 'Próxima regra'} (${mostradas} de ${total})</button>`;
+              $('#prox-regra', corpo).onclick = () => { mostradas = Math.min(total, mostradas + passo); mostrar(); };
+            } else { nav.innerHTML = ''; if (!avancou) { avancou = true; avancar(); } }
+          };
+          $$('#modo-regras [data-r]', corpo).forEach(b => b.onclick = () => {
+            const v = b.dataset.r === 'todas' ? 'todas' : +b.dataset.r;
+            S.cfg.regras = v; salvar();
+            $$('#modo-regras button', corpo).forEach(x => x.setAttribute('aria-pressed', x === b));
+            mostradas = v === 'todas' ? itens.length : Math.max(mostradas, v); mostrar();
+          });
+          mostrar();
+        },
         ver() {
           corpo.innerHTML = `<div class="tb"></div><div class="texto-licao">${p.html}</div>`;
           const tb = new Tabuleiro($('.tb', corpo), { pode: () => false });
@@ -3404,7 +3585,8 @@ function abrirLicao(id) {
             if (feito) return;
             const i = +b.dataset.i;
             if (i === p.certa) { feito = true; b.classList.add('certa'); som('certo'); $('.fb', corpo).innerHTML = `<div class="aviso ok pop"><strong>Certo!</strong><span>${esc(p.explica)}</span></div>`; avancar(); }
-            else { b.classList.add('errada', 'shake'); som('erro'); $('.fb', corpo).innerHTML = `<div class="aviso mal pop"><strong>Ainda não.</strong><span>${esc((p.porque && p.porque[i]) || 'Pense de novo.')}</span></div>`; }
+            else { b.classList.add('errada', 'shake'); som('erro'); $('.fb', corpo).innerHTML = `<div class="aviso mal pop"><strong>Ainda não.</strong><span>${esc((p.porque && p.porque[i]) || 'Pense de novo.')}</span></div>`;
+              botaoExplicar($('.fb', corpo), { texto: `A resposta certa é <b>${esc(p.opcoes[p.certa])}</b>. ${esc(p.explica)}` }); }
           });
         },
         lance() {
@@ -3430,6 +3612,7 @@ function abrirLicao(id) {
             } else {
               erros++; som('erro'); tb.piscar(mv.to, 'erro-flash');
               $('.fb', corpo).innerHTML = `<div class="aviso mal pop"><strong>Não é esse.</strong><span>${erros >= 2 ? 'Quer ver a resposta?' : 'Tente outra vez.'}</span></div>`;
+              botaoExplicar($('.fb', corpo), { fen: ch.fen(), jogado: u, certo: lista[0] }, tb);
               if (erros >= 2) $('.ac', corpo).innerHTML = `<button class="btn" id="mostra">Mostrar a resposta</button>`, $('#mostra', corpo).onclick = () => { tb.setas = [[lista[0].slice(0, 2), lista[0].slice(2, 4), 'g']]; tb.render(); };
             }
           } });
@@ -3542,10 +3725,11 @@ function telaTaticas() {
             <button class="card click" data-m="rush"><h3>Relâmpago</h3><span class="muted" style="font-size:.85rem">3 minutos, dificuldade crescente, 3 erros e acabou.</span><span class="chip ouro">Recorde ${S.rush}</span></button>
             <button class="card click" data-m="pica"><h3>Pica-pau</h3><span class="muted" style="font-size:.85rem">O mesmo conjunto em ciclos cada vez mais rápidos.</span><span class="chip">${S.pica ? S.pica.ciclos.length + (S.pica.ciclos.length === 1 ? ' ciclo' : ' ciclos') : 'nenhum ciclo'}</span></button>
           </div>
+          <button class="card click" data-m="motivo"><div class="linha"><div class="cresce"><h3>Motivo tático</h3><span class="muted" style="font-size:.88rem">Diga o nome do golpe e depois jogue. O tabuleiro cresce de 4×4 a 8×8.</span></div><span class="chip acc">novo</span></div></button>
           <button class="card click" data-m="meus"><div class="linha"><div class="cresce"><h3>Meus erros</h3><span class="muted" style="font-size:.88rem">Lances ruins das suas partidas, transformados em exercício.</span></div><span class="chip">${S.meus.length}</span></div></button>
         </section>
         <section class="secao"><header><h2>Por tema</h2></header><div class="temas">${temas.map(x => `<button class="tema-btn" data-t="${x.t}"><b>${esc(C.TEMAS[x.t])}</b><span>${x.n} puzzles${x.s ? ` · ${Math.round(x.s.ok / x.s.n * 100)}% certos` : ''}</span><div class="mini-barra"><i style="width:${x.s ? Math.round(x.s.ok / x.s.n * 100) : 0}%"></i></div></button>`).join('')}</div></section>`;
-      $$('[data-m]', main).forEach(b => b.onclick = () => ({ adapt: treinoAdaptativo, rev: revisaoPuzzles, rush: relampago, pica: picaPau, meus: () => treinoTema('meus-erros') })[b.dataset.m]());
+      $$('[data-m]', main).forEach(b => b.onclick = () => ({ adapt: treinoAdaptativo, rev: revisaoPuzzles, rush: relampago, pica: picaPau, meus: () => treinoTema('meus-erros'), motivo: () => Jogos.jogar(Jogos.JOGOS.find(j => j.id === 'motivo')) })[b.dataset.m]());
       $$('[data-t]', main).forEach(b => b.onclick = () => treinoTema(b.dataset.t));
     };
     desenhar();
@@ -3644,12 +3828,14 @@ function telaJogar() {
         <p class="muted" style="font-size:.8rem">Força aproximada. Os níveis baixos erram de propósito, como um iniciante.</p></section>
       <section class="secao"><header><h2>Suas peças</h2></header><div class="seg" id="cor">${[['w', 'Brancas'], ['b', 'Pretas'], ['?', 'Sorteio']].map(([k, n]) => `<button data-c="${k}" aria-pressed="${cfg.cor === k}">${n}</button>`).join('')}</div></section>
       <section class="card"><div class="troca"><div><b>Treinador</b><br><span class="muted" style="font-size:.85rem">Avisa quando seu lance perde material e deixa desfazer.</span></div><button class="interruptor" id="trein" aria-pressed="${cfg.treinador}" aria-label="Treinador"></button></div>
-        <div class="troca" style="border-top:1px solid var(--line);padding-top:10px"><div><b>Partida pensada</b><br><span class="muted" style="font-size:.85rem">Antes de cada lance, você confere no tabuleiro o que está em perigo e o que dá para ganhar.</span></div><button class="interruptor" id="pensada" aria-pressed="${!!cfg.pensada}" aria-label="Partida pensada"></button></div></section>
+        <div class="troca" style="border-top:1px solid var(--line);padding-top:10px"><div><b>Partida pensada</b><br><span class="muted" style="font-size:.85rem">Antes de cada lance, você confere no tabuleiro o que está em perigo e o que dá para ganhar.</span></div><button class="interruptor" id="pensada" aria-pressed="${!!cfg.pensada}" aria-label="Partida pensada"></button></div>
+        <div class="pilha" id="pensada-modo" style="gap:6px" ${cfg.pensada ? '' : 'hidden'}><span class="muted" style="font-size:.85rem">Quais checagens fazer antes de cada lance:</span>${segModoPensada(cfg.pensadaModo)}</div></section>
       <button class="btn pri larg" id="comecar">Começar partida</button>
       <section class="secao"><header><h2>Suas partidas online</h2></header>
         <button class="card click" id="ir-import"><h3>Importar do Chess.com ou Lichess</h3><span class="muted" style="font-size:.85rem">Analise suas partidas de verdade. Seus erros viram exercícios.</span></button>
         ${Object.keys(S.importadas || {}).length ? `<button class="card click" id="ir-diag"><h3>Seu diagnóstico</h3><span class="muted" style="font-size:.85rem">Onde e como você perde pontos.</span></button>` : ''}</section>`;
-    $('#pensada', main).onclick = e => { cfg.pensada = !cfg.pensada; salvar(); e.currentTarget.setAttribute('aria-pressed', cfg.pensada); };
+    $('#pensada', main).onclick = e => { cfg.pensada = !cfg.pensada; salvar(); e.currentTarget.setAttribute('aria-pressed', cfg.pensada); $('#pensada-modo', main).hidden = !cfg.pensada; };
+    ligarModoPensada(main);
     $('#ir-import', main).onclick = () => Estudo.telaImportar();
     const dg = $('#ir-diag', main); if (dg) dg.onclick = () => Estudo.telaDiagnostico();
     $$('.nivel', main).forEach(b => b.onclick = () => { cfg.nivel = +b.dataset.n; salvar(); $$('.nivel', main).forEach(x => x.setAttribute('aria-pressed', x === b)); });
@@ -3660,6 +3846,14 @@ function telaJogar() {
   });
 }
 
+/* seletor "só perigo / só oportunidade / as duas" da partida pensada (usado em Jogar e nas Configurações) */
+function segModoPensada(atual) {
+  atual = atual || 'ambas';
+  return `<div class="seg seg-cfg modo-pensada">${[['perigo', 'Só perigo'], ['oportunidade', 'Só oportunidade'], ['ambas', 'As duas']].map(([v, n]) => `<button data-pm="${v}" aria-pressed="${atual === v}">${n}</button>`).join('')}</div>`;
+}
+function ligarModoPensada(host) {
+  $$('.modo-pensada [data-pm]', host).forEach(b => b.onclick = () => { S.cfg.pensadaModo = b.dataset.pm; salvar(); $$('.modo-pensada button', host).forEach(x => x.setAttribute('aria-pressed', x.dataset.pm === b.dataset.pm)); });
+}
 function capturadas(ch) {
   const ini = { p: 8, n: 2, b: 2, r: 2, q: 1 };
   const cnt = { w: { p: 0, n: 0, b: 0, r: 0, q: 0 }, b: { p: 0, n: 0, b: 0, r: 0, q: 0 } };
@@ -3736,7 +3930,8 @@ function partida() {
         const perda = cap(a.bestScore) - cap(-b.score);
         if (perda >= 150 && a.best !== u) {
           aguardando = true; atualizar();
-          fb.innerHTML = `<div class="aviso ouro pop"><strong>Treinador: pense de novo</strong><span>${esc(explicar(antes, u, a, b))}</span><div class="barra-btns"><button class="btn pri peq" id="volta">Desfazer o lance</button><button class="btn peq" id="segue">Jogar assim mesmo</button></div></div>`;
+          fb.innerHTML = `<div class="aviso ouro pop"><strong>Treinador: pense de novo</strong><span>${esc(explicar(antes, u, a, b))}</span><div class="barra-btns"><button class="btn pri peq" id="volta">Desfazer o lance</button><button class="btn peq" id="segue">Jogar assim mesmo</button></div><div id="coach-exp"></div></div>`;
+          botaoExplicar($('#coach-exp', main), { fen: antes, jogado: u, certo: a.best }, tb);
           $('#volta', main).onclick = () => { ch.undo(); aguardando = null; salvarPartida(); fb.innerHTML = '<div class="aviso info">Procure um lance que não deixe peças soltas.</div>'; atualizar(); };
           $('#segue', main).onclick = () => { aguardando = null; fb.innerHTML = ''; resposta(); };
           return;
@@ -3762,10 +3957,12 @@ function partida() {
       if (!S.cfg.pensada || acabou || (ch.turn === X.WHITE ? 'w' : 'b') !== P.cor || ch.played.length < 4) return;
       const meuLado = P.cor === 'w' ? 0 : 8;
       const soltas = Jogos._t.soltas(ch);
+      const modo = S.cfg.pensadaModo || 'ambas';
       const etapas = [
-        { titulo: 'Checagem 1 de 2 · Perigo', pergunta: 'Toque nas <b>suas</b> peças que o adversário pode ganhar. Se não houver nenhuma, só aperte Conferir.', alvo: soltas.filter(s => (ch.board[X.sqIndex(s)] & 8) === meuLado), minha: true },
-        { titulo: 'Checagem 2 de 2 · Oportunidade', pergunta: 'Agora toque nas peças <b>dele</b> que você pode ganhar.', alvo: soltas.filter(s => (ch.board[X.sqIndex(s)] & 8) !== meuLado), minha: false },
-      ];
+        { nome: 'Perigo', pergunta: 'Toque nas <b>suas</b> peças que o adversário pode ganhar (atacadas e sem defesa, ou atacadas por peça mais barata). Se não houver nenhuma, aperte Conferir sem marcar nada.', alvo: soltas.filter(s => (ch.board[X.sqIndex(s)] & 8) === meuLado), minha: true },
+        { nome: 'Oportunidade', pergunta: 'Toque nas peças <b>dele</b> que você pode ganhar (soltas ou atacadas por peça sua mais barata). Se não houver nenhuma, aperte Conferir sem marcar nada.', alvo: soltas.filter(s => (ch.board[X.sqIndex(s)] & 8) !== meuLado), minha: false },
+      ].filter(E => modo === 'ambas' || (modo === 'perigo') === E.minha);
+      etapas.forEach((E, k) => { E.titulo = etapas.length > 1 ? `Checagem ${k + 1} de ${etapas.length} · ${E.nome}` : `Checagem · ${E.nome}`; });
       let e = 0;
       aguardando = 'checagem';
       const marc = new Set();
@@ -3783,7 +3980,7 @@ function partida() {
           const ok = !faltou.length && !errou.length;
           const st = S.pensadaStats || (S.pensadaStats = { n: 0, ok: 0 }); st.n++; if (ok) st.ok++; salvar();
           const nomes = E.alvo.map(s => { const q = ch.get(s); return `${NOME[q.type]} em ${s}`; }).join(', ');
-          fb.innerHTML = `<div class="aviso ${ok ? 'ok' : 'mal'} pop"><strong>${ok ? 'Certo!' : E.alvo.length ? 'Faltou ver algo.' : 'Não havia nenhuma.'}</strong><span>${E.alvo.length ? (E.minha ? 'Em perigo: ' : 'Dá para ganhar: ') + esc(nomes) + ' (em verde).' : (E.minha ? 'Nenhuma peça sua está em perigo.' : 'Nenhuma peça dele está solta.')}</span><button class="btn pri peq" id="ck-seg">${e === 0 ? 'Próxima pergunta' : 'Jogar meu lance'}</button></div>`;
+          fb.innerHTML = `<div class="aviso ${ok ? 'ok' : 'mal'} pop"><strong>${ok ? 'Certo!' : E.alvo.length ? 'Faltou ver algo.' : 'Não havia nenhuma.'}</strong><span>${E.alvo.length ? (E.minha ? 'Em perigo: ' : 'Dá para ganhar: ') + esc(nomes) + ' (em verde).' : (E.minha ? 'Nenhuma peça sua está em perigo.' : 'Nenhuma peça dele está solta.')}</span><button class="btn pri peq" id="ck-seg">${e < etapas.length - 1 ? 'Próxima pergunta' : 'Jogar meu lance'}</button></div>`;
           $('#ck-seg', main).onclick = () => { e++; if (e < etapas.length) { tb.o.aoTocar = tocar; mostrar(); } else fim(); };
           if (ok) som('certo'); else som('erro');
         };
@@ -3824,6 +4021,108 @@ function partida() {
     if (!checarFim()) { if ((ch.turn === X.WHITE ? 'w' : 'b') !== P.cor) resposta(); else checagem(); }
     return () => { token++; };
   }, { voltar: () => { token++; telaJogar(); } });
+}
+
+/* ================= "Explicar melhor" ================= */
+const EXPLICA_TEMA = {
+  garfo: 'Uma peça ataca duas ao mesmo tempo; o adversário só consegue salvar uma.',
+  cravada: 'Uma peça não pode sair do lugar sem expor outra mais valiosa atrás dela. Peça cravada é alvo: ataque-a de novo.',
+  espeto: 'A peça mais valiosa está na frente. Quando ela sai, a de trás é capturada.',
+  'ataque-descoberto': 'Uma peça sai da frente e revela o ataque de outra que estava atrás: duas ameaças num lance só.',
+  'xeque-duplo': 'Duas peças dão xeque juntas. Bloquear ou capturar não resolve: o rei é obrigado a fugir.',
+  mate1: 'Procure xeques que deixem o rei sem casa de fuga, sem bloqueio e sem captura.',
+  mate2: 'Comece pelos xeques: eles deixam o adversário com poucas respostas, e aí o segundo lance dá o mate.',
+  mate3: 'Lances forçantes (xeques) em sequência levam o rei a uma rede de mate.',
+  corredor: 'O rei está preso atrás dos próprios peões: uma torre ou dama na última fileira dá mate.',
+  'peca-indefesa': 'Uma peça está atacada e ninguém a defende: é só capturar.',
+  'captura-vantajosa': 'Você captura uma peça que vale mais do que a peça que você arrisca.',
+  promocao: 'O peão chega à última fileira e vira Dama antes que o adversário consiga impedir.',
+  combinacao: 'Uma sequência de lances forçados (xeques e capturas) que termina ganhando material.',
+  'meus-erros': 'Esta posição veio de uma partida sua: é o tipo de chance que você deixou passar.',
+};
+const nomeArt = t => `${ART[t]} ${NOME[t].toLowerCase()}`;
+async function explicacao(a) {
+  const partes = [], setas = [];
+  if (a.texto) partes.push(`<p>${a.texto}</p>`);
+  if (a.fen && a.jogado) {
+    const c = new Chess(a.fen), eu = c.turn;
+    const mj = c.find(a.jogado);
+    if (mj) {
+      const sanJ = pt(c.san(mj));
+      setas.push([a.jogado.slice(0, 2), a.jogado.slice(2, 4), 'r']);
+      const c1 = c.clone(); c1.make(mj);
+      let txt = '';
+      if (c1.isCheckmate()) txt = `<b>${sanJ}</b> até dá mate, mas não é o lance que este exercício pede.`;
+      else if (c1.outcome()) txt = `<b>${sanJ}</b> termina a partida empatada.`;
+      else {
+        const r = await Motor.run(c1.fen(), { depth: 3 });
+        if (r && r.move) {
+          const rm = c1.find(r.move), sanR = pt(c1.san(rm));
+          setas.push([r.move.slice(0, 2), r.move.slice(2, 4), 'a']);
+          if (X.isMateScore(r.score) && r.score > 0) txt = `Depois de <b>${sanJ}</b>, o adversário tem mate, começando por <b>${sanR}</b>.`;
+          else if (rm.captured) txt = `Depois de <b>${sanJ}</b>, o adversário responde <b>${sanR}</b> e ganha ${nomeArt(X.SYMBOLS[rm.captured & 7])} em ${X.sqName(rm.to)}.`;
+          else {
+            const minhas = Jogos._t.soltas(c1).filter(s => (c1.board[X.sqIndex(s)] & 8) === eu);
+            if (minhas.length) { const q = c1.get(minhas[0]); txt = `Depois de <b>${sanJ}</b>, ${nomeArt(q.type)} em ${minhas[0]} fica sem defesa suficiente; o adversário pode ganhá-la.`; }
+            else txt = `<b>${sanJ}</b> não perde material na hora, mas desperdiça a chance que a posição oferece. O adversário responde, por exemplo, <b>${sanR}</b>, e a vantagem some.`;
+          }
+        }
+      }
+      if (txt) partes.push(`<p><b>Por que esse lance não funciona.</b> ${txt}</p>`);
+    }
+  }
+  if (a.fen && a.certo) {
+    const c0 = new Chess(a.fen), eu = c0.turn;
+    const mc = c0.find(a.certo);
+    if (mc) {
+      const sanC = pt(c0.san(mc));
+      setas.push([a.certo.slice(0, 2), a.certo.slice(2, 4), 'g']);
+      const c2 = c0.clone(); c2.make(mc);
+      const faz = [];
+      if (c2.isCheckmate()) faz.push('dá <b>xeque-mate</b>');
+      else if (c2.inCheck()) faz.push('dá <b>xeque</b>, e o adversário é obrigado a cuidar do rei antes de qualquer coisa');
+      if (mc.captured) faz.push(`captura ${nomeArt(X.SYMBOLS[mc.captured & 7])}`);
+      if (mc.promo) faz.push('promove o peão');
+      const alvos = [];
+      for (let s = 0; s < 128; s++) {
+        if (s & 0x88) { s += 7; continue; }
+        const p = c2.board[s]; if (!p || (p & 8) === eu) continue;
+        const t = p & 7; if (t === X.PAWN || t === X.KING) continue;
+        if (c2.attackers(s, eu).includes(mc.to)) alvos.push(`${nomeArt(X.SYMBOLS[t])} em ${X.sqName(s)}`);
+      }
+      if (!c2.isCheckmate() && alvos.length) faz.push(alvos.length >= 2 ? `ataca ao mesmo tempo ${alvos.slice(0, 2).join(' e ')}` : `ataca ${alvos[0]}`);
+      // continuação provável (até 5 meios-lances)
+      const seq = [sanC], c3 = c2.clone();
+      for (let k = 0; k < 4 && !c3.outcome(); k++) {
+        const r = await Motor.run(c3.fen(), { depth: 3 }); if (!r || !r.move) break;
+        const m = c3.find(r.move); seq.push(pt(c3.san(m))); c3.make(m);
+      }
+      const ganho = Math.round(((c3.material(eu) - c3.material(eu ^ 8)) - (c0.material(eu) - c0.material(eu ^ 8))) / 100);
+      const fim = c3.isCheckmate() ? ' e termina em <b>mate</b>' : ganho >= 2 ? ` e você fica com cerca de <b>${ganho} pontos</b> a mais de material` : '';
+      partes.push(`<p><b>O lance certo: ${sanC}.</b> ${faz.length ? 'Ele ' + faz.join(', ') + '.' : 'É o lance que mais melhora a sua posição.'}</p><p>Continuação provável: <span class="mono">${esc(seq.join(' '))}</span>${fim}.</p>`);
+    }
+  }
+  if (a.nota) partes.push(`<p><b>A ideia do lance:</b> ${esc(a.nota)}</p>`);
+  const tema = (a.temas || []).find(t => EXPLICA_TEMA[t]);
+  if (tema) partes.push(`<p><b>Padrão: ${esc(C.TEMAS[tema] || tema)}.</b> ${EXPLICA_TEMA[tema]}</p>`);
+  return { html: partes.join(''), setas };
+}
+/* põe um botão "Explicar melhor" em host; ao tocar, mostra a explicação (e desenha as setas em tb, se houver) */
+function botaoExplicar(host, a, tb) {
+  if (!host) return;
+  const velho = $('.explicar-caixa', host); if (velho) velho.remove();
+  const caixa = document.createElement('div'); caixa.className = 'explicar-caixa';
+  caixa.innerHTML = `<button class="btn peq btn-explicar">${ICON.lampada}Explicar melhor</button>`;
+  host.appendChild(caixa);
+  $('.btn-explicar', caixa).onclick = async () => {
+    caixa.innerHTML = '<div class="aviso info">Analisando a posição…</div>';
+    try {
+      const r = await explicacao(a);
+      const legenda = tb && r.setas.length ? '<span class="muted" style="font-size:.8rem">No tabuleiro: vermelho = seu lance, dourado = resposta do adversário, verde = lance certo.</span>' : '';
+      caixa.innerHTML = `<div class="aviso info explicacao pop"><strong>Explicação</strong>${r.html || '<p>Não há mais nada a explicar nesta posição.</p>'}${legenda}</div>`;
+      if (tb && r.setas.length) { tb.setas = r.setas; tb.render(); }
+    } catch (e) { caixa.innerHTML = '<div class="aviso mal"><strong>Não consegui analisar agora.</strong><span>Tente de novo em instantes.</span></div>'; }
+  };
 }
 
 function explicar(fenAntes, u, a, b) {
@@ -3917,6 +4216,9 @@ function analisar(J) {
         tb.setas = [[l.jogado.slice(0, 2), l.jogado.slice(2, 4), l.cls === 'bom' ? 'g' : 'r']];
         if (l.best && l.best !== l.jogado) tb.setas.push([l.best.slice(0, 2), l.best.slice(2, 4), 'g']);
         tb.posicao(new Chess(l.fen), null);
+        let ex = $('#exp-an', main); if (!ex) { ex = document.createElement('div'); ex.id = 'exp-an'; $('.tb', main).after(ex); }
+        ex.innerHTML = '';
+        if (l.cls !== 'bom' && l.best) botaoExplicar(ex, { fen: l.fen, jogado: l.jogado, certo: l.best }, tb);
         main.scrollTo({ top: 0, behavior: 'smooth' });
       });
     })();
@@ -3999,6 +4301,7 @@ function treinarLinha(fila, aprender, volta) {
           erros++; som('erro'); tb.piscar(mv.to, 'erro-flash');
           tb.setas = [[X.sqName(esperado.from), X.sqName(esperado.to), 'g']]; tb.render();
           fb.innerHTML = `<div class="aviso mal pop"><strong>O lance da linha é ${esc(pt(ch.san(esperado)))}.</strong><span>Jogue a seta verde.</span></div>`;
+          botaoExplicar(fb, { fen: ch.fen(), jogado: u, certo: ch.uci(esperado), nota: ln.notas[k] }, null);
         }
       } });
       function nota() { const n = ln.notas[k - 1]; return n ? `<div class="aviso info pop"><strong class="mono">${esc(pt(ch.played[k - 1].san))}</strong><span>${esc(n)}</span></div>` : ''; }
@@ -4187,9 +4490,14 @@ function telaAjustes(rolagem) {
           <b>Adversário padrão</b>${seg('nivel-p', 'niv', NIVEIS.map(n => [n.n, n.nome]), S.cfg.nivel)}
           <b>Suas peças</b>${seg('cor-p', 'corp', [['w', 'Brancas'], ['b', 'Pretas'], ['?', 'Sorteio']], S.cfg.cor)}
           ${sw('treinador', 'Treinador', 'Avisa quando seu lance perde material e deixa desfazer.')}
-          ${sw('pensada', 'Partida pensada', 'Checagem de perigo e oportunidade antes de cada lance.')}</section>`, 'c-part')}
+          ${sw('pensada', 'Partida pensada', 'Checagem antes de cada lance.')}
+          <div class="pilha" style="gap:6px"><span class="muted" style="font-size:.85rem">Na partida pensada, quais checagens fazer:</span>${segModoPensada(S.cfg.pensadaModo)}</div></section>`, 'c-part')}
       ${secao('Treino', ICON.taticas, `<section class="card"><b>Meta diária de XP</b><span class="muted" style="font-size:.85rem">Quanto você quer treinar por dia. Uma lição vale cerca de 30 XP; um puzzle, 10.</span>
-          <div class="seg" id="meta">${[[20, 'Leve · 20'], [50, 'Regular · 50'], [100, 'Sério · 100'], [150, 'Intenso · 150']].map(([v, n]) => `<button data-m="${v}" aria-pressed="${(S.cfg.metaXP || 50) === v}">${n}</button>`).join('')}</div></section>`, 'c-tr')}
+          <div class="seg" id="meta">${[[20, 'Leve · 20'], [50, 'Regular · 50'], [100, 'Sério · 100'], [150, 'Intenso · 150']].map(([v, n]) => `<button data-m="${v}" aria-pressed="${(S.cfg.metaXP || 50) === v}">${n}</button>`).join('')}</div></section>
+        <section class="card"><b>Tamanho do plano do dia</b><span class="muted" style="font-size:.85rem">Quantas tarefas aparecem no plano da tela inicial.</span>
+          <div class="seg seg-cfg" id="plano-tam">${[[1, '1 tarefa'], [2, '2 tarefas'], [5, 'Completo (5)']].map(([v, n]) => `<button data-pt="${v}" aria-pressed="${(S.cfg.planoTam || 5) === v}">${n}</button>`).join('')}</div></section>
+        <section class="card"><b>Regras nas lições</b><span class="muted" style="font-size:.85rem">Quando um texto tem várias regras, quantas mostrar de cada vez.</span>
+          <div class="seg seg-cfg" id="regras-cfg">${[[1, '1 por vez'], [2, '2 por vez'], ['todas', 'Todas']].map(([v, n]) => `<button data-rg="${v}" aria-pressed="${String(S.cfg.regras === 2 || S.cfg.regras === 'todas' ? S.cfg.regras : 1) === String(v)}">${n}</button>`).join('')}</div></section>`, 'c-tr')}
       ${secao('Som e toque', ICON.fogo, `<section class="card">${sw('som', 'Sons', 'Clique ao mover, aviso ao errar.')}${sw('vibrar', 'Vibração', 'O celular vibra de leve quando você erra.')}</section>`, 'c-som')}
       ${secao('Seus dados', ICON.livro, `<section class="card"><b>Fazer backup do progresso</b><span class="muted" style="font-size:.85rem">Seu progresso fica só neste aparelho. Guarde uma cópia antes de trocar de celular ou limpar o navegador.</span>
           <div class="barra-btns"><button class="btn peq" id="bk-copiar">Copiar backup</button><button class="btn peq" id="bk-baixar">Baixar arquivo</button></div><div id="bk-st"></div></section>
@@ -4212,6 +4520,9 @@ function telaAjustes(rolagem) {
     $$('#notacao [data-not]', main).forEach(b => b.onclick = () => { S.cfg.notacao = b.dataset.not; salvar(); redesenhar(); });
     $$('#nivel-p [data-niv]', main).forEach(b => b.onclick = () => { S.cfg.nivel = +b.dataset.niv; salvar(); $$('#nivel-p button', main).forEach(x => x.setAttribute('aria-pressed', x === b)); });
     $$('#cor-p [data-corp]', main).forEach(b => b.onclick = () => { S.cfg.cor = b.dataset.corp; salvar(); $$('#cor-p button', main).forEach(x => x.setAttribute('aria-pressed', x === b)); });
+    ligarModoPensada(main);
+    $$('#plano-tam [data-pt]', main).forEach(b => b.onclick = () => { S.cfg.planoTam = +b.dataset.pt; salvar(); $$('#plano-tam button', main).forEach(x => x.setAttribute('aria-pressed', x === b)); });
+    $$('#regras-cfg [data-rg]', main).forEach(b => b.onclick = () => { S.cfg.regras = b.dataset.rg === 'todas' ? 'todas' : +b.dataset.rg; salvar(); $$('#regras-cfg button', main).forEach(x => x.setAttribute('aria-pressed', x === b)); });
     $('#cfg-padrao', main).onclick = () => { Object.assign(S.cfg, { tema: 'clube', tabuleiro: 'verde', pecas: 'classico', fonte: 'm', tabGrande: false, menosMov: false }); salvar(); aplicarTabuleiro(); redesenhar(); };
     /* backup */
     const backup = () => JSON.stringify(Object.assign({ app: 'xadrez-de-bolso', versao: 1, exportado: hoje() }, S));
@@ -4251,8 +4562,11 @@ function telaAjustes(rolagem) {
   }, { voltar: () => irAba(abaAtual) });
 }
 
+/* base do jogo "Motivo tático": carregada só quando alguém abre o jogo */
+let MOT = [], motP = null;
+function carregarMotivos() { return motP || (motP = fetch('motivos.json').then(r => r.json()).then(a => { MOT = a; return a; }).catch(() => { motP = null; return []; })); }
 const Jogos = window.JogosMod({
-  X, C, Tabuleiro, pt, esc, som, somLance, tela, irAba, ganhaXP, dia, hoje, NOME, FILES, relatar,
+  X, C, Tabuleiro, pt, esc, som, somLance, tela, irAba, ganhaXP, dia, hoje, NOME, FILES, relatar, pecaSvg, carregarMotivos, MOT: () => MOT, botaoExplicar: (h, a, t) => botaoExplicar(h, a, t),
   S: () => S, salvar, PZ: () => PZ, telaCoord: () => telaCoord(), pzPronto: () => pzPronto && PZ.length > 0, pzCarregado, setAba: k => { abaAtual = k; },
 });
 const Estudo = window.EstudoMod({
