@@ -113,7 +113,7 @@
   --sel-bg: #4a3a4c; --unid-head: rgba(0, 0, 0, .18);
   --aviso-ok: #284339; --aviso-mal: #4f2a33; --aviso-ouro: #4a3d2b; --opcao-certa: #2f5a3a; --opcao-errada: #7a2b25;
   --rosto: #C2391A; --rosto-ok: #2f7a3a; --rosto-mal: #8f2116;
-  --seta-g: #F7A531; --seta-r: #FF5A3C; --seta-a: #FFD24A; --seta-b: #7FB2FF;
+  --seta-g: #3FC46E; --seta-r: #FF4F3A; --seta-a: #FFD24A; --seta-b: #7FB2FF;
   --sq-sel: rgba(247, 165, 49, .55); --sq-last: rgba(247, 165, 49, .38);
   --font-display: 'Archivo Black', 'Arial Black', 'Segoe UI', sans-serif; --peso-titulo: 400;
   --r: 16px;
@@ -137,7 +137,7 @@
   --aviso-ok: #E5F2E1; --aviso-mal: #FBE2DC; --aviso-ouro: #FBF0D5; --opcao-certa: #DCEFD7; --opcao-errada: #F9D7CF;
   --rosto: #141414; --rosto-ok: #2E7A31; --rosto-mal: #B92A18;
   --bolha-borda: #141414;
-  --seta-g: #E2572E; --seta-r: #141414; --seta-a: #E2572E; --seta-b: #E2572E;
+  --seta-g: #2E9B48; --seta-r: #D9381E; --seta-a: #E8A21A; --seta-b: #2F6FB0;
   --sq-sel: rgba(226, 87, 46, .45); --sq-last: rgba(226, 87, 46, .3);
   --font-display: 'Permanent Marker', 'Comic Sans MS', 'Segoe Print', cursive; --peso-titulo: 400;
   color-scheme: light;
@@ -161,7 +161,7 @@
   --aviso-ok: #E6EAD3; --aviso-mal: #F1DACF; --aviso-ouro: #F1E5C6; --opcao-certa: #DFE6C8; --opcao-errada: #EED3C6;
   --rosto: #3B2E1E; --rosto-ok: #4A6526; --rosto-mal: #8E3B23;
   --bolha: #FBF6E9; --bolha-borda: #2A2216;
-  --seta-g: #3B2E1E; --seta-r: #8E3B23; --seta-a: #8E3B23; --seta-b: #3B2E1E;
+  --seta-g: #3F8A2A; --seta-r: #B3301C; --seta-a: #C08A12; --seta-b: #2E5C8A;
   --sq-sel: rgba(142, 59, 35, .35); --sq-last: rgba(142, 100, 35, .28);
   --font-display: 'IM Fell English', Georgia, 'Times New Roman', serif; --peso-titulo: 400;
   --font-body: 'EB Garamond', Georgia, 'Times New Roman', serif; --tam-corpo: 17px;
@@ -3133,10 +3133,15 @@ class Tabuleiro {
       const [x1, y1] = this.xy(a), [x2, y2] = this.xy(b);
       const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1;
       const ex = x2 - dx / L * .32, ey = y2 - dy / L * .32;
+      // contorno claro por baixo: a seta não some em casa escura, em nenhum tema
       if (rabisco) {
         const mx = (x1 + ex) / 2 - dy / L * .35, my = (y1 + ey) / 2 + dx / L * .35;
-        s += `<path d="M${x1} ${y1} Q${mx} ${my} ${ex} ${ey}" fill="none" stroke="${cores[k]}" stroke-width=".13" stroke-linecap="round" filter="url(#giz)" marker-end="url(#mk-${k})"/>`;
-      } else s += `<line x1="${x1}" y1="${y1}" x2="${ex}" y2="${ey}" stroke="${cores[k]}" stroke-width=".16" stroke-linecap="round" opacity=".85" marker-end="url(#mk-${k})"/>`;
+        s += `<path d="M${x1} ${y1} Q${mx} ${my} ${ex} ${ey}" fill="none" stroke="rgba(255,255,255,.75)" stroke-width=".26" stroke-linecap="round"/>`;
+        s += `<path d="M${x1} ${y1} Q${mx} ${my} ${ex} ${ey}" fill="none" stroke="${cores[k]}" stroke-width=".14" stroke-linecap="round" filter="url(#giz)" marker-end="url(#mk-${k})"/>`;
+      } else {
+        s += `<line x1="${x1}" y1="${y1}" x2="${ex}" y2="${ey}" stroke="rgba(255,255,255,.55)" stroke-width=".25" stroke-linecap="round"/>`;
+        s += `<line x1="${x1}" y1="${y1}" x2="${ex}" y2="${ey}" stroke="${cores[k]}" stroke-width=".16" stroke-linecap="round" opacity=".92" marker-end="url(#mk-${k})"/>`;
+      }
     }
     this.svg.innerHTML = s;
   }
@@ -4080,7 +4085,7 @@ async function explicacao(a) {
       const c2 = c0.clone(); c2.make(mc);
       const faz = [];
       if (c2.isCheckmate()) faz.push('dá <b>xeque-mate</b>');
-      else if (c2.inCheck()) faz.push('dá <b>xeque</b>, e o adversário é obrigado a cuidar do rei antes de qualquer coisa');
+      else if (c2.inCheck()) faz.push('dá <b>xeque</b>');
       if (mc.captured) faz.push(`captura ${nomeArt(X.SYMBOLS[mc.captured & 7])}`);
       if (mc.promo) faz.push('promove o peão');
       const alvos = [];
@@ -4099,7 +4104,9 @@ async function explicacao(a) {
       }
       const ganho = Math.round(((c3.material(eu) - c3.material(eu ^ 8)) - (c0.material(eu) - c0.material(eu ^ 8))) / 100);
       const fim = c3.isCheckmate() ? ' e termina em <b>mate</b>' : ganho >= 2 ? ` e você fica com cerca de <b>${ganho} pontos</b> a mais de material` : '';
-      partes.push(`<p><b>O lance certo: ${sanC}.</b> ${faz.length ? 'Ele ' + faz.join(', ') + '.' : 'É o lance que mais melhora a sua posição.'}</p><p>Continuação provável: <span class="mono">${esc(seq.join(' '))}</span>${fim}.</p>`);
+      const frase = faz.length ? 'Ele ' + (faz.length > 1 ? faz.slice(0, -1).join(', ') + ' e ' + faz[faz.length - 1] : faz[0]) + '.' : 'É o lance que mais melhora a sua posição.';
+      const porXeque = c2.inCheck() && !c2.isCheckmate() ? ' Como é xeque, o adversário precisa cuidar do rei antes de qualquer outra coisa.' : '';
+      partes.push(`<p><b>O lance certo: ${sanC}.</b> ${frase}${porXeque}</p><p>Continuação provável: <span class="mono">${esc(seq.join(' '))}</span>${fim}.</p>`);
     }
   }
   if (a.nota) partes.push(`<p><b>A ideia do lance:</b> ${esc(a.nota)}</p>`);
