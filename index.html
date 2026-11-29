@@ -361,6 +361,20 @@ nav.abas button[aria-current="page"]::before { content: ""; position: absolute; 
 .explicar-caixa { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
 .btn-explicar { align-self: flex-start; background: var(--gold-soft); color: var(--gold); }
 .explicacao p { margin: 0; line-height: 1.5; }
+.explicar-caixa .barra-btns { margin: 0; }
+.explicar-caixa .exp-area:empty, .explicar-caixa .nota-area:empty { display: none; }
+.btn-anotar { background: var(--panel-2, var(--panel)); }
+.nota-form { background: var(--panel); border: 1px solid var(--line); gap: 8px; }
+.nota-form textarea { width: 100%; }
+.tags-nota { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip-tag { font: inherit; font-size: .8rem; padding: 6px 10px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: inherit; cursor: pointer; min-height: 32px; }
+.chip-tag[aria-pressed="true"] { background: var(--gold-soft); color: var(--gold); border-color: var(--gold); font-weight: 700; }
+.di-mini { width: 96px; flex: none; }
+.di-item b.mono { font-weight: 700; }
+.di-nota { margin: 0; padding: 6px 10px; border-left: 3px solid var(--gold); background: var(--gold-soft); border-radius: 0 8px 8px 0; font-style: italic; line-height: 1.45; }
+.di-acoes { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.di-acoes > div:empty { display: none; }
+.di-acoes > div { align-self: stretch; }
 .seg.seg-mini button { padding: 6px 10px; font-size: .82rem; }
 .texto-licao li[hidden], .texto-licao p[hidden] { display: none; }
 .ops-mot .btn:disabled { opacity: .5; }
@@ -2118,7 +2132,7 @@ const cegas = {
       tb.setas = p.line.map((u, k) => [u.slice(0, 2), u.slice(2, 4), k % 2 ? 'a' : 'g']); tb.render();
       const sol = []; const c1 = new Chess(p.fen); for (const u of p.line) { const m = c1.find(u); sol.push(pt(c1.san(m))); c1.make(m); }
       aviso($('.fb', area), ok ? 'ok' : 'mal', ok ? 'Resolvido de cabeça!' : 'Não foi desta vez.', `Solução: <span class="mono">${esc(sol.join(' '))}</span>`);
-      if (!ok && K.botaoExplicar) K.botaoExplicar($('.fb', area), { fen: p.fen, jogado: jogadoErrado || null, certo: p.line[0], temas: p.themes }, tb);
+      if (!ok && K.botaoExplicar) K.botaoExplicar($('.fb', area), { fen: p.fen, jogado: jogadoErrado || null, certo: p.line[0], temas: p.themes, ctx: 'Jogo · Puzzles às cegas' }, tb);
       feito(ok, { botao: true, pts: ok ? 15 + 10 * nivel : 0 });
     }
   }
@@ -2187,7 +2201,7 @@ const motivoTatico = {
     }
     function terminar(jogouCerto, jogadoErrado) {
       fase = 'fim';
-      setTimeout(() => { if (!(acertouNome && jogouCerto) && K.botaoExplicar) K.botaoExplicar($('.fb', area), { fen: p.fen, jogado: jogadoErrado || null, certo: p.line[0], temas: [TEMA_MOT[p.motivo]] }, tb); }, 0);
+      setTimeout(() => { if (!(acertouNome && jogouCerto) && K.botaoExplicar) K.botaoExplicar($('.fb', area), { fen: p.fen, jogado: jogadoErrado || null, certo: p.line[0], temas: [TEMA_MOT[p.motivo]], ctx: 'Jogo · Motivo tático' }, tb); }, 0);
       const c0 = new Chess(p.fen);
       tb.posicao(c0);
       tb.setas = p.line.map((u, k) => [u.slice(0, 2), u.slice(2, 4), k % 2 ? 'a' : 'g']);
@@ -2851,7 +2865,7 @@ const NIVEIS = [
 /* ================= estado salvo ================= */
 const KEY = 'xadrez-de-bolso-v1';
 function padrao() {
-  return { xp: 0, rating: 800, hist: {}, dias: {}, licoes: {}, puz: {}, temas: {}, meus: [], abert: {}, finais: {}, jogos: [], coord: 0, rush: 0, pica: null, partida: null, mini: {},
+  return { xp: 0, rating: 800, hist: {}, dias: {}, licoes: {}, puz: {}, temas: {}, meus: [], abert: {}, finais: {}, jogos: [], coord: 0, rush: 0, pica: null, partida: null, mini: {}, decisoes: [], notas: [],
     cfg: { treinador: true, som: true, nivel: 2, cor: 'w', coords: true } };
 }
 let S = (() => { try { const t = localStorage.getItem(KEY); if (t) { const o = JSON.parse(t); const d = padrao(); return Object.assign(d, o, { cfg: Object.assign(d.cfg, o.cfg || {}) }); } } catch (e) {} return padrao(); })();
@@ -2904,6 +2918,7 @@ const ICON = {
   engrenagem: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M10.3 3h3.4l.5 2.4a7 7 0 0 1 1.7 1l2.3-.8 1.7 2.9-1.8 1.6a7 7 0 0 1 0 2l1.8 1.6-1.7 2.9-2.3-.8a7 7 0 0 1-1.7 1l-.5 2.4h-3.4l-.5-2.4a7 7 0 0 1-1.7-1l-2.3.8-1.7-2.9 1.8-1.6a7 7 0 0 1 0-2L4.1 9.5l1.7-2.9 2.3.8a7 7 0 0 1 1.7-1z"/><circle cx="12" cy="12" r="2.8"/></svg>',
   livro: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5.5C6.5 4 9.5 4 12 5.5v14C9.5 18 6.5 18 4 19.5z"/><path d="M20 5.5C17.5 4 14.5 4 12 5.5v14c2.5-1.5 5.5-1.5 8 0z"/></svg>',
   lampada: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg>',
+  lapis: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px"><path d="M4 20l1-4.5L16 4.5a2 2 0 0 1 3 0l.5.5a2 2 0 0 1 0 3L8.5 19z"/><path d="M14 6.5l3.5 3.5"/></svg>',
   estrela: '<svg class="estrela" viewBox="0 0 24 24"><path fill="#E8B23A" stroke="#8A5B0E" stroke-width="1.2" d="M12 2.6l2.8 6 6.5.7-4.9 4.4 1.4 6.4L12 16.8 6.2 20.1l1.4-6.4L2.7 9.3l6.5-.7z"/></svg>',
 };
 
@@ -3836,12 +3851,14 @@ function telaJogar() {
         <div class="troca" style="border-top:1px solid var(--line);padding-top:10px"><div><b>Partida pensada</b><br><span class="muted" style="font-size:.85rem">Antes de cada lance, você confere no tabuleiro o que está em perigo e o que dá para ganhar.</span></div><button class="interruptor" id="pensada" aria-pressed="${!!cfg.pensada}" aria-label="Partida pensada"></button></div>
         <div class="pilha" id="pensada-modo" style="gap:6px" ${cfg.pensada ? '' : 'hidden'}><span class="muted" style="font-size:.85rem">Quais checagens fazer antes de cada lance:</span>${segModoPensada(cfg.pensadaModo)}</div></section>
       <button class="btn pri larg" id="comecar">Começar partida</button>
+      <button class="card click" id="ir-diario"><div class="linha"><span class="ico-cfg">${ICON.lapis}</span><div class="cresce"><h3>Diário de erros e decisões</h3><span class="muted" style="font-size:.85rem">${(S.decisoes || []).length} trocas de lance · ${(S.notas || []).length} anotações. Veja se voltar atrás costuma ajudar você.</span></div></div></button>
       <section class="secao"><header><h2>Suas partidas online</h2></header>
         <button class="card click" id="ir-import"><h3>Importar do Chess.com ou Lichess</h3><span class="muted" style="font-size:.85rem">Analise suas partidas de verdade. Seus erros viram exercícios.</span></button>
         ${Object.keys(S.importadas || {}).length ? `<button class="card click" id="ir-diag"><h3>Seu diagnóstico</h3><span class="muted" style="font-size:.85rem">Onde e como você perde pontos.</span></button>` : ''}</section>`;
     $('#pensada', main).onclick = e => { cfg.pensada = !cfg.pensada; salvar(); e.currentTarget.setAttribute('aria-pressed', cfg.pensada); $('#pensada-modo', main).hidden = !cfg.pensada; };
     ligarModoPensada(main);
     $('#ir-import', main).onclick = () => Estudo.telaImportar();
+    $('#ir-diario', main).onclick = () => telaDiario('trocas', telaJogar);
     const dg = $('#ir-diag', main); if (dg) dg.onclick = () => Estudo.telaDiagnostico();
     $$('.nivel', main).forEach(b => b.onclick = () => { cfg.nivel = +b.dataset.n; salvar(); $$('.nivel', main).forEach(x => x.setAttribute('aria-pressed', x === b)); });
     $$('#cor button', main).forEach(b => b.onclick = () => { cfg.cor = b.dataset.c; salvar(); $$('#cor button', main).forEach(x => x.setAttribute('aria-pressed', x === b)); });
@@ -3876,6 +3893,10 @@ function partida() {
   const ch = new Chess(P.ini);
   for (const u of P.lances) ch.play(u);
   let token = 1, pensando = false, acabou = false, aguardando = null;
+  /* troca de lance esperando o lance novo (diário de decisões) */
+  let pendente = null;
+  const decBase = (fen, u, origem, extra) => Object.assign({ tipo: 'troca', origem, fen, orig: u, nivel: P.nivel, num: new Chess(fen).full }, extra || {});
+  const largarPendente = () => { if (pendente) { registrarDecisao(Object.assign(pendente, { novo: null })); pendente = null; } };
   tela('Nível ' + nivel.n + ' · ' + nivel.nome, main => {
     main.innerHTML = `<div class="jogador" id="j-adv"></div><div class="tb"></div><div class="jogador" id="j-voce"></div>
       <div class="fb"></div><div class="lances" id="lances" aria-label="Lances"></div>
@@ -3923,6 +3944,7 @@ function partida() {
       const u = uciDe(mv);
       const antes = ch.fen();
       const m = ch.play(u); if (!m) return;
+      if (pendente && pendente.fen === antes) { registrarDecisao(Object.assign(pendente, { novo: u })); pendente = null; }
       somLance(m); fb.innerHTML = ''; atualizar(); salvarPartida();
       if (checarFim()) return;
       if (S.cfg.treinador) {
@@ -3936,9 +3958,9 @@ function partida() {
         if (perda >= 150 && a.best !== u) {
           aguardando = true; atualizar();
           fb.innerHTML = `<div class="aviso ouro pop"><strong>Treinador: pense de novo</strong><span>${esc(explicar(antes, u, a, b))}</span><div class="barra-btns"><button class="btn pri peq" id="volta">Desfazer o lance</button><button class="btn peq" id="segue">Jogar assim mesmo</button></div><div id="coach-exp"></div></div>`;
-          botaoExplicar($('#coach-exp', main), { fen: antes, jogado: u, certo: a.best }, tb);
-          $('#volta', main).onclick = () => { ch.undo(); aguardando = null; salvarPartida(); fb.innerHTML = '<div class="aviso info">Procure um lance que não deixe peças soltas.</div>'; atualizar(); };
-          $('#segue', main).onclick = () => { aguardando = null; fb.innerHTML = ''; resposta(); };
+          botaoExplicar($('#coach-exp', main), { fen: antes, jogado: u, certo: a.best, ctx: 'Partida · aviso do treinador' }, tb);
+          $('#volta', main).onclick = () => { largarPendente(); pendente = decBase(antes, u, 'treinador', { perda }); ch.undo(); aguardando = null; salvarPartida(); fb.innerHTML = '<div class="aviso info">Procure um lance que não deixe peças soltas.</div>'; atualizar(); };
+          $('#segue', main).onclick = () => { registrarDecisao(decBase(antes, u, 'treinador', { tipo: 'manteve', perda })); aguardando = null; fb.innerHTML = ''; resposta(); };
           return;
         }
       }
@@ -4009,8 +4031,12 @@ function partida() {
     $('#desf', main).onclick = () => {
       if (pensando || acabou) return;
       token++; aguardando = null;
-      ch.undo();
-      if ((ch.turn === X.WHITE ? 'w' : 'b') !== P.cor && ch.played.length) ch.undo();
+      let meuU = null;
+      const tirar = () => { const l = ch.played[ch.played.length - 1]; if (l && ((l.piece & 8) ? 'b' : 'w') === P.cor) meuU = ch.uci(l); ch.undo(); };
+      tirar();
+      if ((ch.turn === X.WHITE ? 'w' : 'b') !== P.cor && ch.played.length) tirar();
+      largarPendente();
+      if (meuU && (ch.turn === X.WHITE ? 'w' : 'b') === P.cor) pendente = decBase(ch.fen(), meuU, 'botao');
       delete tb.o.aoTocar; tb.marcas = []; tb.flash = {};
       salvarPartida(); fb.innerHTML = ''; atualizar();
       if ((ch.turn === X.WHITE ? 'w' : 'b') !== P.cor) resposta(); else checagem();
@@ -4119,17 +4145,165 @@ function botaoExplicar(host, a, tb) {
   if (!host) return;
   const velho = $('.explicar-caixa', host); if (velho) velho.remove();
   const caixa = document.createElement('div'); caixa.className = 'explicar-caixa';
-  caixa.innerHTML = `<button class="btn peq btn-explicar">${ICON.lampada}Explicar melhor</button>`;
+  const comNota = !a.semNota && cfgOn('anotarErros');
+  caixa.innerHTML = `<div class="barra-btns"><button class="btn peq btn-explicar">${ICON.lampada}Explicar melhor</button>${comNota ? `<button class="btn peq btn-anotar">${ICON.lapis}Anotar minha visão</button>` : ''}</div><div class="exp-area"></div><div class="nota-area"></div>`;
   host.appendChild(caixa);
-  $('.btn-explicar', caixa).onclick = async () => {
-    caixa.innerHTML = '<div class="aviso info">Analisando a posição…</div>';
+  const be = $('.btn-explicar', caixa), area = $('.exp-area', caixa);
+  be.onclick = async () => {
+    be.hidden = true;
+    area.innerHTML = '<div class="aviso info">Analisando a posição…</div>';
     try {
       const r = await explicacao(a);
       const legenda = tb && r.setas.length ? '<span class="muted" style="font-size:.8rem">No tabuleiro: vermelho = seu lance, dourado = resposta do adversário, verde = lance certo.</span>' : '';
-      caixa.innerHTML = `<div class="aviso info explicacao pop"><strong>Explicação</strong>${r.html || '<p>Não há mais nada a explicar nesta posição.</p>'}${legenda}</div>`;
+      area.innerHTML = `<div class="aviso info explicacao pop"><strong>Explicação</strong>${r.html || '<p>Não há mais nada a explicar nesta posição.</p>'}${legenda}</div>`;
       if (tb && r.setas.length) { tb.setas = r.setas; tb.render(); }
-    } catch (e) { caixa.innerHTML = '<div class="aviso mal"><strong>Não consegui analisar agora.</strong><span>Tente de novo em instantes.</span></div>'; }
+    } catch (e) { be.hidden = false; area.innerHTML = '<div class="aviso mal"><strong>Não consegui analisar agora.</strong><span>Tente de novo em instantes.</span></div>'; }
   };
+  const ba = $('.btn-anotar', caixa);
+  if (ba) ba.onclick = () => { ba.hidden = true; formNota($('.nota-area', caixa), a, () => { ba.hidden = false; }); };
+}
+
+/* ================= Diário: anotações nos erros e trocas de lance ================= */
+const TAGS_NOTA = ['Pressa', 'Não vi a peça dele', 'Calculei errado', 'Plano errado', 'Não conhecia o padrão', 'Distração'];
+const CTX_ABA = { taticas: 'Puzzle', inicio: 'Puzzle', jogar: 'Partida', aprender: 'Lição', treinos: 'Treino', jogos: 'Jogo' };
+const fenVez = fen => (fen || '').split(' ')[1] === 'b' ? 'b' : 'w';
+function formNota(host, a, cancelar) {
+  const tags = new Set();
+  host.innerHTML = `<div class="aviso nota-form pop"><strong>Sua visão deste lance</strong><span class="muted" style="font-size:.85rem">O que você viu na posição? Por que escolheu esse lance? Escreva do jeito que pensou, sem corrigir.</span>
+    <textarea class="campo" rows="3" maxlength="600" placeholder="Ex.: achei que o cavalo dele estava solto e não vi o bispo defendendo."></textarea>
+    <span class="muted" style="font-size:.8rem">Se quiser, marque o tipo de erro (pode marcar mais de um):</span>
+    <div class="tags-nota">${TAGS_NOTA.map(t => `<button class="chip-tag" data-tag="${esc(t)}" aria-pressed="false">${esc(t)}</button>`).join('')}</div>
+    <div class="barra-btns"><button class="btn pri peq" data-ac="salvar">Guardar no diário</button><button class="btn peq" data-ac="cancelar">Cancelar</button></div></div>`;
+  const ta = $('textarea', host); setTimeout(() => ta.focus(), 0);
+  $$('[data-tag]', host).forEach(b => b.onclick = () => { const t = b.dataset.tag; tags.has(t) ? tags.delete(t) : tags.add(t); b.setAttribute('aria-pressed', tags.has(t)); });
+  $('[data-ac="cancelar"]', host).onclick = () => { host.innerHTML = ''; cancelar && cancelar(); };
+  $('[data-ac="salvar"]', host).onclick = () => {
+    const texto = ta.value.trim();
+    if (!texto && !tags.size) { ta.focus(); ta.placeholder = 'Escreva algo ou marque um tipo de erro.'; return; }
+    const n = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), data: hoje(), ctx: a.ctx || CTX_ABA[abaAtual] || 'Treino', fen: a.fen || null, jogado: a.jogado || null, certo: a.certo || null, texto, tags: [...tags], reflexao: '', revisto: false };
+    if (!a.fen && a.texto) n.pergunta = a.texto.replace(/<[^>]+>/g, '').slice(0, 200);
+    (S.notas || (S.notas = [])).unshift(n); if (S.notas.length > 500) S.notas.length = 500; salvar();
+    host.innerHTML = `<div class="aviso ok pop"><strong>Anotado no diário.</strong><span>Releia em Perfil → Diário de erros e decisões, ou na aba Jogar.</span></div>`;
+  };
+}
+/* trocas de lance: avaliadas só quando o diário abre, para não disputar o motor com a partida */
+const capS = s => Math.max(-3000, Math.min(3000, s));
+async function avaliarDecisao(d) {
+  if (d.aval) return d.aval;
+  const c = new Chess(d.fen);
+  const valor = async u => { if (!u) return null; const k = c.clone(); const m = k.find(u); if (!m) return null; k.make(m); if (k.isCheckmate()) return 3000; if (k.outcome()) return 0; const r = await Motor.run(k.fen(), { depth: 3 }); return -capS(r.score); };
+  const b = await Motor.run(d.fen, { depth: 3 });
+  d.aval = { orig: await valor(d.orig), novo: await valor(d.novo), melhor: capS(b.bestScore), best: b.best };
+  salvar();
+  return d.aval;
+}
+function veredito(d) {
+  const v = d.aval; if (!v) return null;
+  if (d.tipo === 'manteve') {
+    const perda = v.melhor - v.orig;
+    return perda >= 150 ? { cls: 'mal', txt: `O treinador tinha razão: o lance custou cerca de ${Math.round(perda / 100)} ponto${Math.round(perda / 100) === 1 ? '' : 's'}.` } : { cls: 'ok', txt: 'Você manteve o lance e ele se mostrou aceitável.' };
+  }
+  if (v.novo == null) return { cls: 'info', txt: 'Você desfez, mas não chegou a jogar outro lance desta posição.' };
+  if (d.novo === d.orig) return { cls: 'info', txt: 'Você desfez e jogou o mesmo lance de novo.' };
+  const dif = v.novo - v.orig;
+  if (dif >= 80) return { cls: 'ok', txt: `Boa troca: o lance novo é cerca de ${Math.max(1, Math.round(dif / 100))} ponto${Math.round(dif / 100) > 1 ? 's' : ''} melhor.` };
+  if (dif <= -80) return { cls: 'mal', txt: 'A troca piorou: o primeiro lance era melhor.' };
+  return { cls: 'info', txt: 'Troca neutra: os dois lances valem quase o mesmo.' };
+}
+function registrarDecisao(d) {
+  if (!cfgOn('registrarTrocas')) return;
+  d.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5); d.data = hoje();
+  (S.decisoes || (S.decisoes = [])).unshift(d); if (S.decisoes.length > 300) S.decisoes.length = 300; salvar();
+}
+function telaDiario(aba, volta) {
+  aba = aba || 'trocas';
+  volta = volta || (() => irAba(abaAtual));
+  tela('Diário de erros e decisões', main => {
+    let vivo = true;
+    const dec = S.decisoes || [], notas = S.notas || [];
+    const notasDe = d => notas.filter(n => n.fen === d.fen && n.jogado === d.orig);
+    main.innerHTML = `<div class="seg" id="di-aba"><button data-di="trocas" aria-pressed="${aba === 'trocas'}">Trocas de lance (${dec.length})</button><button data-di="notas" aria-pressed="${aba === 'notas'}">Anotações (${notas.length})</button></div><div id="di-corpo" class="pilha"></div>`;
+    $$('[data-di]', main).forEach(b => b.onclick = () => telaDiario(b.dataset.di, volta));
+    const corpo = $('#di-corpo', main);
+    const interruptor = (k, t, s) => `<div class="troca"><div><b>${t}</b><br><span class="muted" style="font-size:.85rem">${s}</span></div><button class="interruptor" data-cfg="${k}" aria-pressed="${cfgOn(k)}" aria-label="${t}"></button></div>`;
+    const cartaoPos = (fen, dentro) => `<div class="di-item card"><div class="linha" style="align-items:flex-start;gap:12px"><div class="di-mini">${fen ? miniTab(fen, fenVez(fen)) : ''}</div><div class="cresce pilha" style="gap:6px">${dentro}</div></div></div>`;
+    if (aba === 'trocas') {
+      const trocas = dec.filter(d => d.tipo === 'troca'), mantidos = dec.filter(d => d.tipo === 'manteve');
+      corpo.innerHTML = `<section class="card">${interruptor('registrarTrocas', 'Guardar minhas trocas de lance', 'Nas partidas contra o computador: quando você desfaz um lance e joga outro, ou quando ignora o aviso do treinador.')}</section>
+        ${dec.length ? `<section class="numeros"><div class="numero"><b id="di-boas">…</b><span>trocas boas</span></div><div class="numero"><b id="di-piores">…</b><span>trocas piores</span></div><div class="numero"><b>${mantidos.length}</b><span>avisos ignorados</span></div></section><div id="di-resumo"></div>` : ''}
+        <div class="pilha" id="di-lista">${dec.length ? '' : '<p class="muted">Nenhuma troca registrada ainda. Jogue em Jogar; quando você desfizer um lance e escolher outro, ele aparece aqui.</p>'}</div>`;
+      const lista = $('#di-lista', corpo);
+      dec.slice(0, 60).forEach(d => {
+        const el = document.createElement('div');
+        lista.appendChild(el);
+        const desenhar = () => {
+          const v = veredito(d), ns = notasDe(d);
+          const origem = d.tipo === 'manteve' ? 'Você ignorou o aviso do treinador' : d.origem === 'treinador' ? 'Desfez depois do aviso do treinador' : 'Desfez pelo botão Desfazer';
+          el.innerHTML = cartaoPos(d.fen, `<span class="eyebrow">${esc(d.data.slice(8, 10) + '/' + d.data.slice(5, 7))} · nível ${d.nivel} · lance ${d.num}</span><b>${origem}</b>
+            <span>Primeiro lance: <b class="mono">${esc(sanDe(d.fen, d.orig))}</b>${d.tipo === 'troca' ? ` → trocou para <b class="mono">${d.novo ? esc(sanDe(d.fen, d.novo)) : '—'}</b>` : ''}</span>
+            ${v ? `<div class="aviso ${v.cls}" style="padding:8px 10px"><span>${esc(v.txt)}${d.aval && d.aval.best && d.aval.best !== d.novo && d.aval.best !== d.orig ? ` Melhor lance: <b class="mono">${esc(sanDe(d.fen, d.aval.best))}</b>.` : ''}</span></div>` : '<span class="muted" style="font-size:.85rem">Avaliando…</span>'}
+            ${ns.map(n => `<blockquote class="di-nota">${esc(n.texto || n.tags.join(', '))}</blockquote>`).join('')}
+            <div class="di-acoes"></div>`);
+          if (!ns.length) {
+            const ac = $('.di-acoes', el);
+            ac.innerHTML = `<button class="btn peq">${ICON.lapis}Por que troquei?</button><div></div>`;
+            $('button', ac).onclick = e => { e.currentTarget.hidden = true; formNota(ac.lastElementChild, { fen: d.fen, jogado: d.orig, certo: d.aval && d.aval.best, ctx: 'Troca de lance' }, () => { e.currentTarget.hidden = false; }); };
+          }
+        };
+        desenhar(); el._des = desenhar;
+      });
+      $$('[data-cfg]', corpo).forEach(b => b.onclick = () => { const k = b.dataset.cfg; S.cfg[k] = !cfgOn(k); salvar(); b.setAttribute('aria-pressed', S.cfg[k]); });
+      (async () => {
+        const els = $$('#di-lista > div', corpo);
+        for (let i = 0; i < Math.min(60, dec.length) && vivo; i++) { if (!dec[i].aval) { await avaliarDecisao(dec[i]); if (vivo && els[i]._des) els[i]._des(); } }
+        if (!vivo || !dec.length) return;
+        const vs = trocas.map(veredito).filter(Boolean);
+        const boas = vs.filter(v => v.cls === 'ok').length, piores = vs.filter(v => v.cls === 'mal').length;
+        $('#di-boas', corpo).textContent = boas; $('#di-piores', corpo).textContent = piores;
+        const certos = mantidos.filter(d => d.aval && d.aval.melhor - d.aval.orig >= 150).length;
+        const frases = [];
+        if (trocas.length >= 3) frases.push(boas >= piores ? `Quando você volta atrás, costuma acertar (${boas} de ${trocas.length}). Confie nessa revisão: faça-a <b>antes</b> de soltar a peça.` : `Suas trocas pioraram o lance em ${piores} de ${trocas.length} vezes. Antes de desfazer, compare os dois lances com calma: xeques, capturas e ameaças.`);
+        if (mantidos.length >= 2) frases.push(`Você ignorou o treinador ${mantidos.length} vezes e ele tinha razão em ${certos}.`);
+        if (frases.length) $('#di-resumo', corpo).innerHTML = `<div class="aviso info"><strong>O que o diário mostra</strong>${frases.map(f => `<span>${f}</span>`).join('')}</div>`;
+      })();
+    } else {
+      const cont = {}; notas.forEach(n => n.tags.forEach(t => cont[t] = (cont[t] || 0) + 1));
+      const tops = Object.entries(cont).sort((a, b) => b[1] - a[1]);
+      const max = tops.length ? tops[0][1] : 1;
+      const pend = notas.filter(n => !n.revisto).length;
+      corpo.innerHTML = `<section class="card">${interruptor('anotarErros', 'Botão "Anotar minha visão"', 'Aparece ao lado de "Explicar melhor" quando você erra.')}</section>
+        ${tops.length ? `<section class="card" style="gap:8px"><span class="eyebrow">Seus tipos de erro mais comuns</span>${tops.map(([t, n]) => `<div class="pilha" style="gap:4px"><div class="linha"><span class="cresce">${esc(t)}</span><span class="num muted" style="font-size:.82rem">${n}</span></div><div class="mini-barra"><i style="width:${Math.round(n / max * 100)}%"></i></div></div>`).join('')}</section>` : ''}
+        ${notas.length ? `<div class="seg seg-mini" id="di-filtro"><button data-f="pend" aria-pressed="true">Para reler (${pend})</button><button data-f="todas" aria-pressed="false">Todas</button></div>` : ''}
+        <div class="pilha" id="di-lista">${notas.length ? '' : '<p class="muted">Nenhuma anotação ainda. Quando errar um puzzle, uma lição ou um lance na partida, toque em "Anotar minha visão".</p>'}</div>`;
+      const lista = $('#di-lista', corpo);
+      const mostrar = filtro => {
+        const vis = notas.filter(n => filtro === 'todas' || !n.revisto);
+        lista.innerHTML = vis.length ? '' : '<p class="muted">Tudo relido. Veja "Todas" para rever as antigas.</p>';
+        vis.slice(0, 80).forEach(n => {
+          const el = document.createElement('div'); lista.appendChild(el);
+          el.innerHTML = cartaoPos(n.fen, `<span class="eyebrow">${esc(n.data.slice(8, 10) + '/' + n.data.slice(5, 7))} · ${esc(n.ctx)}</span>
+            ${n.fen && n.jogado ? `<span>Você jogou <b class="mono">${esc(sanDe(n.fen, n.jogado))}</b>${n.certo ? `; o certo era <b class="mono">${esc(sanDe(n.fen, n.certo))}</b>` : ''}.</span>` : n.pergunta ? `<span class="muted" style="font-size:.85rem">${esc(n.pergunta)}</span>` : ''}
+            ${n.texto ? `<blockquote class="di-nota">${esc(n.texto)}</blockquote>` : ''}
+            ${n.tags.length ? `<div class="tags-nota">${n.tags.map(t => `<span class="chip">${esc(t)}</span>`).join('')}</div>` : ''}
+            <label class="muted" style="font-size:.82rem">Relendo hoje, o que você acha?</label><textarea class="campo di-ref" rows="2" placeholder="Ex.: era pressa mesmo; o bispo estava defendendo.">${esc(n.reflexao || '')}</textarea>
+            <div class="barra-btns"><button class="btn peq" data-ac="rev">${n.revisto ? 'Marcar para reler' : 'Já reli'}</button>${n.fen && n.certo ? '<button class="btn peq" data-ac="exp">Ver explicação</button>' : ''}<button class="btn peq" data-ac="apagar">Apagar</button></div><div class="di-exp"></div>`);
+          $('.di-ref', el).onchange = e => { n.reflexao = e.target.value.trim(); salvar(); };
+          $('[data-ac="rev"]', el).onclick = () => { n.revisto = !n.revisto; salvar(); mostrar(filtroAt); };
+          const bx = $('[data-ac="exp"]', el); if (bx) bx.onclick = () => { bx.hidden = true; botaoExplicar($('.di-exp', el), { fen: n.fen, jogado: n.jogado, certo: n.certo, semNota: true }, null); $('.di-exp .btn-explicar', el).click(); };
+          $('[data-ac="apagar"]', el).onclick = e => {
+            const b = e.currentTarget;
+            if (b.dataset.conf) { const i = notas.indexOf(n); if (i >= 0) notas.splice(i, 1); salvar(); mostrar(filtroAt); return; }
+            b.dataset.conf = 1; b.textContent = 'Tocar de novo para apagar';
+          };
+        });
+      };
+      let filtroAt = 'pend';
+      $$('#di-filtro [data-f]', corpo).forEach(b => b.onclick = () => { filtroAt = b.dataset.f; $$('#di-filtro button', corpo).forEach(x => x.setAttribute('aria-pressed', x === b)); mostrar(filtroAt); });
+      $$('[data-cfg]', corpo).forEach(b => b.onclick = () => { const k = b.dataset.cfg; S.cfg[k] = !cfgOn(k); salvar(); b.setAttribute('aria-pressed', S.cfg[k]); });
+      if (notas.length) mostrar(filtroAt);
+    }
+    return () => { vivo = false; };
+  }, { voltar: volta });
 }
 
 function explicar(fenAntes, u, a, b) {
@@ -4225,7 +4399,7 @@ function analisar(J) {
         tb.posicao(new Chess(l.fen), null);
         let ex = $('#exp-an', main); if (!ex) { ex = document.createElement('div'); ex.id = 'exp-an'; $('.tb', main).after(ex); }
         ex.innerHTML = '';
-        if (l.cls !== 'bom' && l.best) botaoExplicar(ex, { fen: l.fen, jogado: l.jogado, certo: l.best }, tb);
+        if (l.cls !== 'bom' && l.best) botaoExplicar(ex, { fen: l.fen, jogado: l.jogado, certo: l.best, ctx: 'Análise da partida' }, tb);
         main.scrollTo({ top: 0, behavior: 'smooth' });
       });
     })();
@@ -4251,9 +4425,10 @@ function telaPerfil() {
         <span class="muted" style="font-size:.88rem">${cl.prox ? `Rating ${S.rating}. Faltam ${cl.falta} pontos para chegar a ${cl.prox}.` : `Rating ${S.rating}. Você está na classe máxima.`}</span></section>
       <div class="pilha">
         <button class="card click" data-k="prog"><h3>Progresso</h3><span class="muted" style="font-size:.88rem">Rating, temas fortes e fracos, partidas por nível, recordes.</span></button>
+        <button class="card click" data-k="diario"><h3>Diário de erros e decisões</h3><span class="muted" style="font-size:.88rem">Suas anotações nos erros e as vezes que você trocou de lance.</span></button>
         <button class="card click" data-k="ajustes"><h3>Configurações</h3><span class="muted" style="font-size:.88rem">Tema, peças, tabuleiro, tamanho do texto, notação, sons e backup.</span></button>
       </div>`;
-    $$('[data-k]', main).forEach(b => b.onclick = () => ({ prog: telaProgresso, ajustes: telaAjustes })[b.dataset.k]());
+    $$('[data-k]', main).forEach(b => b.onclick = () => ({ prog: telaProgresso, ajustes: telaAjustes, diario: () => telaDiario('notas', telaPerfil) })[b.dataset.k]());
   }, { voltar: () => irAba(abaAtual) });
 }
 const telaTreinos = telaPerfil;
@@ -4308,7 +4483,7 @@ function treinarLinha(fila, aprender, volta) {
           erros++; som('erro'); tb.piscar(mv.to, 'erro-flash');
           tb.setas = [[X.sqName(esperado.from), X.sqName(esperado.to), 'g']]; tb.render();
           fb.innerHTML = `<div class="aviso mal pop"><strong>O lance da linha é ${esc(pt(ch.san(esperado)))}.</strong><span>Jogue a seta verde.</span></div>`;
-          botaoExplicar(fb, { fen: ch.fen(), jogado: u, certo: ch.uci(esperado), nota: ln.notas[k] }, null);
+          botaoExplicar(fb, { fen: ch.fen(), jogado: u, certo: ch.uci(esperado), nota: ln.notas[k], ctx: 'Abertura · ' + a.nome }, null);
         }
       } });
       function nota() { const n = ln.notas[k - 1]; return n ? `<div class="aviso info pop"><strong class="mono">${esc(pt(ch.played[k - 1].san))}</strong><span>${esc(n)}</span></div>` : ''; }
@@ -4460,7 +4635,7 @@ function telaProgresso() {
 }
 
 /* opções booleanas cujo padrão é "ligado" */
-const PADRAO_LIGADO = { dicas: true, ultimo: true, vibrar: true };
+const PADRAO_LIGADO = { dicas: true, ultimo: true, vibrar: true, registrarTrocas: true, anotarErros: true };
 const cfgOn = k => S.cfg[k] == null ? !!PADRAO_LIGADO[k] : !!S.cfg[k];
 function telaAjustes(rolagem) {
   tela('Configurações', main => {
@@ -4498,13 +4673,15 @@ function telaAjustes(rolagem) {
           <b>Suas peças</b>${seg('cor-p', 'corp', [['w', 'Brancas'], ['b', 'Pretas'], ['?', 'Sorteio']], S.cfg.cor)}
           ${sw('treinador', 'Treinador', 'Avisa quando seu lance perde material e deixa desfazer.')}
           ${sw('pensada', 'Partida pensada', 'Checagem antes de cada lance.')}
+          ${sw('registrarTrocas', 'Guardar minhas trocas de lance', 'Registra no diário quando você desfaz um lance e joga outro, ou ignora o aviso do treinador.')}
           <div class="pilha" style="gap:6px"><span class="muted" style="font-size:.85rem">Na partida pensada, quais checagens fazer:</span>${segModoPensada(S.cfg.pensadaModo)}</div></section>`, 'c-part')}
       ${secao('Treino', ICON.taticas, `<section class="card"><b>Meta diária de XP</b><span class="muted" style="font-size:.85rem">Quanto você quer treinar por dia. Uma lição vale cerca de 30 XP; um puzzle, 10.</span>
           <div class="seg" id="meta">${[[20, 'Leve · 20'], [50, 'Regular · 50'], [100, 'Sério · 100'], [150, 'Intenso · 150']].map(([v, n]) => `<button data-m="${v}" aria-pressed="${(S.cfg.metaXP || 50) === v}">${n}</button>`).join('')}</div></section>
         <section class="card"><b>Tamanho do plano do dia</b><span class="muted" style="font-size:.85rem">Quantas tarefas aparecem no plano da tela inicial.</span>
           <div class="seg seg-cfg" id="plano-tam">${[[1, '1 tarefa'], [2, '2 tarefas'], [5, 'Completo (5)']].map(([v, n]) => `<button data-pt="${v}" aria-pressed="${(S.cfg.planoTam || 5) === v}">${n}</button>`).join('')}</div></section>
         <section class="card"><b>Regras nas lições</b><span class="muted" style="font-size:.85rem">Quando um texto tem várias regras, quantas mostrar de cada vez.</span>
-          <div class="seg seg-cfg" id="regras-cfg">${[[1, '1 por vez'], [2, '2 por vez'], ['todas', 'Todas']].map(([v, n]) => `<button data-rg="${v}" aria-pressed="${String(S.cfg.regras === 2 || S.cfg.regras === 'todas' ? S.cfg.regras : 1) === String(v)}">${n}</button>`).join('')}</div></section>`, 'c-tr')}
+          <div class="seg seg-cfg" id="regras-cfg">${[[1, '1 por vez'], [2, '2 por vez'], ['todas', 'Todas']].map(([v, n]) => `<button data-rg="${v}" aria-pressed="${String(S.cfg.regras === 2 || S.cfg.regras === 'todas' ? S.cfg.regras : 1) === String(v)}">${n}</button>`).join('')}</div></section>
+        <section class="card">${sw('anotarErros', 'Anotar minha visão nos erros', 'Mostra o botão "Anotar minha visão" ao lado de "Explicar melhor". As notas ficam no Diário (Perfil).')}</section>`, 'c-tr')}
       ${secao('Som e toque', ICON.fogo, `<section class="card">${sw('som', 'Sons', 'Clique ao mover, aviso ao errar.')}${sw('vibrar', 'Vibração', 'O celular vibra de leve quando você erra.')}</section>`, 'c-som')}
       ${secao('Seus dados', ICON.livro, `<section class="card"><b>Fazer backup do progresso</b><span class="muted" style="font-size:.85rem">Seu progresso fica só neste aparelho. Guarde uma cópia antes de trocar de celular ou limpar o navegador.</span>
           <div class="barra-btns"><button class="btn peq" id="bk-copiar">Copiar backup</button><button class="btn peq" id="bk-baixar">Baixar arquivo</button></div><div id="bk-st"></div></section>
