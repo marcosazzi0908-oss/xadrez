@@ -2893,7 +2893,7 @@ const { Chess } = X;
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
 const S = () => K.S();
-const PARTES = [['notas', 'Anotações dos erros'], ['decisoes', 'Trocas de lance'], ['partidas', 'Partidas e erros analisados'], ['puzzles', 'Puzzles e temas']];
+const PARTES = [['notas', 'Anotações dos erros'], ['decisoes', 'Trocas e refutações'], ['partidas', 'Partidas e erros analisados'], ['puzzles', 'Puzzles e temas']];
 const san = (fen, u) => { try { const c = new Chess(fen), m = u && c.find(u); return m ? c.san(m) : u || ''; } catch (e) { return u || ''; } };
 /* registros antigos só têm o lance na notação da tela */
 const intl = t => { t = t || ''; return S().cfg.notacao === 'int' ? t : t.replace(/^[RDTC]/, c => ({ R: 'K', D: 'Q', T: 'R', C: 'N' }[c])).replace(/=([DTC])/, (_, c) => '=' + ({ D: 'Q', T: 'R', C: 'N' }[c])); };
@@ -2907,7 +2907,8 @@ function coletar(partes, per) {
   const s = S(), ini = dataIni(per), o = { app: 'Xadrez de Bolso', exportado: hoje(), periodo: per ? `desde ${ini}` : 'tudo', resumo: { rating_tatico: s.rating, xp: s.xp, dias_de_treino: Object.keys(s.dias).filter(k => dentro(k, ini)).length } };
   const tem = p => partes.includes(p);
   if (tem('notas')) o.anotacoes = (s.notas || []).filter(n => dentro(n.data, ini)).map(n => ({ data: n.data, contexto: n.ctx, fen: n.fen || '', jogado: n.fen ? san(n.fen, n.jogado) : '', certo: n.fen ? san(n.fen, n.certo) : '', pergunta: n.pergunta || '', minha_visao: n.texto || '', tipos: n.tags || [], reflexao: n.reflexao || '', relido: !!n.revisto }));
-  if (tem('decisoes')) o.trocas_de_lance = (s.decisoes || []).filter(d => dentro(d.data, ini)).map(d => ({ data: d.data, situacao: d.tipo === 'manteve' ? 'ignorou o aviso do treinador' : d.origem === 'treinador' ? 'desfez após aviso' : 'desfez por conta própria', nivel: d.nivel, lance_numero: d.num, fen: d.fen, primeiro: san(d.fen, d.orig), novo: d.novo ? san(d.fen, d.novo) : '', melhor: d.aval ? san(d.fen, d.aval.best) : '', centipeoes_primeiro: d.aval ? d.aval.orig : '', centipeoes_novo: d.aval && d.aval.novo != null ? d.aval.novo : '', centipeoes_melhor: d.aval ? d.aval.melhor : '', resultado: VERED(d) }));
+  if (tem('decisoes')) o.trocas_de_lance = (s.decisoes || []).filter(d => dentro(d.data, ini)).map(d => ({ data: d.data, situacao: d.origem === 'refute' ? (d.tipo === 'manteve' ? 'manteve depois de ver a refutação' : 'trocou no Refute seu lance') : d.tipo === 'manteve' ? 'ignorou o aviso do treinador' : d.origem === 'treinador' ? 'desfez após aviso' : 'desfez por conta própria', nivel: d.nivel, lance_numero: d.num, fen: d.fen, primeiro: san(d.fen, d.orig), novo: d.novo ? san(d.fen, d.novo) : '', melhor: d.aval ? san(d.fen, d.aval.best) : '', centipeoes_primeiro: d.aval ? d.aval.orig : '', centipeoes_novo: d.aval && d.aval.novo != null ? d.aval.novo : '', centipeoes_melhor: d.aval ? d.aval.melhor : '', resultado: VERED(d) }));
+  if (tem('decisoes')) o.refutacoes = (s.refutas || []).filter(d => dentro(d.data, ini)).map(d => { const c = new K.X.Chess(d.fen); c.play(d.u); const f = c.fen(); return { data: d.data, onde: d.onde, fen: d.fen, meu_lance: san(d.fen, d.u), resposta_prevista: san(f, d.r), melhor_resposta: d.best ? san(f, d.best) : '', acertou_previsao: d.ok == null ? '' : d.ok ? 'sim' : 'não', perda_centipeoes: d.perda == null ? '' : d.perda, decisao: d.dec }; });
   if (tem('partidas')) {
     const err = l => (l || []).map(e => ({ lance: e.num, jogado: e.fen && e.u ? san(e.fen, e.u) : intl(e.san), melhor: e.fen && e.b ? san(e.fen, e.b) : intl(e.melhor), fen: e.fen || '', fase: K.FASE_NOME[e.fase] || e.fase, tipo: K.TIPO_ERRO[e.tipo] || e.tipo, perda_centipeoes: e.perda }));
     o.partidas = s.jogos.filter(j => dentro(j.data, ini)).map(j => ({ origem: 'computador', data: j.data, adversario: 'nível ' + j.nivel, minha_cor: j.cor === 'w' ? 'brancas' : 'pretas', resultado: RES[j.res], lances: pgnLances(j), precisao: j.prec == null ? '' : j.prec, erros: err(j.erros) }))
@@ -2950,6 +2951,7 @@ function markdown(o) {
   const uma = t => String(t).replace(/\s*\n\s*/g, ' / ');
   if (o.anotacoes) { L.push(`## Anotações dos erros (${o.anotacoes.length})`); o.anotacoes.forEach(n => { L.push('', `### ${n.data} · ${n.contexto}`); if (n.fen) L.push(`- FEN: \`${n.fen}\``, `- Joguei: ${n.jogado || '—'} · certo: ${n.certo || '—'}`); if (n.pergunta) L.push(`- Pergunta: ${uma(n.pergunta)}`); if (n.minha_visao) L.push(`- Minha visão: ${uma(n.minha_visao)}`); if (n.tipos.length) L.push(`- Tipo de erro: ${n.tipos.join(', ')}`); if (n.reflexao) L.push(`- Reflexão depois: ${uma(n.reflexao)}`); }); L.push(''); }
   if (o.trocas_de_lance) { L.push(`## Trocas de lance (${o.trocas_de_lance.length})`); o.trocas_de_lance.forEach(d => L.push(`- ${d.data}, lance ${d.lance_numero} (${d.situacao}): ${d.primeiro}${d.novo ? ' → ' + d.novo : ''}. ${d.resultado} Melhor: ${d.melhor || '?'}. FEN: \`${d.fen}\``)); L.push(''); }
+  if (o.refutacoes) { const v = o.refutacoes.filter(d => d.acertou_previsao); L.push(`## Refute seu lance (${o.refutacoes.length}): prever a melhor resposta do adversário`, `Previsões boas: ${v.filter(d => d.acertou_previsao === 'sim').length} de ${v.length}.`); o.refutacoes.slice(-60).forEach(d => L.push(`- ${d.data}, ${d.onde}: ${d.meu_lance}; previ ${d.resposta_prevista}${d.melhor_resposta ? ', melhor ' + d.melhor_resposta : ''}${d.perda_centipeoes ? ', perda ' + d.perda_centipeoes : ''}; ${d.decisao || 'sem decisão'}. FEN: \`${d.fen}\``)); L.push(''); }
   if (o.partidas) { L.push(`## Partidas (${o.partidas.length})`); o.partidas.forEach(p => { L.push('', `### ${p.data} · ${p.origem} · ${p.adversario || ''} · ${p.minha_cor} · ${p.resultado}${p.precisao !== '' && p.precisao != null ? ' · precisão ' + p.precisao + '%' : ''}`); if (p.lances) L.push(p.lances); p.erros.forEach(e => L.push(`- Erro no lance ${e.lance}: ${e.jogado}${e.melhor ? ' (melhor ' + e.melhor + ')' : ''} · ${e.tipo} · ${e.fase} · −${e.perda_centipeoes}${e.fen ? ' · FEN: `' + e.fen + '`' : ''}`)); }); L.push(''); }
   if (o.temas) {
     L.push('## Puzzles por tema (desde o início)', '', '| Tema | Tentativas | Acertos | % |', '|---|---|---|---|'); o.temas.forEach(t => L.push(`| ${t.tema} | ${t.tentativas} | ${t.acertos} | ${t.aproveitamento} |`));
@@ -2959,7 +2961,7 @@ function markdown(o) {
   return L.join('\n');
 }
 const FORMATOS = [['ia', 'Para IA', 'Relatório em texto, já com um pedido pronto. Cole no Claude, ChatGPT ou NotebookLM.', 'md', 'text/markdown'], ['csv', 'Planilha', 'Tabela para Excel ou Google Planilhas. Uma tabela por vez.', 'csv', 'text/csv'], ['pgn', 'Partidas', 'PGN: abre no Lichess, Chess.com e em qualquer programa de xadrez.', 'pgn', 'application/x-chess-pgn'], ['json', 'Completo', 'JSON com tudo, para programas e scripts.', 'json', 'application/json']];
-const TABELAS = [['anotacoes', 'Anotações'], ['trocas_de_lance', 'Trocas'], ['partidas', 'Partidas'], ['erros', 'Erros'], ['tentativas_puzzles', 'Puzzles'], ['temas', 'Temas']];
+const TABELAS = [['anotacoes', 'Anotações'], ['trocas_de_lance', 'Trocas'], ['refutacoes', 'Refutações'], ['partidas', 'Partidas'], ['erros', 'Erros'], ['tentativas_puzzles', 'Puzzles'], ['temas', 'Temas']];
 function telaExportar(volta) {
   let fmt = 'ia', per = 0, tab = 'anotacoes', partes = new Set(PARTES.map(p => p[0]));
   tela('Exportar dados', main => {
@@ -3431,11 +3433,39 @@ function descTema(p) {
   return /^L/.test(p.id) ? 'Ache o melhor lance' : 'Ganhe material';
 }
 
+/* ================= "Refute seu lance" =================
+   Depois de escolher o lance, o jogador joga a melhor resposta do adversário antes de confirmar. */
+/* vale perguntar? 'risco' = o adversário tem xeque ou captura de peça; 'todos' = sempre que houver escolha */
+function cabeRefutar(c) {
+  const ms = c.moves();
+  if (ms.length < 2 || c.outcome()) return false;
+  if (S.cfg.refuteQuando === 'todos') return true;
+  return ms.some(m => (m.captured && X.SYMBOLS[m.captured & 7] !== 'p') || c.san(m).includes('+') || c.san(m).includes('#'));
+}
+/* compara a resposta prevista com a do motor (mesma profundidade total) */
+async function julgarResposta(fen, r) {
+  const a = await Motor.run(fen, { depth: 3 });
+  let ok = a.best === r;
+  if (!ok) {
+    const c = new Chess(fen); c.play(r);
+    const o = c.outcome();
+    const v = o ? (c.isCheckmate() ? 30000 : 0) : -(await Motor.run(c.fen(), { depth: 2 })).score;
+    ok = a.bestScore - v <= 50;
+  }
+  return { ok, best: a.best, score: a.score, bestScore: a.bestScore };
+}
+function guardarRefuta(e) {
+  const l = S.refutas || (S.refutas = []);
+  l.push(Object.assign({ data: hoje() }, e)); if (l.length > 500) l.splice(0, l.length - 500);
+  salvar(); return l[l.length - 1];
+}
+const refutaHtml = () => '<div class="aviso ouro pop"><strong>Refute seu lance</strong><span>Agora você é o adversário. <b>Jogue a melhor resposta dele</b> no tabuleiro.</span><span class="muted" style="font-size:.85rem">Olhe nesta ordem: xeques, capturas, ameaças.</span><div class="barra-btns"><button class="btn peq" data-rf="outro">Escolher outro lance</button><button class="btn peq" data-rf="pular">Pular</button></div></div>';
+
 /* Executor de puzzle reutilizável. o: {proximo() -> puzzle|null, rated, auto, aoResultado(ok,p,delta), aoAcabar(), titulo} */
 function executorPuzzle(host, o) {
   host.innerHTML = `<div class="treinador"><div class="rosto">${pecaSvg('w', 'n')}</div><div class="bolha"><div class="linha"><i class="vez" style="width:14px;height:14px;border-radius:4px;border:2px solid #8d877d;flex:none"></i><b class="t-pz cresce"></b><span class="chip mono r-pz" style="background:#ece7dd;color:#5a554d"></span></div><div class="muted s-pz" style="font-size:.86rem"></div></div></div>
     <div class="tb"></div><div class="fb"></div><div class="barra-btns acoes"></div>`;
-  const tb = new Tabuleiro($('.tb', host), { pode: c => !st.feito && !st.animando && c === st.lado, aoMover: mv => lance(mv) });
+  const tb = new Tabuleiro($('.tb', host), { pode: c => !st.feito && !st.animando && (st.refuta ? c !== st.lado : c === st.lado), aoMover: mv => st.refuta ? st.refuta(mv) : lance(mv) });
   const st = { p: null, ch: null, i: 0, falhou: false, feito: false, lado: 'w', animando: false };
   const fb = $('.fb', host), acoes = $('.acoes', host);
   /* o treinador dá todo o retorno no próprio balão: tipo '' (neutro), 'ok', 'mal' */
@@ -3451,7 +3481,8 @@ function executorPuzzle(host, o) {
   function carregar(p) {
     if (!p) { o.aoAcabar && o.aoAcabar(); return; }
     pzInicio = Date.now();
-    Object.assign(st, { p, ch: new Chess(p.fen), i: 0, falhou: false, feito: false, animando: false });
+    Object.assign(st, { p, ch: new Chess(p.fen), i: 0, falhou: false, feito: false, animando: false, refuta: null, refOk: false });
+    acoes.hidden = false;
     st.lado = st.ch.turn === X.WHITE ? 'w' : 'b';
     tb.orient = st.lado; tb.setas = []; tb.dica = null; tb.marcas = [];
     tb.posicao(st.ch, null);
@@ -3501,7 +3532,44 @@ function executorPuzzle(host, o) {
     await animarLinha(st.p.line, st.i, st.ch);
     if (o.auto) { await esperar(700); carregar(o.proximo()); }
   }
+  /* 1º lance do puzzle: prever a resposta antes de confirmar. O acerto do lance só aparece depois, para não entregar a solução. */
+  function refutar(mv) {
+    const p = st.p, u = uciDe(mv), antes = st.ch.fen(), c = new Chess(antes);
+    if (!c.play(u) || !cabeRefutar(c)) return false;
+    const depois = c.fen();
+    const sair = () => { st.refuta = null; st.animando = false; acoes.hidden = false; fb.innerHTML = ''; tb.posicao(st.ch, null); };
+    const ligar = previsto => {
+      fb.onclick = e => {
+        const b = e.target.closest('[data-rf]'); if (!b) return;
+        fb.onclick = null; const k = b.dataset.rf;
+        sair();
+        if (k === 'outro') { if (previsto) guardarRefuta({ onde: 'puzzle', id: p.id, fen: antes, u, r: previsto, ok: null, dec: 'trocou' }); return; }
+        st.refOk = true; lance(mv);
+        if (k === 'manter' && previsto) retorno(p, antes, depois, u, previsto);
+      };
+    };
+    st.refuta = mv2 => {
+      const r = uciDe(mv2), c2 = new Chess(depois), sr = sanDe(depois, r); if (!c2.play(r)) return;
+      st.refuta = null; st.animando = true; tb.posicao(c2, [r.slice(0, 2), r.slice(2, 4)]);
+      fb.innerHTML = `<div class="aviso ouro pop"><strong>Você previu ${esc(sr)}</strong><span>Seu lance aguenta essa resposta?</span><div class="barra-btns"><button class="btn pri peq" data-rf="manter">Sim, manter</button><button class="btn peq" data-rf="outro">Escolher outro lance</button></div></div>`;
+      ligar(r);
+    };
+    acoes.hidden = true; tb.setas = []; tb.dica = null;
+    tb.posicao(c, [u.slice(0, 2), u.slice(2, 4)]);
+    fb.innerHTML = refutaHtml(); ligar(null);
+    return true;
+  }
+  async function retorno(p, antes, depois, u, r) {
+    const j = await julgarResposta(depois, r);
+    const daLinha = u === p.line[0] && r === p.line[1];
+    guardarRefuta({ onde: 'puzzle', id: p.id, fen: antes, u, r, best: daLinha ? r : j.best, ok: j.ok || daLinha, dec: 'manteve' });
+    if (st.p !== p || !fb.isConnected) return;
+    const d = document.createElement('div'); d.className = 'aviso ' + (j.ok || daLinha ? 'ok' : 'info') + ' pop';
+    d.innerHTML = j.ok || daLinha ? '<strong>Boa previsão.</strong><span>Você achou uma das melhores respostas dele.</span>' : `<strong>A resposta mais forte era ${esc(sanDe(depois, j.best))}</strong><span>Você previu ${esc(sanDe(depois, r))}.</span>`;
+    fb.prepend(d);
+  }
   function lance(mv) {
+    if (cfgOn('refutePuzzle') && !o.auto && st.i === 0 && !st.falhou && !st.refOk && refutar(mv)) return;
     const u = uciDe(mv);
     const esperado = st.p.line[st.i];
     const ultimo = st.i === st.p.line.length - 1;
@@ -4014,6 +4082,7 @@ function telaJogar() {
         <p class="muted" style="font-size:.8rem">Força aproximada. Os níveis baixos erram de propósito, como um iniciante.</p></section>
       <section class="secao"><header><h2>Suas peças</h2></header><div class="seg" id="cor">${[['w', 'Brancas'], ['b', 'Pretas'], ['?', 'Sorteio']].map(([k, n]) => `<button data-c="${k}" aria-pressed="${cfg.cor === k}">${n}</button>`).join('')}</div></section>
       <section class="card"><div class="troca"><div><b>Treinador</b><br><span class="muted" style="font-size:.85rem">Avisa quando seu lance perde material e deixa desfazer.</span></div><button class="interruptor" id="trein" aria-pressed="${cfg.treinador}" aria-label="Treinador"></button></div>
+        <div class="troca" style="border-top:1px solid var(--line);padding-top:10px"><div><b>Refute seu lance</b><br><span class="muted" style="font-size:.85rem">Antes de confirmar, você joga a melhor resposta do adversário.</span></div><button class="interruptor" id="refute-j" aria-pressed="${cfgOn('refuteJogo')}" aria-label="Refute seu lance"></button></div>
         <div class="troca" style="border-top:1px solid var(--line);padding-top:10px"><div><b>Partida pensada</b><br><span class="muted" style="font-size:.85rem">Antes de cada lance, você confere no tabuleiro o que está em perigo e o que dá para ganhar.</span></div><button class="interruptor" id="pensada" aria-pressed="${!!cfg.pensada}" aria-label="Partida pensada"></button></div>
         <div class="pilha" id="pensada-modo" style="gap:6px" ${cfg.pensada ? '' : 'hidden'}><span class="muted" style="font-size:.85rem">Quais checagens fazer antes de cada lance:</span>${segModoPensada(cfg.pensadaModo)}</div></section>
       <button class="btn pri larg" id="comecar">Começar partida</button>
@@ -4021,6 +4090,7 @@ function telaJogar() {
       <section class="secao"><header><h2>Suas partidas online</h2></header>
         <button class="card click" id="ir-import"><h3>Importar do Chess.com ou Lichess</h3><span class="muted" style="font-size:.85rem">Analise suas partidas de verdade. Seus erros viram exercícios.</span></button>
         ${Object.keys(S.importadas || {}).length ? `<button class="card click" id="ir-diag"><h3>Seu diagnóstico</h3><span class="muted" style="font-size:.85rem">Onde e como você perde pontos.</span></button>` : ''}</section>`;
+    $('#refute-j', main).onclick = e => { cfg.refuteJogo = !cfgOn('refuteJogo'); salvar(); e.currentTarget.setAttribute('aria-pressed', cfg.refuteJogo); };
     $('#pensada', main).onclick = e => { cfg.pensada = !cfg.pensada; salvar(); e.currentTarget.setAttribute('aria-pressed', cfg.pensada); $('#pensada-modo', main).hidden = !cfg.pensada; };
     ligarModoPensada(main);
     $('#ir-import', main).onclick = () => Estudo.telaImportar();
@@ -4058,7 +4128,7 @@ function partida() {
   const nivel = NIVEIS[P.nivel - 1];
   const ch = new Chess(P.ini);
   for (const u of P.lances) ch.play(u);
-  let token = 1, pensando = false, acabou = false, aguardando = null;
+  let token = 1, pensando = false, acabou = false, aguardando = null, refuta = null, largarRefuta = null;
   /* troca de lance esperando o lance novo (diário de decisões) */
   let pendente = null;
   const decBase = (fen, u, origem, extra) => Object.assign({ tipo: 'troca', origem, fen, orig: u, nivel: P.nivel, num: new Chess(fen).full }, extra || {});
@@ -4068,7 +4138,7 @@ function partida() {
       <div class="fb"></div><div class="lances" id="lances" aria-label="Lances"></div>
       <div class="barra-btns"><button class="btn peq" id="dica">Dica</button><button class="btn peq" id="desf">Desfazer</button><button class="btn peq" id="virar">Virar</button><button class="btn peq" id="aband">Abandonar</button></div>`;
     const fb = $('.fb', main);
-    const tb = new Tabuleiro($('.tb', main), { orient: P.cor, pode: c => !acabou && !pensando && !aguardando && c === P.cor && (ch.turn === X.WHITE ? 'w' : 'b') === P.cor, aoMover: mv => jogar(mv) });
+    const tb = new Tabuleiro($('.tb', main), { orient: P.cor, pode: c => !acabou && !pensando && (refuta ? c !== P.cor : !aguardando && c === P.cor && (ch.turn === X.WHITE ? 'w' : 'b') === P.cor), aoMover: mv => refuta ? refuta(mv) : jogar(mv) });
     function ultimo() { const l = ch.played[ch.played.length - 1]; return l ? [X.sqName(l.from), X.sqName(l.to)] : null; }
     function atualizar() {
       tb.setas = []; tb.posicao(ch, ultimo());
@@ -4106,14 +4176,52 @@ function partida() {
       $('#nova', main).onclick = () => { S.partida = { nivel: P.nivel, cor: P.cor, lances: [], ini: X.START }; salvar(); partida(); };
       atualizar();
     }
-    async function jogar(mv) {
+    /* Refute seu lance: prever a resposta, ver a do motor e então manter ou trocar */
+    function refutar(mv) {
+      const u = uciDe(mv), antes = ch.fen(), c = new Chess(antes);
+      if (!c.play(u) || !cabeRefutar(c)) return false;
+      const depois = c.fen(); let vez = true, reg = null;
+      const sair = () => { vez = false; refuta = largarRefuta = null; aguardando = null; pensando = false; fb.onclick = null; fb.innerHTML = ''; atualizar(); };
+      aguardando = 'refuta'; largarRefuta = sair;
+      tb.setas = []; tb.posicao(c, [u.slice(0, 2), u.slice(2, 4)]);
+      fb.innerHTML = refutaHtml();
+      let perda = 0;
+      fb.onclick = e => {
+        const b = e.target.closest('[data-rf]'); if (!b) return;
+        const k = b.dataset.rf;
+        sair();
+        if (reg) { reg.dec = k === 'outro' ? 'trocou' : 'manteve'; salvar(); }
+        if (k === 'outro') { largarPendente(); if (reg) pendente = decBase(antes, u, 'refute', { perda }); return; }
+        if (reg && perda >= 150) registrarDecisao(decBase(antes, u, 'refute', { tipo: 'manteve', perda }));
+        jogar(mv, true, !!reg);
+      };
+      refuta = async mv2 => {
+        const r = uciDe(mv2), c2 = new Chess(depois); if (!c2.play(r)) return;
+        refuta = null; tb.posicao(c2, [r.slice(0, 2), r.slice(2, 4)]);
+        fb.innerHTML = '<div class="aviso info">Conferindo a resposta…</div>';
+        const j = await julgarResposta(depois, r);
+        const a = await Motor.run(antes, { depth: 3 });
+        if (!vez) return;
+        const cap = s => Math.max(-3000, Math.min(3000, s));
+        perda = a.best === u ? 0 : Math.max(0, Math.round(cap(a.bestScore) - cap(-j.bestScore)));
+        reg = guardarRefuta({ onde: 'partida', nivel: P.nivel, fen: antes, u, r, best: j.best, ok: j.ok, perda, dec: '' });
+        tb.posicao(c, [u.slice(0, 2), u.slice(2, 4)]);
+        tb.setas = [[j.best.slice(0, 2), j.best.slice(2, 4), 'r']]; tb.render();
+        som(j.ok ? 'certo' : 'erro');
+        const mau = perda >= 150;
+        fb.innerHTML = `<div class="aviso ${mau ? 'mal' : 'ok'} pop"><strong>${j.ok ? 'Boa previsão: ' + esc(sanDe(depois, r)) : 'A resposta mais forte é ' + esc(sanDe(depois, j.best))}</strong>${j.ok ? '' : `<span>Você previu ${esc(sanDe(depois, r))}. A mais forte está na seta vermelha.</span>`}<span>${mau ? 'Seu lance <b>não aguenta</b>: ' + esc(explicar(antes, u, a, { best: j.best, score: j.score, bestScore: j.bestScore, move: j.best })) : 'Seu lance <b>aguenta</b>.'}</span><div class="barra-btns"><button class="btn peq ${mau ? '' : 'pri'}" data-rf="manter">Manter o lance</button><button class="btn peq ${mau ? 'pri' : ''}" data-rf="outro">Escolher outro</button></div></div>`;
+      };
+      return true;
+    }
+    async function jogar(mv, semRefuta, jaVisto) {
+      if (!semRefuta && cfgOn('refuteJogo') && ch.played.length >= 4 && refutar(mv)) return;
       const u = uciDe(mv);
       const antes = ch.fen();
       const m = ch.play(u); if (!m) return;
       if (pendente && pendente.fen === antes) { registrarDecisao(Object.assign(pendente, { novo: u })); pendente = null; }
       somLance(m); fb.innerHTML = ''; atualizar(); salvarPartida();
       if (checarFim()) return;
-      if (S.cfg.treinador) {
+      if (S.cfg.treinador && !jaVisto) {
         const meu = token;
         pensando = true; atualizar();
         const [a, b] = [await Motor.run(antes, { depth: 3 }), await Motor.run(ch.fen(), { depth: 3 })];
@@ -4196,6 +4304,7 @@ function partida() {
     };
     $('#desf', main).onclick = () => {
       if (pensando || acabou) return;
+      if (largarRefuta) { largarRefuta(); return; }
       token++; aguardando = null;
       let meuU = null;
       const tirar = () => { const l = ch.played[ch.played.length - 1]; if (l && ((l.piece & 8) ? 'b' : 'w') === P.cor) meuU = ch.uci(l); ch.undo(); };
@@ -4210,13 +4319,14 @@ function partida() {
     $('#virar', main).onclick = () => tb.virar();
     $('#aband', main).onclick = () => {
       if (acabou) return;
+      if (largarRefuta) largarRefuta();
       fb.innerHTML = `<div class="aviso mal"><strong>Abandonar a partida?</strong><div class="barra-btns"><button class="btn peq" id="sim">Abandonar</button><button class="btn pri peq" id="nao">Continuar jogando</button></div></div>`;
       $('#sim', main).onclick = () => terminar('d', 'Você abandonou');
       $('#nao', main).onclick = () => { fb.innerHTML = ''; };
     };
     atualizar();
     if (!checarFim()) { if ((ch.turn === X.WHITE ? 'w' : 'b') !== P.cor) resposta(); else checagem(); }
-    return () => { token++; };
+    return () => { token++; if (largarRefuta) largarRefuta(); };
   }, { voltar: () => { token++; telaJogar(); } });
 }
 
@@ -4384,7 +4494,7 @@ function veredito(d) {
   const v = d.aval; if (!v) return null;
   if (d.tipo === 'manteve') {
     const perda = v.melhor - v.orig;
-    return perda >= 150 ? { cls: 'mal', txt: `O treinador tinha razão: o lance custou cerca de ${Math.round(perda / 100)} ponto${Math.round(perda / 100) === 1 ? '' : 's'}.` } : { cls: 'ok', txt: 'Você manteve o lance e ele se mostrou aceitável.' };
+    return perda >= 150 ? { cls: 'mal', txt: `O aviso tinha razão: o lance custou cerca de ${Math.round(perda / 100)} ponto${Math.round(perda / 100) === 1 ? '' : 's'}.` } : { cls: 'ok', txt: 'Você manteve o lance e ele se mostrou aceitável.' };
   }
   if (v.novo == null) return { cls: 'info', txt: 'Você desfez, mas não chegou a jogar outro lance desta posição.' };
   if (d.novo === d.orig) return { cls: 'info', txt: 'Você desfez e jogou o mesmo lance de novo.' };
@@ -4422,7 +4532,7 @@ function telaDiario(aba, volta) {
         lista.appendChild(el);
         const desenhar = () => {
           const v = veredito(d), ns = notasDe(d);
-          const origem = d.tipo === 'manteve' ? 'Você ignorou o aviso do treinador' : d.origem === 'treinador' ? 'Desfez depois do aviso do treinador' : 'Desfez pelo botão Desfazer';
+          const origem = d.origem === 'refute' ? (d.tipo === 'manteve' ? 'Manteve o lance depois de ver a refutação' : 'Trocou no "Refute seu lance"') : d.tipo === 'manteve' ? 'Você ignorou o aviso do treinador' : d.origem === 'treinador' ? 'Desfez depois do aviso do treinador' : 'Desfez pelo botão Desfazer';
           el.innerHTML = cartaoPos(d.fen, `<span class="eyebrow">${esc(d.data.slice(8, 10) + '/' + d.data.slice(5, 7))} · nível ${d.nivel} · lance ${d.num}</span><b>${origem}</b>
             <span>Primeiro lance: <b class="mono">${esc(sanDe(d.fen, d.orig))}</b>${d.tipo === 'troca' ? ` → trocou para <b class="mono">${d.novo ? esc(sanDe(d.fen, d.novo)) : '—'}</b>` : ''}</span>
             ${v ? `<div class="aviso ${v.cls}" style="padding:8px 10px"><span>${esc(v.txt)}${d.aval && d.aval.best && d.aval.best !== d.novo && d.aval.best !== d.orig ? ` Melhor lance: <b class="mono">${esc(sanDe(d.fen, d.aval.best))}</b>.` : ''}</span></div>` : '<span class="muted" style="font-size:.85rem">Avaliando…</span>'}
@@ -4447,7 +4557,7 @@ function telaDiario(aba, volta) {
         const certos = mantidos.filter(d => d.aval && d.aval.melhor - d.aval.orig >= 150).length;
         const frases = [];
         if (trocas.length >= 3) frases.push(boas >= piores ? `Quando você volta atrás, costuma acertar (${boas} de ${trocas.length}). Confie nessa revisão: faça-a <b>antes</b> de soltar a peça.` : `Suas trocas pioraram o lance em ${piores} de ${trocas.length} vezes. Antes de desfazer, compare os dois lances com calma: xeques, capturas e ameaças.`);
-        if (mantidos.length >= 2) frases.push(`Você ignorou o treinador ${mantidos.length} vezes e ele tinha razão em ${certos}.`);
+        if (mantidos.length >= 2) frases.push(`Você ignorou o aviso ${mantidos.length} vezes e ele tinha razão em ${certos}.`);
         if (frases.length) $('#di-resumo', corpo).innerHTML = `<div class="aviso info"><strong>O que o diário mostra</strong>${frases.map(f => `<span>${f}</span>`).join('')}</div>`;
       })();
     } else {
@@ -4822,7 +4932,7 @@ function telaProgresso() {
 }
 
 /* opções booleanas cujo padrão é "ligado" */
-const PADRAO_LIGADO = { dicas: true, ultimo: true, vibrar: true, registrarTrocas: true, anotarErros: true };
+const PADRAO_LIGADO = { dicas: true, ultimo: true, vibrar: true, registrarTrocas: true, anotarErros: true, refuteJogo: true, refutePuzzle: true };
 const cfgOn = k => S.cfg[k] == null ? !!PADRAO_LIGADO[k] : !!S.cfg[k];
 function telaAjustes(rolagem) {
   tela('Configurações', main => {
@@ -4860,6 +4970,8 @@ function telaAjustes(rolagem) {
           <b>Suas peças</b>${seg('cor-p', 'corp', [['w', 'Brancas'], ['b', 'Pretas'], ['?', 'Sorteio']], S.cfg.cor)}
           ${sw('treinador', 'Treinador', 'Avisa quando seu lance perde material e deixa desfazer.')}
           ${sw('pensada', 'Partida pensada', 'Checagem antes de cada lance.')}
+          ${sw('refuteJogo', 'Refute seu lance nas partidas', 'Antes de confirmar, você joga a melhor resposta do adversário.')}
+          <div class="pilha" style="gap:6px"><span class="muted" style="font-size:.85rem">No "Refute seu lance", quando perguntar (partidas e puzzles):</span>${seg('refute-q', 'rq', [['risco', 'Se houver xeque ou captura de peça'], ['todos', 'Em todo lance']], S.cfg.refuteQuando || 'risco')}</div>
           ${sw('registrarTrocas', 'Guardar minhas trocas de lance', 'Registra no diário quando você desfaz um lance e joga outro, ou ignora o aviso do treinador.')}
           <div class="pilha" style="gap:6px"><span class="muted" style="font-size:.85rem">Na partida pensada, quais checagens fazer:</span>${segModoPensada(S.cfg.pensadaModo)}</div></section>`, 'c-part')}
       ${secao('Treino', ICON.taticas, `<section class="card"><b>Meta diária de XP</b><span class="muted" style="font-size:.85rem">Quanto você quer treinar por dia. Uma lição vale cerca de 30 XP; um puzzle, 10.</span>
@@ -4868,7 +4980,7 @@ function telaAjustes(rolagem) {
           <div class="seg seg-cfg" id="plano-tam">${[[1, '1 tarefa'], [2, '2 tarefas'], [5, 'Completo (5)']].map(([v, n]) => `<button data-pt="${v}" aria-pressed="${(S.cfg.planoTam || 5) === v}">${n}</button>`).join('')}</div></section>
         <section class="card"><b>Regras nas lições</b><span class="muted" style="font-size:.85rem">Quando um texto tem várias regras, quantas mostrar de cada vez.</span>
           <div class="seg seg-cfg" id="regras-cfg">${[[1, '1 por vez'], [2, '2 por vez'], ['todas', 'Todas']].map(([v, n]) => `<button data-rg="${v}" aria-pressed="${String(S.cfg.regras === 2 || S.cfg.regras === 'todas' ? S.cfg.regras : 1) === String(v)}">${n}</button>`).join('')}</div></section>
-        <section class="card">${sw('anotarErros', 'Anotar minha visão nos erros', 'Mostra o botão "Anotar minha visão" ao lado de "Explicar melhor". As notas ficam no Diário (Perfil).')}</section>`, 'c-tr')}
+        <section class="card">${sw('refutePuzzle', 'Refute seu lance nos puzzles', 'No primeiro lance, você joga a resposta do adversário antes de confirmar. Não aparece no Relâmpago nem no Pica-pau.')}</section><section class="card">${sw('anotarErros', 'Anotar minha visão nos erros', 'Mostra o botão "Anotar minha visão" ao lado de "Explicar melhor". As notas ficam no Diário (Perfil).')}</section>`, 'c-tr')}
       ${secao('Som e toque', ICON.fogo, `<section class="card">${sw('som', 'Sons', 'Clique ao mover, aviso ao errar.')}${sw('vibrar', 'Vibração', 'O celular vibra de leve quando você erra.')}</section>`, 'c-som')}
       ${secao('Seus dados', ICON.livro, `<section class="card"><b>Exportar para análise</b><span class="muted" style="font-size:.85rem">Anotações, trocas de lance, partidas e puzzles em formato para IA, planilha ou programa de xadrez.</span><div class="barra-btns"><button class="btn pri peq" id="ir-exp">Exportar dados</button></div></section>
         <section class="card"><b>Fazer backup do progresso</b><span class="muted" style="font-size:.85rem">Seu progresso fica só neste aparelho. Guarde uma cópia antes de trocar de celular ou limpar o navegador.</span>
@@ -4893,6 +5005,7 @@ function telaAjustes(rolagem) {
     $$('#nivel-p [data-niv]', main).forEach(b => b.onclick = () => { S.cfg.nivel = +b.dataset.niv; salvar(); $$('#nivel-p button', main).forEach(x => x.setAttribute('aria-pressed', x === b)); });
     $$('#cor-p [data-corp]', main).forEach(b => b.onclick = () => { S.cfg.cor = b.dataset.corp; salvar(); $$('#cor-p button', main).forEach(x => x.setAttribute('aria-pressed', x === b)); });
     ligarModoPensada(main);
+    $$('#refute-q [data-rq]', main).forEach(b => b.onclick = () => { S.cfg.refuteQuando = b.dataset.rq; salvar(); $$('#refute-q button', main).forEach(x => x.setAttribute('aria-pressed', x === b)); });
     $$('#plano-tam [data-pt]', main).forEach(b => b.onclick = () => { S.cfg.planoTam = +b.dataset.pt; salvar(); $$('#plano-tam button', main).forEach(x => x.setAttribute('aria-pressed', x === b)); });
     $$('#regras-cfg [data-rg]', main).forEach(b => b.onclick = () => { S.cfg.regras = b.dataset.rg === 'todas' ? 'todas' : +b.dataset.rg; salvar(); $$('#regras-cfg button', main).forEach(x => x.setAttribute('aria-pressed', x === b)); });
     $('#cfg-padrao', main).onclick = () => { Object.assign(S.cfg, { tema: 'clube', tabuleiro: 'verde', pecas: 'classico', fonte: 'm', tabGrande: false, menosMov: false }); salvar(); aplicarTabuleiro(); redesenhar(); };
