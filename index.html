@@ -2917,6 +2917,7 @@ function coletar(partes, per) {
   if (tem('puzzles')) {
     o.temas = Object.entries(s.temas).map(([t, v]) => ({ tema: C.TEMAS[t] || t, tentativas: v.n, acertos: v.ok, aproveitamento: Math.round(v.ok / v.n * 100) })).sort((a, b) => a.aproveitamento - b.aproveitamento);
     o.rating_por_dia = Object.entries(s.hist).filter(([d]) => dentro(d, ini)).sort().map(([data, rating]) => ({ data, rating }));
+    o.golpe_ou_nao = (s.golpes || []).filter(g => dentro(g.data, ini)).map(g => { const p = K.puzzle(g.id) || K.quieto(g.id); return { data: g.data, posicao: g.id, havia_golpe: g.havia ? 'sim' : 'não', eu_disse: g.disse ? 'sim' : 'não', acertei_tudo: g.ok ? 'sim' : 'não', segundos: g.seg, fen: p ? p.fen : '' }; });
     o.tentativas_puzzles = (s.log || []).filter(l => dentro(l[0], ini)).map(l => { const p = K.puzzle(l[1]); return { data_hora: l[0], puzzle: l[1], acertou: l[2] ? 'sim' : 'não', rating_puzzle: l[3], segundos: l[4], meu_rating: l[5], temas: p ? p.themes.map(t => C.TEMAS[t] || t) : [], fen: p ? p.fen : '' }; });
     o.jogos_de_habilidade = Object.entries(s.mini || {}).map(([id, r]) => ({ jogo: (K.Jogos.JOGOS.find(j => j.id === id) || {}).nome || id, recorde: r.best, nivel: r.nivel }));
   }
@@ -2955,13 +2956,14 @@ function markdown(o) {
   if (o.partidas) { L.push(`## Partidas (${o.partidas.length})`); o.partidas.forEach(p => { L.push('', `### ${p.data} · ${p.origem} · ${p.adversario || ''} · ${p.minha_cor} · ${p.resultado}${p.precisao !== '' && p.precisao != null ? ' · precisão ' + p.precisao + '%' : ''}`); if (p.lances) L.push(p.lances); p.erros.forEach(e => L.push(`- Erro no lance ${e.lance}: ${e.jogado}${e.melhor ? ' (melhor ' + e.melhor + ')' : ''} · ${e.tipo} · ${e.fase} · −${e.perda_centipeoes}${e.fen ? ' · FEN: `' + e.fen + '`' : ''}`)); }); L.push(''); }
   if (o.temas) {
     L.push('## Puzzles por tema (desde o início)', '', '| Tema | Tentativas | Acertos | % |', '|---|---|---|---|'); o.temas.forEach(t => L.push(`| ${t.tema} | ${t.tentativas} | ${t.acertos} | ${t.aproveitamento} |`));
+    const gg = o.golpe_ou_nao; if (gg.length) L.push('', `Golpe ou não? ${gg.length} posições: ${gg.filter(g => g.acertei_tudo === 'sim').length} certas; golpe que não vi: ${gg.filter(g => g.havia_golpe === 'sim' && g.eu_disse === 'não').length} de ${gg.filter(g => g.havia_golpe === 'sim').length}; golpe imaginado: ${gg.filter(g => g.havia_golpe === 'não' && g.eu_disse === 'sim').length} de ${gg.filter(g => g.havia_golpe === 'não').length}.`);
     const tt = o.tentativas_puzzles; if (tt.length) { const ok = tt.filter(t => t.acertou === 'sim'), med = a => { const s = a.map(t => t.segundos).filter(Boolean).sort((x, y) => x - y); return s.length ? s[s.length >> 1] + 's' : '—'; }; L.push('', `No período: ${tt.length} tentativas, ${ok.length} certas. Tempo mediano: ${med(ok)} nos acertos e ${med(tt.filter(t => t.acertou !== 'sim'))} nos erros.`, '', 'Últimos erros:'); tt.filter(t => t.acertou !== 'sim').slice(-30).forEach(t => L.push(`- ${t.data_hora.slice(0, 10)} · puzzle ${t.rating_puzzle} · ${t.segundos}s · ${t.temas.join(', ')}${t.fen ? ' · FEN: `' + t.fen + '`' : ''}`)); }
     L.push('');
   }
   return L.join('\n');
 }
 const FORMATOS = [['ia', 'Para IA', 'Relatório em texto, já com um pedido pronto. Cole no Claude, ChatGPT ou NotebookLM.', 'md', 'text/markdown'], ['csv', 'Planilha', 'Tabela para Excel ou Google Planilhas. Uma tabela por vez.', 'csv', 'text/csv'], ['pgn', 'Partidas', 'PGN: abre no Lichess, Chess.com e em qualquer programa de xadrez.', 'pgn', 'application/x-chess-pgn'], ['json', 'Completo', 'JSON com tudo, para programas e scripts.', 'json', 'application/json']];
-const TABELAS = [['anotacoes', 'Anotações'], ['trocas_de_lance', 'Trocas'], ['refutacoes', 'Refutações'], ['partidas', 'Partidas'], ['erros', 'Erros'], ['tentativas_puzzles', 'Puzzles'], ['temas', 'Temas']];
+const TABELAS = [['anotacoes', 'Anotações'], ['trocas_de_lance', 'Trocas'], ['refutacoes', 'Refutações'], ['partidas', 'Partidas'], ['erros', 'Erros'], ['tentativas_puzzles', 'Puzzles'], ['golpe_ou_nao', 'Golpe ou não'], ['temas', 'Temas']];
 function telaExportar(volta) {
   let fmt = 'ia', per = 0, tab = 'anotacoes', partes = new Set(PARTES.map(p => p[0]));
   tela('Exportar dados', main => {
@@ -3979,11 +3981,12 @@ function telaTaticas() {
             <button class="card click" data-m="rush"><h3>Relâmpago</h3><span class="muted" style="font-size:.85rem">3 minutos, dificuldade crescente, 3 erros e acabou.</span><span class="chip ouro">Recorde ${S.rush}</span></button>
             <button class="card click" data-m="pica"><h3>Pica-pau</h3><span class="muted" style="font-size:.85rem">O mesmo conjunto em ciclos cada vez mais rápidos.</span><span class="chip">${S.pica ? S.pica.ciclos.length + (S.pica.ciclos.length === 1 ? ' ciclo' : ' ciclos') : 'nenhum ciclo'}</span></button>
           </div>
+          <button class="card click" data-m="golpe"><div class="linha"><div class="cresce"><h3>Golpe ou não?</h3><span class="muted" style="font-size:.88rem">Posições com e sem tática, misturadas. Decida antes de jogar.</span></div><span class="chip acc">novo</span></div></button>
           <button class="card click" data-m="motivo"><div class="linha"><div class="cresce"><h3>Motivo tático</h3><span class="muted" style="font-size:.88rem">Diga o nome do golpe e depois jogue. O tabuleiro cresce de 4×4 a 8×8.</span></div><span class="chip acc">novo</span></div></button>
           <button class="card click" data-m="meus"><div class="linha"><div class="cresce"><h3>Meus erros</h3><span class="muted" style="font-size:.88rem">Lances ruins das suas partidas, transformados em exercício.</span></div><span class="chip">${S.meus.length}</span></div></button>
         </section>
         <section class="secao"><header><h2>Por tema</h2></header><div class="temas">${temas.map(x => `<button class="tema-btn" data-t="${x.t}"><b>${esc(C.TEMAS[x.t])}</b><span>${x.n} puzzles${x.s ? ` · ${Math.round(x.s.ok / x.s.n * 100)}% certos` : ''}</span><div class="mini-barra"><i style="width:${x.s ? Math.round(x.s.ok / x.s.n * 100) : 0}%"></i></div></button>`).join('')}</div></section>`;
-      $$('[data-m]', main).forEach(b => b.onclick = () => ({ adapt: treinoAdaptativo, rev: revisaoPuzzles, rush: relampago, pica: picaPau, meus: () => treinoTema('meus-erros'), motivo: () => Jogos.jogar(Jogos.JOGOS.find(j => j.id === 'motivo')) })[b.dataset.m]());
+      $$('[data-m]', main).forEach(b => b.onclick = () => ({ adapt: treinoAdaptativo, rev: revisaoPuzzles, rush: relampago, pica: picaPau, golpe: golpeOuNao, meus: () => treinoTema('meus-erros'), motivo: () => Jogos.jogar(Jogos.JOGOS.find(j => j.id === 'motivo')) })[b.dataset.m]());
       $$('[data-t]', main).forEach(b => b.onclick = () => treinoTema(b.dataset.t));
     };
     desenhar();
@@ -4066,6 +4069,115 @@ function picaPau() {
         aoAcabar: () => { P.ciclos.push({ ms: P.atual.ms, ok: P.atual.ok, n: P.ids.length, data: hoje() }); P.atual = null; ganhaXP(40); salvar(); som('fim'); desenhar(); } });
     }
     desenhar();
+  }, { voltar: () => irAba('taticas') });
+}
+
+/* ================= Golpe ou não? ================= */
+/* Mistura puzzles com posições calmas: primeiro decidir se há tática, depois jogar. */
+let QT = [], qtP = null;
+function carregarQuietos() { return qtP || (qtP = fetch('quietos.json').then(r => r.json()).then(a => (QT = a)).catch(() => { qtP = null; return []; })); }
+const SEM_GOLPE_FORA = t => t === 'mate1' || t === 'defesa' || t === 'zugzwang' || t === 'lance-silencioso' || t.startsWith('final-');
+function resumoGolpe(l) {
+  const c = { n: l.length, ok: 0, fantasma: 0, perdido: 0, inseguro: 0, erroGolpe: 0, com: 0, sem: 0 };
+  l.forEach(g => { if (g.ok) c.ok++; g.havia ? c.com++ : c.sem++; if (!g.havia && g.disse) c.fantasma++; else if (g.havia && !g.disse) c.perdido++; else if (!g.ok) g.havia ? c.erroGolpe++ : c.inseguro++; });
+  return c;
+}
+function linhasGolpe(c) {
+  return [[c.perdido, 'Golpe que você não viu', `de ${c.com} posições com golpe`], [c.fantasma, 'Golpe que não existia', `de ${c.sem} posições calmas`], [c.erroGolpe, 'Viu que havia golpe, mas errou o lance', ''], [c.inseguro, 'Viu que era calma, mas o lance perdia algo', '']]
+    .filter(x => x[0]).map(([n, t, d]) => `<div class="linha" style="padding:8px 0;border-bottom:1px solid var(--line)"><span class="cresce">${t}${d ? `<br><span class="muted" style="font-size:.8rem">${d}</span>` : ''}</span><b class="mono">${n}</b></div>`).join('');
+}
+function golpeOuNao() {
+  abaAtual = 'taticas';
+  tela('Golpe ou não?', main => {
+    let vivo = true;
+    const intro = () => {
+      const hist = S.golpes || [], c = resumoGolpe(hist.slice(-100));
+      main.innerHTML = `<section class="card"><h2>Nem toda posição tem tática</h2><div class="texto-licao"><ol><li>Olhe a posição.</li><li>Diga se <b>há golpe</b> (ganho de material ou mate) ou não.</li><li>Jogue: o golpe, ou um <b>lance seguro</b>.</li></ol></div><p class="muted" style="font-size:.85rem">Cerca de metade das posições é calma. Este treino não mexe no seu rating.</p>
+        <div class="barra-btns">${[5, 10, 20].map(n => `<button class="btn ${n === 10 ? 'pri' : ''}" data-n="${n}">${n} posições</button>`).join('')}</div></section>
+        ${c.n ? `<section class="secao"><header><h2>Seu histórico</h2><span class="muted" style="font-size:.85rem">${c.ok} certas nas últimas ${c.n}</span></header><div class="card" style="gap:0">${linhasGolpe(c) || '<p class="muted">Nenhum erro por enquanto.</p>'}</div></section>` : ''}`;
+      $$('[data-n]', main).forEach(b => b.onclick = async () => {
+        main.innerHTML = '<p class="muted">Carregando posições…</p>';
+        await Promise.all([pzCarregado, carregarQuietos()]);
+        if (!vivo) return;
+        if (!QT.length || !PZ.length) { main.innerHTML = '<div class="aviso mal"><strong>As posições não carregaram.</strong><span>Abra o app com internet uma vez e tente de novo.</span></div>'; return; }
+        rodada(+b.dataset.n);
+      });
+    };
+    function rodada(total) {
+      const vistos = new Set((S.golpes || []).slice(-400).map(g => g.id));
+      const perto = (l, n) => l.map(p => [Math.abs(p.rating - S.rating) + Math.random() * 150, p]).sort((a, b) => a[0] - b[0]).slice(0, n).map(x => x[1]);
+      const novos = (l, n) => { const v = l.filter(p => !vistos.has(p.id)); return perto(v.length >= n ? v : l, n); };
+      const bons = PZ.filter(p => /^L/.test(p.id) && !p.themes.some(SEM_GOLPE_FORA));
+      const naoFeitos = bons.filter(p => !S.puz[p.id]);
+      let nc = 0; for (let i = 0; i < total; i++) if (Math.random() < .5) nc++;
+      nc = Math.max(Math.ceil(total * .3), Math.min(Math.floor(total * .7), nc));
+      const fila = novos(naoFeitos.length >= nc ? naoFeitos : bons, nc).map(p => ({ p, havia: true })).concat(novos(QT, total - nc).map(p => ({ p, havia: false }))).map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+      const feitos = []; let i = 0;
+      main.innerHTML = `<div class="linha"><b class="cresce vez-g"></b><span class="chip mono pr"></span></div><div class="tb"></div><div class="fb" aria-live="polite"></div>`;
+      const fb = $('.fb', main);
+      let ch, item, disse, pode = false, t0 = 0;
+      const tb = new Tabuleiro($('.tb', main), { pode: c => pode && c === (ch.turn === X.WHITE ? 'w' : 'b'), aoMover: mv => lance(mv) });
+      const mostrar = () => {
+        if (i >= fila.length) return fim();
+        item = fila[i]; ch = new Chess(item.p.fen); disse = null; pode = false; t0 = Date.now();
+        tb.orient = ch.turn === X.WHITE ? 'w' : 'b'; tb.setas = []; tb.marcas = []; tb.flash = {}; tb.posicao(ch, null);
+        $('.vez-g', main).textContent = (ch.turn === X.WHITE ? 'Brancas' : 'Pretas') + ' jogam'; $('.pr', main).textContent = `${i + 1}/${fila.length}`;
+        fb.innerHTML = '<div class="aviso ouro pop"><strong>Há golpe nesta posição?</strong><span>Confira xeques, capturas e ameaças antes de responder.</span><div class="barra-btns"><button class="btn peq" data-g="1">Há golpe</button><button class="btn peq" data-g="0">Não há golpe</button></div></div>';
+        $$('[data-g]', fb).forEach(b => b.onclick = () => {
+          disse = b.dataset.g === '1';
+          if (disse !== item.havia) return errouTipo();
+          pode = true;
+          fb.innerHTML = disse ? '<div class="aviso info pop"><strong>Então jogue o golpe.</strong></div>' : '<div class="aviso info pop"><strong>Então jogue um lance seguro.</strong><span>Vale qualquer lance que não perca nada.</span></div>';
+        });
+      };
+      const registrar = ok => {
+        const g = { data: hoje(), id: item.p.id, havia: item.havia, disse, ok, seg: Math.min(1800, Math.round((Date.now() - t0) / 1000)) };
+        feitos.push(g); (S.golpes || (S.golpes = [])).push(g); if (S.golpes.length > 1000) S.golpes = S.golpes.slice(-1000);
+        pode = false;
+        if (item.havia) { pzInicio = t0; registrarPuzzle(item.p, ok, false); } else { const d = dia(); d.puz++; if (ok) d.ok++; ganhaXP(ok ? 10 : 2); salvar(); }
+        som(ok ? 'certo' : 'erro');
+      };
+      const seguinte = (ok, titulo, html, exp) => {
+        fb.innerHTML = `<div class="aviso ${ok ? 'ok' : 'mal'} pop"><strong>${titulo}</strong><span>${html}</span><div class="barra-btns"><button class="btn pri peq" data-prox>${i < fila.length - 1 ? 'Próxima posição' : 'Ver resultado'}</button></div></div>`;
+        $('[data-prox]', fb).onclick = () => { i++; mostrar(); };
+        if (exp) { const h = document.createElement('div'); fb.appendChild(h); botaoExplicar(h, Object.assign({ fen: item.p.fen, ctx: 'Golpe ou não?' }, exp), tb); }
+      };
+      const seta = (u, c) => [u.slice(0, 2), u.slice(2, 4), c];
+      const temas = () => esc(item.p.themes.map(t => C.TEMAS[t] || t).join(' · '));
+      const solucao = () => `<span class="mono">${esc(linhaSan(item.p.fen, item.p.line, true))}</span> (${temas()})`;
+      const listaOk = () => esc(item.p.ok.slice(0, 3).map(u => sanDe(item.p.fen, u)).join(', '));
+      const castigo = () => `Na partida real jogaram ${esc(sanDe(item.p.fen, item.p.ruim))} e a resposta foi ${esc(linhaSan(item.p.fen, [item.p.ruim, item.p.castigo], true))}.`;
+      function errouTipo() {
+        registrar(false);
+        if (item.havia) { tb.setas = [seta(item.p.line[0], 'g')]; tb.render(); seguinte(false, 'Havia golpe.', solucao() + ' Volta na revisão.', { certo: item.p.line[0], temas: item.p.themes }); }
+        else { tb.setas = [seta(item.p.melhor, 'g')]; tb.render(); seguinte(false, 'Não havia golpe.', `A posição é calma. Lances seguros: ${listaOk()}. ${castigo()}`, { certo: item.p.melhor, quieto: true }); }
+      }
+      function lance(mv) {
+        const u = uciDe(mv), p = item.p;
+        if (!ch.find(u)) return;
+        let ok;
+        if (item.havia) {
+          ok = u === p.line[0] || (p.alts || []).includes(u);
+          if (!ok) { const c = ch.clone(); c.make(c.find(u)); ok = c.isCheckmate(); }
+        } else ok = p.ok.includes(u);
+        registrar(ok);
+        if (ok) { const m = ch.play(u); somLance(m); tb.posicao(ch, [u.slice(0, 2), u.slice(2, 4)]); }
+        else { tb.setas = [seta(u, 'r'), seta(item.havia ? p.line[0] : p.melhor, 'g')]; tb.render(); }
+        if (item.havia) ok ? seguinte(true, 'Golpe certo!', solucao()) : seguinte(false, 'Havia golpe, mas não é esse.', solucao() + ' Volta na revisão.', { jogado: u, certo: p.line[0], temas: p.themes });
+        else ok ? seguinte(true, 'Certo: posição calma, lance seguro.', castigo()) : seguinte(false, 'Posição calma, mas esse lance perde algo.', `Lances seguros: ${listaOk()}.`, { jogado: u, certo: p.melhor, quieto: true });
+      }
+      function fim() {
+        const c = resumoGolpe(feitos);
+        som('fim');
+        const dica = c.fantasma - c.perdido >= 2 ? 'Nesta rodada, você <b>viu golpe onde não havia</b>. Antes de atacar, procure a defesa dele.' : c.perdido - c.fantasma >= 2 ? 'Nesta rodada, você <b>deixou golpe passar</b>. Olhe todos os xeques e capturas antes de decidir.' : c.ok === c.n ? 'Rodada perfeita.' : 'Nenhum tipo de engano se destacou nesta rodada.';
+        main.innerHTML = `<div class="card pop" style="gap:10px"><span class="eyebrow">Fim da rodada</span><div class="grande-alvo">${c.ok}/${c.n}</div><p>${dica}</p><div>${linhasGolpe(c)}</div><div class="barra-btns"><button class="btn pri" id="g-novo">Outra rodada</button><button class="btn" id="g-sair">Táticas</button></div></div>`;
+        $('#g-novo', main).onclick = intro; $('#g-sair', main).onclick = () => irAba('taticas');
+        relatar({ tipo: 'golpe', id: 'golpe', ok: c.ok >= c.n * .6, nota: c.ok / c.n });
+      }
+      mostrar();
+    }
+    intro();
+    return () => { vivo = false; };
   }, { voltar: () => irAba('taticas') });
 }
 
@@ -4388,6 +4500,7 @@ async function explicacao(a) {
           else {
             const minhas = Jogos._t.soltas(c1).filter(s => (c1.board[X.sqIndex(s)] & 8) === eu);
             if (minhas.length) { const q = c1.get(minhas[0]); txt = `Depois de <b>${sanJ}</b>, ${nomeArt(q.type)} em ${minhas[0]} fica sem defesa suficiente; o adversário pode ganhá-la.`; }
+            else if (a.quieto) txt = `<b>${sanJ}</b> não perde material na hora, mas piora a posição. O adversário responde, por exemplo, <b>${sanR}</b>.`;
             else txt = `<b>${sanJ}</b> não perde material na hora, mas desperdiça a chance que a posição oferece. O adversário responde, por exemplo, <b>${sanR}</b>, e a vantagem some.`;
           }
         }
@@ -4423,9 +4536,9 @@ async function explicacao(a) {
       }
       const ganho = Math.round(((c3.material(eu) - c3.material(eu ^ 8)) - (c0.material(eu) - c0.material(eu ^ 8))) / 100);
       const fim = c3.isCheckmate() ? ' e termina em <b>mate</b>' : ganho >= 2 ? ` e você fica com cerca de <b>${ganho} pontos</b> a mais de material` : '';
-      const frase = faz.length ? 'Ele ' + (faz.length > 1 ? faz.slice(0, -1).join(', ') + ' e ' + faz[faz.length - 1] : faz[0]) + '.' : 'É o lance que mais melhora a sua posição.';
+      const frase = faz.length ? 'Ele ' + (faz.length > 1 ? faz.slice(0, -1).join(', ') + ' e ' + faz[faz.length - 1] : faz[0]) + '.' : a.quieto ? 'Não perde nada e mantém o equilíbrio.' : 'É o lance que mais melhora a sua posição.';
       const porXeque = c2.inCheck() && !c2.isCheckmate() ? ' Como é xeque, o adversário precisa cuidar do rei antes de qualquer outra coisa.' : '';
-      partes.push(`<p><b>O lance certo: ${sanC}.</b> ${frase}${porXeque}</p><p>Continuação provável: <span class="mono">${esc(seq.join(' '))}</span>${fim}.</p>`);
+      partes.push(`<p><b>${a.quieto ? 'Um lance seguro' : 'O lance certo'}: ${sanC}.</b> ${frase}${porXeque}</p><p>Continuação provável: <span class="mono">${esc(seq.join(' '))}</span>${fim}.</p>`);
     }
   }
   if (a.nota) partes.push(`<p><b>A ideia do lance:</b> ${esc(a.nota)}</p>`);
@@ -4996,7 +5109,7 @@ function telaAjustes(rolagem) {
         <li><b>Pica-pau</b>: o <i>Woodpecker Method</i> (Smith &amp; Tikkanen) — repetir um conjunto em ciclos mais rápidos.</li>
         <li><b>Relâmpago</b>: corrida contra o relógio, no estilo Puzzle Rush/Storm.</li>
         <li><b>Treinador e análise</b>: avisos de lance perdedor e erros que viram exercício, como os coaches dos apps atuais.</li></ul>
-        <p class="muted">São 3.450 puzzles: 3.000 vêm da base aberta do Lichess (licença CC0, posições de partidas reais) e 450 foram gerados pelo motor do próprio app, que jogou contra si mesmo. Os lances das partidas clássicas novas foram conferidos com a Wikipédia.</p></div></details>`;
+        <p class="muted">As posições calmas do "Golpe ou não?" vêm da mesma base do Lichess (o momento antes do erro) e foram filtradas pelo motor do app. São 3.450 puzzles: 3.000 vêm da base aberta do Lichess (licença CC0, posições de partidas reais) e 450 foram gerados pelo motor do próprio app, que jogou contra si mesmo. Os lances das partidas clássicas novas foram conferidos com a Wikipédia.</p></div></details>`;
     const redesenhar = () => telaAjustes(main.scrollTop);
     $$('[data-cfg]', main).forEach(b => b.onclick = () => { const k = b.dataset.cfg; S.cfg[k] = !cfgOn(k); salvar(); b.setAttribute('aria-pressed', S.cfg[k]); aplicarTabuleiro(); });
     $$('[data-ir]', main).forEach(a => a.onclick = e => { e.preventDefault(); const alvo = $('#' + a.dataset.ir, main); if (alvo) alvo.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
@@ -5061,7 +5174,8 @@ const Estudo = window.EstudoMod({
   treinoAdaptativo: () => treinoAdaptativo(), treinoTema: t => treinoTema(t), abrirLicao: id => abrirLicao(id),
   telaAberturas: () => telaAberturas(), telaFinais: () => telaFinais(),
 });
-const Exportar = window.ExportarMod({ X, C, tela, irAba, esc, hoje, veredito, avaliarDecisao, pzCarregado, Jogos, FASE_NOME, TIPO_ERRO, puzzle: id => puzzle(id), S: () => S });
+const Exportar = window.ExportarMod({ X, C, tela, irAba, esc, hoje, veredito, avaliarDecisao, pzCarregado, Jogos, FASE_NOME, TIPO_ERRO, puzzle: id => puzzle(id), quieto: id => QT.find(q => q.id === id), S: () => S });
+window.setTimeout(carregarQuietos, 4000);
 function iniciarPartida(nivel, pensada) {
   S.cfg.nivel = nivel; if (pensada) S.cfg.pensada = true;
   const cor = S.cfg.cor === '?' ? (Math.random() < .5 ? 'w' : 'b') : S.cfg.cor;
