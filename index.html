@@ -2929,6 +2929,7 @@ function coletar(partes, per) {
     o.golpe_ou_nao = (s.golpes || []).filter(g => dentro(g.data, ini)).map(g => { const p = K.puzzle(g.id) || K.quieto(g.id); return { data: g.data, posicao: g.id, havia_golpe: g.havia ? 'sim' : 'não', eu_disse: g.disse ? 'sim' : 'não', acertei_tudo: g.ok ? 'sim' : 'não', segundos: g.seg, fen: p ? p.fen : '' }; });
     o.diga_por_que = (s.porques || []).filter(g => dentro(g.data, ini)).map(g => { const p = K.puzzle(g.id), nm = t => C.TEMAS[t] || t; return { data: g.data, puzzle: g.id, motivo_certo: nm(g.certo), eu_disse: nm(g.disse), acertei: g.ok ? 'sim' : 'não', fen: p ? p.fen : '' }; });
     o.treino_misturado = (s.mistos || []).filter(g => dentro(g.data, ini)).map(g => { const p = K.puzzle(g.id); return { data: g.data, puzzle: g.id, tema: C.TEMAS[g.tema] || g.tema, acertei: g.ok ? 'sim' : 'não', rating_puzzle: p ? p.rating : '', fen: p ? p.fen : '' }; });
+    o.certeza = (s.certezas || []).filter(g => dentro(g.data, ini)).map(g => { const p = K.puzzle(g.id); return { data: g.data, puzzle: g.id, marquei: { certo: 'certo', duvida: 'em dúvida', chute: 'chute' }[g.c], acertei: g.ok ? 'sim' : 'não', rating_puzzle: g.rating, fen: p ? p.fen : '' }; });
     o.tentativas_puzzles = (s.log || []).filter(l => dentro(l[0], ini)).map(l => { const p = K.puzzle(l[1]); return { data_hora: l[0], puzzle: l[1], acertou: l[2] ? 'sim' : 'não', rating_puzzle: l[3], segundos: l[4], meu_rating: l[5], temas: p ? p.themes.map(t => C.TEMAS[t] || t) : [], fen: p ? p.fen : '' }; });
     o.jogos_de_habilidade = Object.entries(s.mini || {}).map(([id, r]) => ({ jogo: (K.Jogos.JOGOS.find(j => j.id === id) || {}).nome || id, recorde: r.best, nivel: r.nivel }));
   }
@@ -2971,13 +2972,14 @@ function markdown(o) {
     const gg = o.golpe_ou_nao; if (gg.length) L.push('', `Golpe ou não? ${gg.length} posições: ${gg.filter(g => g.acertei_tudo === 'sim').length} certas; golpe que não vi: ${gg.filter(g => g.havia_golpe === 'sim' && g.eu_disse === 'não').length} de ${gg.filter(g => g.havia_golpe === 'sim').length}; golpe imaginado: ${gg.filter(g => g.havia_golpe === 'não' && g.eu_disse === 'sim').length} de ${gg.filter(g => g.havia_golpe === 'não').length}.`);
     const pq = o.diga_por_que; if (pq.length) { L.push('', `Diga por quê (motivo do lance, depois de acertar): ${pq.filter(g => g.acertei === 'sim').length} de ${pq.length} certos. Trocas de motivo:`); pq.filter(g => g.acertei !== 'sim').slice(-30).forEach(g => L.push(`- era ${g.motivo_certo}, marquei ${g.eu_disse}${g.fen ? '. FEN: `' + g.fen + '`' : ''}`)); }
     const mi = o.treino_misturado; if (mi.length) { const r = {}; mi.forEach(g => { const x = r[g.tema] || (r[g.tema] = [0, 0]); x[1]++; if (g.acertei === 'sim') x[0]++; }); L.push('', `Treino misturado (sem saber o tema): ${mi.filter(g => g.acertei === 'sim').length} de ${mi.length} certos. Por tema: ${Object.entries(r).map(([t, x]) => `${t} ${x[0]}/${x[1]}`).join(', ')}.`); }
+    const ce = o.certeza; if (ce.length) L.push('', `Certeza marcada antes do resultado (puzzle inteiro sem erro): ${['certo', 'em dúvida', 'chute'].map(k => { const x = ce.filter(g => g.marquei === k); return `${k} ${x.filter(g => g.acertei === 'sim').length}/${x.length}`; }).join(', ')}.`, ...ce.filter(g => g.marquei === 'certo' && g.acertei === 'não').slice(-15).map(g => `- certo, mas errei: puzzle ${g.rating_puzzle}${g.fen ? '. FEN: `' + g.fen + '`' : ''}`));
     const tt = o.tentativas_puzzles; if (tt.length) { const ok = tt.filter(t => t.acertou === 'sim'), med = a => { const s = a.map(t => t.segundos).filter(Boolean).sort((x, y) => x - y); return s.length ? s[s.length >> 1] + 's' : '—'; }; L.push('', `No período: ${tt.length} tentativas, ${ok.length} certas. Tempo mediano: ${med(ok)} nos acertos e ${med(tt.filter(t => t.acertou !== 'sim'))} nos erros.`, '', 'Últimos erros:'); tt.filter(t => t.acertou !== 'sim').slice(-30).forEach(t => L.push(`- ${t.data_hora.slice(0, 10)} · puzzle ${t.rating_puzzle} · ${t.segundos}s · ${t.temas.join(', ')}${t.fen ? ' · FEN: `' + t.fen + '`' : ''}`)); }
     L.push('');
   }
   return L.join('\n');
 }
 const FORMATOS = [['ia', 'Para IA', 'Relatório em texto, já com um pedido pronto. Cole no Claude, ChatGPT ou NotebookLM.', 'md', 'text/markdown'], ['csv', 'Planilha', 'Tabela para Excel ou Google Planilhas. Uma tabela por vez.', 'csv', 'text/csv'], ['pgn', 'Partidas', 'PGN: abre no Lichess, Chess.com e em qualquer programa de xadrez.', 'pgn', 'application/x-chess-pgn'], ['json', 'Completo', 'JSON com tudo, para programas e scripts.', 'json', 'application/json']];
-const TABELAS = [['anotacoes', 'Anotações'], ['trocas_de_lance', 'Trocas'], ['refutacoes', 'Refutações'], ['partidas', 'Partidas'], ['erros', 'Erros'], ['tentativas_puzzles', 'Puzzles'], ['golpe_ou_nao', 'Golpe ou não'], ['diga_por_que', 'Diga por quê'], ['temas', 'Temas'], ['treino_misturado', 'Misturado'], ['tempo_de_treino', 'Tempo']];
+const TABELAS = [['anotacoes', 'Anotações'], ['trocas_de_lance', 'Trocas'], ['refutacoes', 'Refutações'], ['partidas', 'Partidas'], ['erros', 'Erros'], ['tentativas_puzzles', 'Puzzles'], ['golpe_ou_nao', 'Golpe ou não'], ['diga_por_que', 'Diga por quê'], ['temas', 'Temas'], ['treino_misturado', 'Misturado'], ['certeza', 'Certeza'], ['tempo_de_treino', 'Tempo']];
 function telaExportar(volta) {
   let fmt = 'ia', per = 0, tab = 'anotacoes', partes = new Set(PARTES.map(p => p[0]));
   tela('Exportar dados', main => {
@@ -3290,6 +3292,58 @@ function rotulo() { const l = (S().mistos || []).slice(-30), ok = l.filter(x => 
 return { iniciar, rotulo, porTema, _t: { montar, padroes, peso } };
 };
 if (typeof module !== 'undefined') module.exports = raiz.MistoMod;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* Certeza antes da resposta: "certo / em dúvida / chute" marcado antes do resultado, e a tela que compara com os acertos. */
+(function (raiz) {
+raiz.CertezaMod = function (K) {
+'use strict';
+const NIVEIS = [['certo', 'Certo'], ['duvida', 'Em dúvida'], ['chute', 'Chute']], MINIMO = 5;
+const S = () => K.S(), lista = () => S().certezas || [];
+/* sorteado ao carregar o puzzle, sem olhar o lance: a pergunta nunca indica se ele está certo */
+function sortear(sem) { const m = S().cfg.certeza || 'asvezes'; return !sem && (m === 'sempre' || (m === 'asvezes' && Math.random() < 1 / 3)); }
+function registrar(p, c, ok) {
+  const L = S().certezas || (S().certezas = []); L.push({ data: K.hoje(), id: p.id, c, ok: ok ? 1 : 0, rating: p.rating });
+  if (L.length > 1000) S().certezas = L.slice(-1000);
+  K.salvar();
+}
+function retorno(c, ok) {
+  if (c === 'certo' && !ok) return 'Você tinha marcado <b>certo</b>. Vale descobrir o que escapou.';
+  if (c === 'chute' && ok) return 'Acertou no <b>chute</b>. Antes de seguir, entenda por que funciona.';
+  if (c === 'duvida' && ok) return 'Você estava <b>em dúvida</b>, e o lance era bom.';
+  return '';
+}
+function resumo(L) {
+  const r = {}; NIVEIS.forEach(([k]) => { const x = (L || lista()).filter(d => d.c === k); r[k] = { n: x.length, ok: x.filter(d => d.ok).length }; r[k].pct = x.length ? Math.round(r[k].ok / x.length * 100) : null; });
+  return r;
+}
+function leitura(r) {
+  const o = [], bom = k => r[k].n >= MINIMO;
+  if (bom('certo')) o.push(r.certo.pct >= 85 ? 'Quando você diz "certo", costuma estar.' : r.certo.pct >= 70 ? 'Seu "certo" ainda falha às vezes. Antes de confirmar, procure a melhor resposta dele.' : 'Excesso de confiança: seu "certo" falha bastante. Confira xeques e capturas dele antes de jogar.');
+  if (bom('duvida') && r.duvida.pct >= 80) o.push('Você acerta muito quando está em dúvida: dá para confiar mais no seu cálculo.');
+  if (bom('chute') && r.chute.pct >= 60) o.push('Seus chutes acertam muito: talvez você veja mais do que pensa, ou os puzzles estejam fáceis.');
+  if (bom('certo') && bom('chute') && r.certo.pct <= r.chute.pct) o.push('Sua certeza ainda não separa os lances bons dos ruins.');
+  return o.length ? o : [`Ainda são poucas respostas. A leitura aparece com ${MINIMO} ou mais em um nível.`];
+}
+function tela(volta) {
+  K.tela('Certeza e acerto', main => {
+    const desenhar = () => {
+      const r = resumo(), n = lista().length;
+      const cegos = lista().filter(d => d.c === 'certo' && !d.ok && K.puzzle(d.id)).slice(-8).reverse().filter((d, i, a) => a.findIndex(x => x.id === d.id) === i);
+      main.innerHTML = `<section class="card"><b>Quando você marca…</b>${NIVEIS.map(([k, nome]) => `<div class="pilha" style="gap:4px"><div class="linha"><span class="cresce">${nome}</span><span class="num muted" style="font-size:.85rem">${r[k].n ? `acerta ${r[k].pct}% (${r[k].ok} de ${r[k].n})` : 'sem respostas'}</span></div><div class="mini-barra"><i style="width:${r[k].pct || 0}%"></i></div></div>`).join('')}<span class="muted" style="font-size:.82rem">O ideal é uma escada: "certo" bem no alto e "chute" embaixo. Acertar é resolver o puzzle inteiro sem erro nem dica.</span></section>
+        <section class="painel">${leitura(r).map(t => `<p>${t}</p>`).join('')}</section>
+        ${cegos.length ? `<section class="secao"><header><h2>Certo, mas errado</h2></header><p class="muted" style="font-size:.85rem">Posições em que você tinha certeza e errou. Costumam ensinar mais.</p>${cegos.map(d => `<button class="card click" data-cg="${K.esc(d.id)}"><div class="linha"><span class="cresce num">${d.data.slice(8)}/${d.data.slice(5, 7)} · puzzle ${d.rating}</span></div></button>`).join('')}</section>` : ''}
+        ${n ? '' : '<p class="muted">Nenhuma resposta ainda. A pergunta aparece nos puzzles de Táticas, depois do primeiro lance.</p>'}`;
+      main.querySelectorAll('[data-cg]').forEach(b => b.onclick = () => K.refazer(b.dataset.cg, () => tela(volta)));
+    };
+    desenhar();
+    let vivo = true; K.pzCarregado.then(() => { if (vivo) desenhar(); });
+    return () => { vivo = false; };
+  }, { voltar: volta, cat: 'revisar' });
+}
+return { NIVEIS, sortear, registrar, retorno, resumo, leitura, tela };
+};
+if (typeof module !== 'undefined') module.exports = raiz.CertezaMod;
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* Xadrez de Bolso — interface. Depende de window.Xadrez (motor) e window.Conteudo. */
@@ -3769,7 +3823,7 @@ function executorPuzzle(host, o) {
   function carregar(p) {
     if (!p) { o.aoAcabar && o.aoAcabar(); return; }
     pzInicio = Date.now();
-    Object.assign(st, { p, ch: new Chess(p.fen), i: 0, falhou: false, feito: false, animando: false, refuta: null, refOk: false });
+    Object.assign(st, { p, ch: new Chess(p.fen), i: 0, falhou: false, feito: false, animando: false, refuta: null, refOk: false, cert: null, certDito: false, pedeCert: Certeza.sortear(o.auto || o.semPorque), depoisCert: null });
     acoes.hidden = false;
     st.lado = st.ch.turn === X.WHITE ? 'w' : 'b';
     tb.orient = st.lado; tb.setas = []; tb.dica = null; tb.marcas = [];
@@ -3799,6 +3853,7 @@ function executorPuzzle(host, o) {
     if (st.falhou) return;
     st.falhou = true;
     const d = registrarPuzzle(st.p, false, o.rated);
+    if (st.cert) Certeza.registrar(st.p, st.cert, false);
     o.aoResultado && o.aoResultado(false, st.p, d);
     if (!silencioso && o.auto) { st.feito = true; }
   }
@@ -3833,7 +3888,7 @@ function executorPuzzle(host, o) {
         sair();
         if (k === 'outro') { if (previsto) guardarRefuta({ onde: 'puzzle', id: p.id, fen: antes, u, r: previsto, ok: null, dec: 'trocou' }); return; }
         st.refOk = true; lance(mv);
-        if (k === 'manter' && previsto) retorno(p, antes, depois, u, previsto);
+        if (k === 'manter' && previsto) { const rt = () => retorno(p, antes, depois, u, previsto); if (st.pedeCert && !st.cert && st.animando) st.depoisCert = rt; else rt(); }
       };
     };
     st.refuta = mv2 => {
@@ -3856,8 +3911,25 @@ function executorPuzzle(host, o) {
     d.innerHTML = j.ok || daLinha ? '<strong>Boa previsão.</strong><span>Você achou uma das melhores respostas dele.</span>' : `<strong>A resposta mais forte era ${esc(sanDe(depois, j.best))}</strong><span>Você previu ${esc(sanDe(depois, r))}.</span>`;
     fb.prepend(d);
   }
+  /* 1º lance do puzzle: marcar a certeza antes de ver o resultado */
+  function perguntarCerteza(mv) {
+    const u = uciDe(mv), c = st.ch.clone(), m = c.find(u);
+    if (!m) return false;
+    c.make(m);
+    st.animando = true; acoes.hidden = true; tb.setas = []; tb.dica = null; tb.posicao(c, [u.slice(0, 2), u.slice(2, 4)]);
+    fb.innerHTML = `<div class="aviso ouro pop"><strong>Quanta certeza você tem?</strong><div class="linha" style="gap:8px">${Certeza.NIVEIS.map(([k, n]) => `<button class="btn cresce" style="padding-inline:6px" data-ct="${k}">${n}</button>`).join('')}</div><button class="btn peq" data-ct="">Escolher outro lance</button></div>`;
+    $$('[data-ct]', fb).forEach(b => b.onclick = () => {
+      st.animando = false; acoes.hidden = false; fb.innerHTML = ''; tb.posicao(st.ch, null);
+      const dep = st.depoisCert; st.depoisCert = null;
+      if (!b.dataset.ct) { st.refOk = false; return; }
+      st.cert = b.dataset.ct; lance(mv); if (dep) dep();
+    });
+    return true;
+  }
   function lance(mv) {
-    if (cfgOn('refutePuzzle') && !o.auto && st.i === 0 && !st.falhou && !st.refOk && refutar(mv)) return;
+    if (st.pedeCert && st.i === 0 && !st.falhou && !st.cert && (S.cfg.certeza !== 'sempre' || st.refOk || !cfgOn('refutePuzzle')) && perguntarCerteza(mv)) return;
+    if (!st.cert && cfgOn('refutePuzzle') && !o.auto && st.i === 0 && !st.falhou && !st.refOk && refutar(mv)) return;
+    if (st.pedeCert && st.i === 0 && !st.falhou && !st.cert && perguntarCerteza(mv)) return;
     const u = uciDe(mv);
     const esperado = st.p.line[st.i];
     const ultimo = st.i === st.p.line.length - 1;
@@ -3870,7 +3942,8 @@ function executorPuzzle(host, o) {
       tb.piscar(mv.to, 'erro-flash', 450);
       falhar(false);
       if (o.auto) { st.feito = true; mostrarSolucao(); falar('mal', 'Errou', solTxt()); return; }
-      falar('mal', 'Não é esse.', 'Procure xeques, capturas e ameaças. Tente de novo.');
+      const cr = st.cert && !st.certDito ? Certeza.retorno(st.cert, false) : ''; st.certDito = true;
+      falar('mal', 'Não é esse.', (cr ? cr + '<br>' : '') + 'Procure xeques, capturas e ameaças. Tente de novo.');
       fb.innerHTML = ''; botaoExplicar(fb, { fen: st.ch.fen(), jogado: u, certo: esperado, temas: st.p.themes }, tb);
       return;
     }
@@ -3889,11 +3962,11 @@ function executorPuzzle(host, o) {
   function resolvido() {
     st.feito = true;
     let d = 0;
-    if (!st.falhou) { d = registrarPuzzle(st.p, true, o.rated); som('certo'); o.aoResultado && o.aoResultado(true, st.p, d); }
+    if (!st.falhou) { d = registrarPuzzle(st.p, true, o.rated); if (st.cert) Certeza.registrar(st.p, st.cert, true); som('certo'); o.aoResultado && o.aoResultado(true, st.p, d); }
     if (o.auto) { if (!st.falhou) setTimeout(() => carregar(o.proximo()), 350); else setTimeout(() => carregar(o.proximo()), 600); return; }
     const temas = st.p.themes.map(t => C.TEMAS[t] || t).join(' · ');
     if (st.falhou) falar('', 'Resolvido, depois de errar', `Volta amanhã na revisão. ${esc(temas)}<br>${solTxt()}`);
-    else falar('ok', o.rated && d ? `Correto! ${d > 0 ? '+' : ''}${d}` : 'Correto!', `${esc(temas)}<br>${solTxt()}`);
+    else falar('ok', o.rated && d ? `Correto! ${d > 0 ? '+' : ''}${d}` : 'Correto!', `${esc(temas)}<br>${solTxt()}${st.cert && Certeza.retorno(st.cert, true) ? '<br>' + Certeza.retorno(st.cert, true) : ''}`);
     botoes();
     if (!st.falhou) perguntarPorque();
   }
@@ -4307,6 +4380,7 @@ function telaTaticas() {
     if (!pzPronto) pzCarregado.then(() => { if (abaAtual === 'taticas' && $('main')) desenhar(); });
   });
 }
+const Certeza = window.CertezaMod({ S: () => S, esc, hoje, salvar, pzCarregado, tela, puzzle: id => puzzle(id), refazer: (id, volta) => { let p = puzzle(id); tela('Certo, mas errado', main => { main.innerHTML = '<div class="pz pilha" style="gap:12px"></div>'; executorPuzzle($('.pz', main), { rated: false, semPorque: true, proximo: () => { const x = p; p = null; return x; }, aoAcabar: volta }); }, { voltar: volta, cat: 'revisar' }); } });
 const Misto = window.MistoMod({ S: () => S, PZ: () => PZ, C, esc, som, hoje, salvar, pzCarregado, executorPuzzle, tela, irAba, setAba: k => { abaAtual = k; }, treinoTema: t => treinoTema(t) });
 function sessaoPuzzles(titulo, opts) {
   tela(titulo, main => {
@@ -5152,12 +5226,13 @@ function telaPerfil() {
         <span class="muted" style="font-size:.88rem">${cl.prox ? `Rating ${S.rating}. Faltam ${cl.falta} pontos para chegar a ${cl.prox}.` : `Rating ${S.rating}. Você está na classe máxima.`}</span></section>
       <div class="pilha">
         <button class="card click" data-k="prog"><h3>Progresso</h3><span class="muted" style="font-size:.88rem">Rating, temas fortes e fracos, partidas por nível, recordes.</span></button>
+        <button class="card click" data-k="certeza"><h3>Certeza e acerto</h3><span class="muted" style="font-size:.88rem">Quando você diz que tem certeza, acerta mesmo?</span></button>
         <button class="card click" data-k="balanca"><h3>Balança de treino</h3><span class="muted" style="font-size:.88rem">Quanto tempo você passa jogando e revisando.</span></button>
         <button class="card click" data-k="diario"><h3>Diário de erros e decisões</h3><span class="muted" style="font-size:.88rem">Suas anotações nos erros e as vezes que você trocou de lance.</span></button>
         <button class="card click" data-k="exportar"><h3>Exportar dados</h3><span class="muted" style="font-size:.88rem">Leve suas anotações, partidas e puzzles para uma IA, planilha ou outro programa.</span></button>
         <button class="card click" data-k="ajustes"><h3>Configurações</h3><span class="muted" style="font-size:.88rem">Tema, peças, tabuleiro, tamanho do texto, notação, sons e backup.</span></button>
       </div>`;
-    $$('[data-k]', main).forEach(b => b.onclick = () => ({ prog: telaProgresso, balanca: () => Balanca.telaBalanca(telaPerfil), ajustes: telaAjustes, diario: () => telaDiario('notas', telaPerfil), exportar: () => Exportar.telaExportar(telaPerfil) })[b.dataset.k]());
+    $$('[data-k]', main).forEach(b => b.onclick = () => ({ prog: telaProgresso, certeza: () => Certeza.tela(telaPerfil), balanca: () => Balanca.telaBalanca(telaPerfil), ajustes: telaAjustes, diario: () => telaDiario('notas', telaPerfil), exportar: () => Exportar.telaExportar(telaPerfil) })[b.dataset.k]());
   }, { voltar: () => irAba(abaAtual) });
 }
 const telaTreinos = telaPerfil;
@@ -5413,7 +5488,7 @@ function telaAjustes(rolagem) {
           <div class="seg seg-cfg" id="plano-tam">${[[1, '1 tarefa'], [2, '2 tarefas'], [5, 'Completo (5)']].map(([v, n]) => `<button data-pt="${v}" aria-pressed="${(S.cfg.planoTam || 5) === v}">${n}</button>`).join('')}</div></section>
         <section class="card"><b>Regras nas lições</b><span class="muted" style="font-size:.85rem">Quando um texto tem várias regras, quantas mostrar de cada vez.</span>
           <div class="seg seg-cfg" id="regras-cfg">${[[1, '1 por vez'], [2, '2 por vez'], ['todas', 'Todas']].map(([v, n]) => `<button data-rg="${v}" aria-pressed="${String(S.cfg.regras === 2 || S.cfg.regras === 'todas' ? S.cfg.regras : 1) === String(v)}">${n}</button>`).join('')}</div></section>
-        <section class="card"><b>Diga por quê</b><span class="muted" style="font-size:.85rem">Depois de acertar um puzzle de primeira, escolha entre três motivos. Só em puzzles com um motivo claro.</span>${seg('porque-q', 'pq', [['nunca', 'Nunca'], ['asvezes', 'Às vezes'], ['sempre', 'Sempre']], S.cfg.porque || 'asvezes')}</section><section class="card">${sw('refutePuzzle', 'Refute seu lance nos puzzles', 'No primeiro lance, você joga a resposta do adversário antes de confirmar. Não aparece no Relâmpago nem no Pica-pau.')}</section><section class="card">${sw('anotarErros', 'Anotar minha visão nos erros', 'Mostra o botão "Anotar minha visão" ao lado de "Explicar melhor". As notas ficam no Diário (Perfil).')}</section>`, 'c-tr')}
+        <section class="card"><b>Certeza antes da resposta</b><span class="muted" style="font-size:.85rem">Depois do primeiro lance de um puzzle, marque certo, em dúvida ou chute antes de ver o resultado. O rating não muda.</span>${seg('certeza-q', 'ct', [['nunca', 'Nunca'], ['asvezes', 'Às vezes'], ['sempre', 'Sempre']], S.cfg.certeza || 'asvezes')}</section><section class="card"><b>Diga por quê</b><span class="muted" style="font-size:.85rem">Depois de acertar um puzzle de primeira, escolha entre três motivos. Só em puzzles com um motivo claro.</span>${seg('porque-q', 'pq', [['nunca', 'Nunca'], ['asvezes', 'Às vezes'], ['sempre', 'Sempre']], S.cfg.porque || 'asvezes')}</section><section class="card">${sw('refutePuzzle', 'Refute seu lance nos puzzles', 'No primeiro lance, você joga a resposta do adversário antes de confirmar. Não aparece no Relâmpago nem no Pica-pau.')}</section><section class="card">${sw('anotarErros', 'Anotar minha visão nos erros', 'Mostra o botão "Anotar minha visão" ao lado de "Explicar melhor". As notas ficam no Diário (Perfil).')}</section>`, 'c-tr')}
       ${secao('Som e toque', ICON.fogo, `<section class="card">${sw('som', 'Sons', 'Clique ao mover, aviso ao errar.')}${sw('vibrar', 'Vibração', 'O celular vibra de leve quando você erra.')}</section>`, 'c-som')}
       ${secao('Seus dados', ICON.livro, `<section class="card"><b>Exportar para análise</b><span class="muted" style="font-size:.85rem">Anotações, trocas de lance, partidas e puzzles em formato para IA, planilha ou programa de xadrez.</span><div class="barra-btns"><button class="btn pri peq" id="ir-exp">Exportar dados</button></div></section>
         <section class="card"><b>Fazer backup do progresso</b><span class="muted" style="font-size:.85rem">Seu progresso fica só neste aparelho. Guarde uma cópia antes de trocar de celular ou limpar o navegador.</span>
@@ -5438,6 +5513,7 @@ function telaAjustes(rolagem) {
     $$('#nivel-p [data-niv]', main).forEach(b => b.onclick = () => { S.cfg.nivel = +b.dataset.niv; salvar(); $$('#nivel-p button', main).forEach(x => x.setAttribute('aria-pressed', x === b)); });
     $$('#cor-p [data-corp]', main).forEach(b => b.onclick = () => { S.cfg.cor = b.dataset.corp; salvar(); $$('#cor-p button', main).forEach(x => x.setAttribute('aria-pressed', x === b)); });
     ligarModoPensada(main);
+    $$('#certeza-q [data-ct]', main).forEach(b => b.onclick = () => { S.cfg.certeza = b.dataset.ct; salvar(); $$('#certeza-q button', main).forEach(x => x.setAttribute('aria-pressed', x === b)); });
     $$('#porque-q [data-pq]', main).forEach(b => b.onclick = () => { S.cfg.porque = b.dataset.pq; salvar(); $$('#porque-q button', main).forEach(x => x.setAttribute('aria-pressed', x === b)); });
     $$('#refute-q [data-rq]', main).forEach(b => b.onclick = () => { S.cfg.refuteQuando = b.dataset.rq; salvar(); $$('#refute-q button', main).forEach(x => x.setAttribute('aria-pressed', x === b)); });
     $$('#plano-tam [data-pt]', main).forEach(b => b.onclick = () => { S.cfg.planoTam = +b.dataset.pt; salvar(); $$('#plano-tam button', main).forEach(x => x.setAttribute('aria-pressed', x === b)); });
