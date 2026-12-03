@@ -2753,7 +2753,7 @@ function rodadaPuzzles(titulo, temas, n, precisa, aoFim) {
     const fila = base.slice(0, n).sort((a, b) => a.rating - b.rating);
     let k = 0, ok = 0;
     main.innerHTML = `<div class="linha"><div class="progresso cresce" style="height:12px"><i id="rp-bar" style="width:0%"></i></div><span class="chip ok num" id="rp-ok">0 ✓</span></div><div class="pz pilha" style="gap:12px"></div>`;
-    K.executorPuzzle($('.pz', main), { rated: true, titulo: '',
+    K.executorPuzzle($('.pz', main), { rated: true, semPorque: true, titulo: '',
       proximo: () => fila[k] || null,
       aoResultado: certo => { k++; if (certo) ok++; $('#rp-bar', main).style.width = Math.round(k / fila.length * 100) + '%'; $('#rp-ok', main).textContent = ok + ' ✓'; },
       aoAcabar: () => { main.innerHTML = `<div class="card pop" style="align-items:center;text-align:center;padding:26px"><span class="eyebrow">${esc(titulo)}</span><div class="grande-alvo">${ok}/${fila.length}</div><p class="muted">${ok >= precisa ? 'Passou!' : `Precisava de ${precisa}.`}</p></div>`; aoFim(ok >= precisa, fila.length ? ok / fila.length : 0); } });
@@ -2918,6 +2918,7 @@ function coletar(partes, per) {
     o.temas = Object.entries(s.temas).map(([t, v]) => ({ tema: C.TEMAS[t] || t, tentativas: v.n, acertos: v.ok, aproveitamento: Math.round(v.ok / v.n * 100) })).sort((a, b) => a.aproveitamento - b.aproveitamento);
     o.rating_por_dia = Object.entries(s.hist).filter(([d]) => dentro(d, ini)).sort().map(([data, rating]) => ({ data, rating }));
     o.golpe_ou_nao = (s.golpes || []).filter(g => dentro(g.data, ini)).map(g => { const p = K.puzzle(g.id) || K.quieto(g.id); return { data: g.data, posicao: g.id, havia_golpe: g.havia ? 'sim' : 'não', eu_disse: g.disse ? 'sim' : 'não', acertei_tudo: g.ok ? 'sim' : 'não', segundos: g.seg, fen: p ? p.fen : '' }; });
+    o.diga_por_que = (s.porques || []).filter(g => dentro(g.data, ini)).map(g => { const p = K.puzzle(g.id), nm = t => C.TEMAS[t] || t; return { data: g.data, puzzle: g.id, motivo_certo: nm(g.certo), eu_disse: nm(g.disse), acertei: g.ok ? 'sim' : 'não', fen: p ? p.fen : '' }; });
     o.tentativas_puzzles = (s.log || []).filter(l => dentro(l[0], ini)).map(l => { const p = K.puzzle(l[1]); return { data_hora: l[0], puzzle: l[1], acertou: l[2] ? 'sim' : 'não', rating_puzzle: l[3], segundos: l[4], meu_rating: l[5], temas: p ? p.themes.map(t => C.TEMAS[t] || t) : [], fen: p ? p.fen : '' }; });
     o.jogos_de_habilidade = Object.entries(s.mini || {}).map(([id, r]) => ({ jogo: (K.Jogos.JOGOS.find(j => j.id === id) || {}).nome || id, recorde: r.best, nivel: r.nivel }));
   }
@@ -2957,13 +2958,14 @@ function markdown(o) {
   if (o.temas) {
     L.push('## Puzzles por tema (desde o início)', '', '| Tema | Tentativas | Acertos | % |', '|---|---|---|---|'); o.temas.forEach(t => L.push(`| ${t.tema} | ${t.tentativas} | ${t.acertos} | ${t.aproveitamento} |`));
     const gg = o.golpe_ou_nao; if (gg.length) L.push('', `Golpe ou não? ${gg.length} posições: ${gg.filter(g => g.acertei_tudo === 'sim').length} certas; golpe que não vi: ${gg.filter(g => g.havia_golpe === 'sim' && g.eu_disse === 'não').length} de ${gg.filter(g => g.havia_golpe === 'sim').length}; golpe imaginado: ${gg.filter(g => g.havia_golpe === 'não' && g.eu_disse === 'sim').length} de ${gg.filter(g => g.havia_golpe === 'não').length}.`);
+    const pq = o.diga_por_que; if (pq.length) { L.push('', `Diga por quê (motivo do lance, depois de acertar): ${pq.filter(g => g.acertei === 'sim').length} de ${pq.length} certos. Trocas de motivo:`); pq.filter(g => g.acertei !== 'sim').slice(-30).forEach(g => L.push(`- era ${g.motivo_certo}, marquei ${g.eu_disse}${g.fen ? '. FEN: `' + g.fen + '`' : ''}`)); }
     const tt = o.tentativas_puzzles; if (tt.length) { const ok = tt.filter(t => t.acertou === 'sim'), med = a => { const s = a.map(t => t.segundos).filter(Boolean).sort((x, y) => x - y); return s.length ? s[s.length >> 1] + 's' : '—'; }; L.push('', `No período: ${tt.length} tentativas, ${ok.length} certas. Tempo mediano: ${med(ok)} nos acertos e ${med(tt.filter(t => t.acertou !== 'sim'))} nos erros.`, '', 'Últimos erros:'); tt.filter(t => t.acertou !== 'sim').slice(-30).forEach(t => L.push(`- ${t.data_hora.slice(0, 10)} · puzzle ${t.rating_puzzle} · ${t.segundos}s · ${t.temas.join(', ')}${t.fen ? ' · FEN: `' + t.fen + '`' : ''}`)); }
     L.push('');
   }
   return L.join('\n');
 }
 const FORMATOS = [['ia', 'Para IA', 'Relatório em texto, já com um pedido pronto. Cole no Claude, ChatGPT ou NotebookLM.', 'md', 'text/markdown'], ['csv', 'Planilha', 'Tabela para Excel ou Google Planilhas. Uma tabela por vez.', 'csv', 'text/csv'], ['pgn', 'Partidas', 'PGN: abre no Lichess, Chess.com e em qualquer programa de xadrez.', 'pgn', 'application/x-chess-pgn'], ['json', 'Completo', 'JSON com tudo, para programas e scripts.', 'json', 'application/json']];
-const TABELAS = [['anotacoes', 'Anotações'], ['trocas_de_lance', 'Trocas'], ['refutacoes', 'Refutações'], ['partidas', 'Partidas'], ['erros', 'Erros'], ['tentativas_puzzles', 'Puzzles'], ['golpe_ou_nao', 'Golpe ou não'], ['temas', 'Temas']];
+const TABELAS = [['anotacoes', 'Anotações'], ['trocas_de_lance', 'Trocas'], ['refutacoes', 'Refutações'], ['partidas', 'Partidas'], ['erros', 'Erros'], ['tentativas_puzzles', 'Puzzles'], ['golpe_ou_nao', 'Golpe ou não'], ['diga_por_que', 'Diga por quê'], ['temas', 'Temas']];
 function telaExportar(volta) {
   let fmt = 'ia', per = 0, tab = 'anotacoes', partes = new Set(PARTES.map(p => p[0]));
   tela('Exportar dados', main => {
@@ -3006,6 +3008,91 @@ function telaExportar(volta) {
 return { telaExportar, _t: { coletar, markdown, csv, pgn } };
 };
 })();
+
+/* "Diga por quê": depois de acertar um puzzle, escolher entre 3 motivos por que a sequência funciona.
+   As alternativas erradas só entram quando dá para PROVAR, na linha do puzzle, que são falsas. */
+(function (raiz) {
+raiz.PorqueMod = function (X) {
+'use strict';
+const { Chess } = X;
+/* temas específicos o bastante para virar motivo, do mais concreto ao mais geral */
+const MOTIVO = {
+  'mate-sufocado': 'O cavalo dá mate porque o rei está cercado pelas próprias peças.',
+  corredor: 'O rei está preso atrás das próprias peças e toma mate na última fileira.',
+  'xeque-duplo': 'Duas peças dão xeque juntas, então o rei é obrigado a se mover.',
+  garfo: 'Uma peça ataca dois alvos ao mesmo tempo e só um pode ser salvo.',
+  espeto: 'A peça mais valiosa sai da linha e a que estava atrás é capturada.',
+  'ataque-descoberto': 'Uma peça sai da frente e abre o ataque de outra.',
+  cravada: 'Uma peça dele não pode se mover sem expor algo mais valioso.',
+  'peca-presa': 'Uma peça dele fica sem casas seguras para fugir.',
+  'remover-defensor': 'A peça que defendia é eliminada e o que ela protegia cai.',
+  desvio: 'Um defensor é obrigado a abandonar a tarefa dele.',
+  atracao: 'Uma peça dele é forçada a ir para uma casa ruim.',
+  interferencia: 'Uma peça entra no meio do caminho e corta a defesa dele.',
+  'abrir-caminho': 'Uma peça sai do caminho para outra usar a linha ou a casa.',
+  promocao: 'O peão chega à última fileira e vira uma peça nova.',
+  'peca-indefesa': 'Havia uma peça dele sem defesa e deu para capturá-la.',
+  intermediario: 'Antes da jogada esperada, entra uma ameaça que precisa de resposta.',
+  'lance-silencioso': 'Um lance calmo, sem xeque nem captura, cria uma ameaça sem defesa.',
+  sacrificio: 'Vale entregar material, porque o que vem depois compensa.',
+};
+const ORDEM = Object.keys(MOTIVO);
+
+/* fatos comprováveis da linha (só os lances de quem resolve) */
+function fatos(p) {
+  const c = new Chess(p.fen), eu = c.turn;
+  const f = { captura: false, promo: false, duplo: false, garfo: false, descoberto: false, cavaloMate: false, mate: false, quieto: false };
+  const valiosas = ch => { const r = []; for (let s = 0; s < 128; s++) { if (s & 0x88) { s += 7; continue; } const q = ch.board[s]; if (q && (q & 8) !== eu) r.push(s); } return r; };
+  p.line.forEach((u, i) => {
+    const m = c.find(u); if (!m) return;
+    if (i % 2) { c.make(m); return; }
+    const antes = {};
+    valiosas(c).forEach(s => { antes[s] = c.attackers(s, eu).filter(a => a !== m.from).length; });
+    const xeque = /[+#]/.test(c.san(m));
+    if (m.captured) f.captura = true;
+    if (m.promo) f.promo = true;
+    if (!m.captured && !xeque && !m.promo) f.quieto = true;
+    const cavalo = X.SYMBOLS[m.piece & 7] === 'n';
+    c.make(m);
+    if (c.inCheck() && c.attackers(c.kings[c.turn >> 3], eu).length > 1) f.duplo = true;
+    if (c.isCheckmate()) { f.mate = true; if (cavalo) f.cavaloMate = true; }
+    /* toda peça ou peão atacado conta: na dúvida, "pode ser garfo" e a alternativa não entra */
+    const alvos = valiosas(c);
+    if (alvos.filter(s => c.attackers(s, eu).includes(m.to)).length > 1) f.garfo = true;
+    if (alvos.some(s => c.attackers(s, eu).filter(a => a !== m.to).length > (antes[s] || 0))) f.descoberto = true;
+  });
+  return f;
+}
+/* motivos que esta linha comprovadamente NÃO tem */
+function falsos(p) {
+  const f = fatos(p), tem = t => p.themes.includes(t), r = [];
+  const add = (t, ok) => { if (ok && !tem(t)) r.push(t); };
+  add('mate-sufocado', !f.cavaloMate);
+  add('corredor', !f.mate);
+  add('xeque-duplo', !f.duplo);
+  add('garfo', !f.garfo);
+  add('ataque-descoberto', !f.descoberto && !f.duplo);
+  add('promocao', !f.promo);
+  add('peca-indefesa', !f.captura);
+  add('lance-silencioso', !f.quieto);
+  return r;
+}
+const emb = a => a.map(x => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
+/* -> null (não dá para perguntar) ou {certo, opcoes: [{t, txt}]} */
+function pergunta(p) {
+  const certo = ORDEM.find(t => p.themes.includes(t));
+  if (!certo) return null;
+  const fs = emb(falsos(p));
+  /* alternativas de mate só fazem sentido quando há mate; senão seriam fáceis demais */
+  const mate = p.themes.some(t => /^mate\d/.test(t));
+  const ord = fs.filter(t => mate || !/corredor|mate-sufocado/.test(t)).concat(fs.filter(t => !mate && /corredor|mate-sufocado/.test(t)));
+  if (ord.length < 2) return null;
+  return { certo, opcoes: emb([certo, ord[0], ord[1]]).map(t => ({ t, txt: MOTIVO[t] })) };
+}
+return { pergunta, falsos, fatos, MOTIVO, ORDEM };
+};
+if (typeof module !== 'undefined') module.exports = raiz.PorqueMod;
+})(typeof window !== 'undefined' ? window : globalThis);
 
 /* Xadrez de Bolso — interface. Depende de window.Xadrez (motor) e window.Conteudo. */
 (function () {
@@ -3391,6 +3478,7 @@ class Tabuleiro {
 function uciDe(mv) { return mv.from + mv.to + (mv.promo || ''); }
 
 /* ================= puzzles ================= */
+const Porque = window.PorqueMod(X);
 let PZ = [], PZ_ID = {}, pzPronto = false;
 const pzCarregado = fetch('puzzles.json').then(r => r.json()).then(a => { PZ = a; PZ.forEach(p => PZ_ID[p.id] = p); pzPronto = true; }).catch(() => { pzPronto = true; });
 function puzzle(id) { return PZ_ID[id] || S.meus.find(p => p.id === id); }
@@ -3609,6 +3697,30 @@ function executorPuzzle(host, o) {
     if (st.falhou) falar('', 'Resolvido, depois de errar', `Volta amanhã na revisão. ${esc(temas)}<br>${solTxt()}`);
     else falar('ok', o.rated && d ? `Correto! ${d > 0 ? '+' : ''}${d}` : 'Correto!', `${esc(temas)}<br>${solTxt()}`);
     botoes();
+    if (!st.falhou) perguntarPorque();
+  }
+  /* "Diga por quê": só depois de acertar de primeira; não mexe no rating */
+  function perguntarPorque() {
+    const modo = S.cfg.porque || 'asvezes', p = st.p;
+    if (o.semPorque || modo === 'nunca' || (modo === 'asvezes' && Math.random() >= 1 / 3)) return;
+    const q = Porque.pergunta(p); if (!q) return;
+    /* treino por tema já diz o motivo no título */
+    if (String(o.titulo || '').includes(C.TEMAS[q.certo] || '-')) return;
+    /* o balão mostra o tema e a linha: esconde até a resposta, para não entregar */
+    const s = $('.s-pz', host), guardado = s.innerHTML; s.textContent = 'Agora diga por que funciona.';
+    acoes.hidden = true;
+    const d = document.createElement('div'); fb.prepend(d);
+    const acabar = () => { acoes.hidden = false; if (st.p === p) s.innerHTML = guardado; };
+    d.innerHTML = `<div class="aviso ouro pop"><strong>Por que esse lance funciona?</strong><div class="pilha" style="gap:8px">${q.opcoes.map(x => `<button class="btn larg" data-pq="${x.t}" style="text-align:left;justify-content:flex-start;white-space:normal;font-weight:600">${esc(x.txt)}</button>`).join('')}</div><button class="btn peq" data-pular>Pular</button></div>`;
+    $('[data-pular]', d).onclick = () => { d.remove(); acabar(); };
+    $$('[data-pq]', d).forEach(b => b.onclick = () => {
+      const t = b.dataset.pq, ok = t === q.certo;
+      (S.porques || (S.porques = [])).push({ data: hoje(), id: p.id, certo: q.certo, disse: t, ok }); if (S.porques.length > 1000) S.porques = S.porques.slice(-1000);
+      if (ok) ganhaXP(3); salvar(); som(ok ? 'certo' : 'erro');
+      d.innerHTML = `<div class="aviso ${ok ? 'ok' : 'info'} pop"><strong>${ok ? 'Isso: ' : 'O motivo é outro: '}${esc((C.TEMAS[q.certo] || q.certo).toLowerCase())}.</strong><span>${esc(Porque.MOTIVO[q.certo])}</span>${ok ? '' : `<span class="muted" style="font-size:.85rem">Você marcou "${esc(C.TEMAS[t] || t)}", que não acontece nesta linha. Toque em "Ver de novo" e procure o motivo.</span>`}</div>`;
+      acabar();
+      if (!ok) botaoExplicar(d, { fen: p.fen, certo: p.line[0], temas: p.themes, ctx: 'Diga por quê' }, tb);
+    });
   }
   carregar(o.proximo());
   return { carregar };
@@ -3903,7 +4015,7 @@ function abrirLicao(id) {
           if (!lista.length) { k++; return passo(); }
           corpo.innerHTML = `<div class="texto-licao"><p>${esc(p.html)}</p></div><div class="pz pilha"></div>`;
           let i = 0;
-          executorPuzzle($('.pz', corpo), { rated: false, titulo: `${Math.min(i + 1, lista.length)} de ${lista.length}`, proximo: () => lista[i++] || null, aoAcabar: () => { $('.pz', corpo).innerHTML = `<div class="aviso ok"><strong>Série concluída.</strong><span>Há muito mais deste tema na aba Táticas.</span></div>`; avancar(); } });
+          executorPuzzle($('.pz', corpo), { rated: false, semPorque: true, titulo: `${Math.min(i + 1, lista.length)} de ${lista.length}`, proximo: () => lista[i++] || null, aoAcabar: () => { $('.pz', corpo).innerHTML = `<div class="aviso ok"><strong>Série concluída.</strong><span>Há muito mais deste tema na aba Táticas.</span></div>`; avancar(); } });
         },
       };
       RENDER[p.t]();
@@ -5093,7 +5205,7 @@ function telaAjustes(rolagem) {
           <div class="seg seg-cfg" id="plano-tam">${[[1, '1 tarefa'], [2, '2 tarefas'], [5, 'Completo (5)']].map(([v, n]) => `<button data-pt="${v}" aria-pressed="${(S.cfg.planoTam || 5) === v}">${n}</button>`).join('')}</div></section>
         <section class="card"><b>Regras nas lições</b><span class="muted" style="font-size:.85rem">Quando um texto tem várias regras, quantas mostrar de cada vez.</span>
           <div class="seg seg-cfg" id="regras-cfg">${[[1, '1 por vez'], [2, '2 por vez'], ['todas', 'Todas']].map(([v, n]) => `<button data-rg="${v}" aria-pressed="${String(S.cfg.regras === 2 || S.cfg.regras === 'todas' ? S.cfg.regras : 1) === String(v)}">${n}</button>`).join('')}</div></section>
-        <section class="card">${sw('refutePuzzle', 'Refute seu lance nos puzzles', 'No primeiro lance, você joga a resposta do adversário antes de confirmar. Não aparece no Relâmpago nem no Pica-pau.')}</section><section class="card">${sw('anotarErros', 'Anotar minha visão nos erros', 'Mostra o botão "Anotar minha visão" ao lado de "Explicar melhor". As notas ficam no Diário (Perfil).')}</section>`, 'c-tr')}
+        <section class="card"><b>Diga por quê</b><span class="muted" style="font-size:.85rem">Depois de acertar um puzzle de primeira, escolha entre três motivos. Só em puzzles com um motivo claro.</span>${seg('porque-q', 'pq', [['nunca', 'Nunca'], ['asvezes', 'Às vezes'], ['sempre', 'Sempre']], S.cfg.porque || 'asvezes')}</section><section class="card">${sw('refutePuzzle', 'Refute seu lance nos puzzles', 'No primeiro lance, você joga a resposta do adversário antes de confirmar. Não aparece no Relâmpago nem no Pica-pau.')}</section><section class="card">${sw('anotarErros', 'Anotar minha visão nos erros', 'Mostra o botão "Anotar minha visão" ao lado de "Explicar melhor". As notas ficam no Diário (Perfil).')}</section>`, 'c-tr')}
       ${secao('Som e toque', ICON.fogo, `<section class="card">${sw('som', 'Sons', 'Clique ao mover, aviso ao errar.')}${sw('vibrar', 'Vibração', 'O celular vibra de leve quando você erra.')}</section>`, 'c-som')}
       ${secao('Seus dados', ICON.livro, `<section class="card"><b>Exportar para análise</b><span class="muted" style="font-size:.85rem">Anotações, trocas de lance, partidas e puzzles em formato para IA, planilha ou programa de xadrez.</span><div class="barra-btns"><button class="btn pri peq" id="ir-exp">Exportar dados</button></div></section>
         <section class="card"><b>Fazer backup do progresso</b><span class="muted" style="font-size:.85rem">Seu progresso fica só neste aparelho. Guarde uma cópia antes de trocar de celular ou limpar o navegador.</span>
@@ -5118,6 +5230,7 @@ function telaAjustes(rolagem) {
     $$('#nivel-p [data-niv]', main).forEach(b => b.onclick = () => { S.cfg.nivel = +b.dataset.niv; salvar(); $$('#nivel-p button', main).forEach(x => x.setAttribute('aria-pressed', x === b)); });
     $$('#cor-p [data-corp]', main).forEach(b => b.onclick = () => { S.cfg.cor = b.dataset.corp; salvar(); $$('#cor-p button', main).forEach(x => x.setAttribute('aria-pressed', x === b)); });
     ligarModoPensada(main);
+    $$('#porque-q [data-pq]', main).forEach(b => b.onclick = () => { S.cfg.porque = b.dataset.pq; salvar(); $$('#porque-q button', main).forEach(x => x.setAttribute('aria-pressed', x === b)); });
     $$('#refute-q [data-rq]', main).forEach(b => b.onclick = () => { S.cfg.refuteQuando = b.dataset.rq; salvar(); $$('#refute-q button', main).forEach(x => x.setAttribute('aria-pressed', x === b)); });
     $$('#plano-tam [data-pt]', main).forEach(b => b.onclick = () => { S.cfg.planoTam = +b.dataset.pt; salvar(); $$('#plano-tam button', main).forEach(x => x.setAttribute('aria-pressed', x === b)); });
     $$('#regras-cfg [data-rg]', main).forEach(b => b.onclick = () => { S.cfg.regras = b.dataset.rg === 'todas' ? 'todas' : +b.dataset.rg; salvar(); $$('#regras-cfg button', main).forEach(x => x.setAttribute('aria-pressed', x === b)); });
