@@ -429,6 +429,14 @@ nav.abas button[aria-current="page"]::before { content: ""; position: absolute; 
 .tema-btn:hover { background: var(--click-hover); }
 .tema-btn b { font-size: .93rem; }
 .tema-btn span { font-size: .76rem; color: var(--muted); }
+.balanca { display: block; width: min(220px, 100%); margin: 0 auto; color: var(--ink); }
+.balanca-rot { display: grid; grid-template-columns: 1fr 1fr; width: min(260px, 100%); margin: 0 auto; text-align: center; }
+.balanca-rot > span { display: flex; flex-direction: column; }
+.balanca-dia { display: flex; gap: 2px; height: 10px; background: var(--sunken); border-radius: 999px; overflow: hidden; }
+.balanca-dia i, .balanca-leg i { display: block; }
+.balanca-leg { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .82rem; }
+.balanca-leg span { display: flex; align-items: center; gap: 6px; }
+.balanca-leg i { width: 10px; height: 10px; border-radius: 3px; }
 .mini-barra { height: 5px; background: var(--sunken); border-radius: 999px; overflow: hidden; }
 .mini-barra i { display: block; height: 100%; background: var(--accent); }
 
@@ -2910,6 +2918,7 @@ function coletar(partes, per) {
   if (tem('decisoes')) o.trocas_de_lance = (s.decisoes || []).filter(d => dentro(d.data, ini)).map(d => ({ data: d.data, situacao: d.origem === 'refute' ? (d.tipo === 'manteve' ? 'manteve depois de ver a refutação' : 'trocou no Refute seu lance') : d.tipo === 'manteve' ? 'ignorou o aviso do treinador' : d.origem === 'treinador' ? 'desfez após aviso' : 'desfez por conta própria', nivel: d.nivel, lance_numero: d.num, fen: d.fen, primeiro: san(d.fen, d.orig), novo: d.novo ? san(d.fen, d.novo) : '', melhor: d.aval ? san(d.fen, d.aval.best) : '', centipeoes_primeiro: d.aval ? d.aval.orig : '', centipeoes_novo: d.aval && d.aval.novo != null ? d.aval.novo : '', centipeoes_melhor: d.aval ? d.aval.melhor : '', resultado: VERED(d) }));
   if (tem('decisoes')) o.refutacoes = (s.refutas || []).filter(d => dentro(d.data, ini)).map(d => { const c = new K.X.Chess(d.fen); c.play(d.u); const f = c.fen(); return { data: d.data, onde: d.onde, fen: d.fen, meu_lance: san(d.fen, d.u), resposta_prevista: san(f, d.r), melhor_resposta: d.best ? san(f, d.best) : '', acertou_previsao: d.ok == null ? '' : d.ok ? 'sim' : 'não', perda_centipeoes: d.perda == null ? '' : d.perda, decisao: d.dec }; });
   if (tem('partidas')) {
+    o.tempo_de_treino = Object.entries(s.tempo || {}).filter(([d]) => dentro(d, ini)).sort().map(([data, t]) => ({ data, minutos_jogando: +(t.jogar / 60).toFixed(1), minutos_revisando: +(t.revisar / 60).toFixed(1), minutos_treinando: +(t.treinar / 60).toFixed(1) }));
     const err = l => (l || []).map(e => ({ lance: e.num, jogado: e.fen && e.u ? san(e.fen, e.u) : intl(e.san), melhor: e.fen && e.b ? san(e.fen, e.b) : intl(e.melhor), fen: e.fen || '', fase: K.FASE_NOME[e.fase] || e.fase, tipo: K.TIPO_ERRO[e.tipo] || e.tipo, perda_centipeoes: e.perda }));
     o.partidas = s.jogos.filter(j => dentro(j.data, ini)).map(j => ({ origem: 'computador', data: j.data, adversario: 'nível ' + j.nivel, minha_cor: j.cor === 'w' ? 'brancas' : 'pretas', resultado: RES[j.res], lances: pgnLances(j), precisao: j.prec == null ? '' : j.prec, erros: err(j.erros) }))
       .concat(Object.values(s.importadas || {}).filter(j => dentro(String(j.data || j.analisada || '').replace(/\./g, '-'), ini)).map(j => ({ origem: j.plat || 'importada', data: j.data || j.analisada, adversario: j.adversario, minha_cor: j.cor === 'w' ? 'brancas' : 'pretas', resultado: RES[j.resultado] || '', lances: pgnLances(j), precisao: j.prec, erros: err(j.erros) })));
@@ -2954,6 +2963,7 @@ function markdown(o) {
   if (o.anotacoes) { L.push(`## Anotações dos erros (${o.anotacoes.length})`); o.anotacoes.forEach(n => { L.push('', `### ${n.data} · ${n.contexto}`); if (n.fen) L.push(`- FEN: \`${n.fen}\``, `- Joguei: ${n.jogado || '—'} · certo: ${n.certo || '—'}`); if (n.pergunta) L.push(`- Pergunta: ${uma(n.pergunta)}`); if (n.minha_visao) L.push(`- Minha visão: ${uma(n.minha_visao)}`); if (n.tipos.length) L.push(`- Tipo de erro: ${n.tipos.join(', ')}`); if (n.reflexao) L.push(`- Reflexão depois: ${uma(n.reflexao)}`); }); L.push(''); }
   if (o.trocas_de_lance) { L.push(`## Trocas de lance (${o.trocas_de_lance.length})`); o.trocas_de_lance.forEach(d => L.push(`- ${d.data}, lance ${d.lance_numero} (${d.situacao}): ${d.primeiro}${d.novo ? ' → ' + d.novo : ''}. ${d.resultado} Melhor: ${d.melhor || '?'}. FEN: \`${d.fen}\``)); L.push(''); }
   if (o.refutacoes) { const v = o.refutacoes.filter(d => d.acertou_previsao); L.push(`## Refute seu lance (${o.refutacoes.length}): prever a melhor resposta do adversário`, `Previsões boas: ${v.filter(d => d.acertou_previsao === 'sim').length} de ${v.length}.`); o.refutacoes.slice(-60).forEach(d => L.push(`- ${d.data}, ${d.onde}: ${d.meu_lance}; previ ${d.resposta_prevista}${d.melhor_resposta ? ', melhor ' + d.melhor_resposta : ''}${d.perda_centipeoes ? ', perda ' + d.perda_centipeoes : ''}; ${d.decisao || 'sem decisão'}. FEN: \`${d.fen}\``)); L.push(''); }
+  if (o.tempo_de_treino && o.tempo_de_treino.length) { const sm = k => Math.round(o.tempo_de_treino.reduce((a, t) => a + t[k], 0)); L.push('## Balança de treino', `Minutos ativos no app: ${sm('minutos_jogando')} jogando, ${sm('minutos_revisando')} revisando, ${sm('minutos_treinando')} treinando (desde ${o.tempo_de_treino[0].data}).`, ''); }
   if (o.partidas) { L.push(`## Partidas (${o.partidas.length})`); o.partidas.forEach(p => { L.push('', `### ${p.data} · ${p.origem} · ${p.adversario || ''} · ${p.minha_cor} · ${p.resultado}${p.precisao !== '' && p.precisao != null ? ' · precisão ' + p.precisao + '%' : ''}`); if (p.lances) L.push(p.lances); p.erros.forEach(e => L.push(`- Erro no lance ${e.lance}: ${e.jogado}${e.melhor ? ' (melhor ' + e.melhor + ')' : ''} · ${e.tipo} · ${e.fase} · −${e.perda_centipeoes}${e.fen ? ' · FEN: `' + e.fen + '`' : ''}`)); }); L.push(''); }
   if (o.temas) {
     L.push('## Puzzles por tema (desde o início)', '', '| Tema | Tentativas | Acertos | % |', '|---|---|---|---|'); o.temas.forEach(t => L.push(`| ${t.tema} | ${t.tentativas} | ${t.acertos} | ${t.aproveitamento} |`));
@@ -2965,7 +2975,7 @@ function markdown(o) {
   return L.join('\n');
 }
 const FORMATOS = [['ia', 'Para IA', 'Relatório em texto, já com um pedido pronto. Cole no Claude, ChatGPT ou NotebookLM.', 'md', 'text/markdown'], ['csv', 'Planilha', 'Tabela para Excel ou Google Planilhas. Uma tabela por vez.', 'csv', 'text/csv'], ['pgn', 'Partidas', 'PGN: abre no Lichess, Chess.com e em qualquer programa de xadrez.', 'pgn', 'application/x-chess-pgn'], ['json', 'Completo', 'JSON com tudo, para programas e scripts.', 'json', 'application/json']];
-const TABELAS = [['anotacoes', 'Anotações'], ['trocas_de_lance', 'Trocas'], ['refutacoes', 'Refutações'], ['partidas', 'Partidas'], ['erros', 'Erros'], ['tentativas_puzzles', 'Puzzles'], ['golpe_ou_nao', 'Golpe ou não'], ['diga_por_que', 'Diga por quê'], ['temas', 'Temas']];
+const TABELAS = [['anotacoes', 'Anotações'], ['trocas_de_lance', 'Trocas'], ['refutacoes', 'Refutações'], ['partidas', 'Partidas'], ['erros', 'Erros'], ['tentativas_puzzles', 'Puzzles'], ['golpe_ou_nao', 'Golpe ou não'], ['diga_por_que', 'Diga por quê'], ['temas', 'Temas'], ['tempo_de_treino', 'Tempo']];
 function telaExportar(volta) {
   let fmt = 'ia', per = 0, tab = 'anotacoes', partes = new Set(PARTES.map(p => p[0]));
   tela('Exportar dados', main => {
@@ -3092,6 +3102,110 @@ function pergunta(p) {
 return { pergunta, falsos, fatos, MOTIVO, ORDEM };
 };
 if (typeof module !== 'undefined') module.exports = raiz.PorqueMod;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* Balança de treino: tempo ativo jogando × revisando × treinando, e o convite para analisar a última partida.
+   Só conta com a tela visível e algum toque nos últimos 2 minutos. Guarda segundos por dia em S.tempo. */
+(function (raiz) {
+raiz.BalancaMod = function (K) {
+'use strict';
+const PASSO = 5, PARADO = 120000;
+const COR = { jogar: 'var(--gold)', revisar: '#3f97d6', treinar: 'var(--muted)' };
+const S = () => K.S();
+let cat = null, toque = Date.now(), sujo = 0;
+/* telas sem categoria explícita: menus não contam; o resto com botão de voltar é treino */
+const MENUS = ['Aberturas', 'Finais', 'Seu perfil', 'Progresso', 'Configurações', 'Exportar dados', 'Minhas partidas', 'Partidas de mestres', 'Balança de treino', 'Jogos de habilidade', 'Antes de outra partida'];
+const REVISAO = ['Análise da partida', 'Diário de erros e decisões', 'Seu diagnóstico', 'Revisão espaçada', 'Treino de memória'];
+function categoria(titulo, opts) {
+  if (opts.cat !== undefined) return opts.cat;
+  if (REVISAO.includes(titulo)) return 'revisar';
+  return opts.voltar && !MENUS.includes(titulo) ? 'treinar' : null;
+}
+function descarregar() { if (sujo) { sujo = 0; K.salvar(); } }
+function mudar(c) { if (c !== cat) { descarregar(); cat = c; } toque = Date.now(); }
+function pulso(agora, visivel) {
+  if (!cat || !visivel || agora - toque > PARADO) return;
+  const t = S().tempo || (S().tempo = {}), h = K.hoje(), d = t[h] || (t[h] = { jogar: 0, revisar: 0, treinar: 0 });
+  d[cat] += PASSO; sujo += PASSO;
+  if (sujo >= 30) descarregar();
+}
+function ligar() {
+  ['pointerdown', 'keydown'].forEach(e => document.addEventListener(e, () => { toque = Date.now(); }, true));
+  document.addEventListener('visibilitychange', () => { if (document.hidden) descarregar(); else toque = Date.now(); });
+  window.addEventListener('pagehide', descarregar);
+  setInterval(() => pulso(Date.now(), !document.hidden), PASSO * 1000);
+}
+/* soma dos últimos n dias, incluindo hoje */
+function resumo(n) {
+  const ini = K.emDias(1 - n), r = { jogar: 0, revisar: 0, treinar: 0, partidas: 0, analisadas: 0 }, t = S().tempo || {};
+  for (const k in t) if (k >= ini) for (const c of ['jogar', 'revisar', 'treinar']) r[c] += t[k][c] || 0;
+  S().jogos.forEach(j => { if (j.data >= ini && vale(j)) { r.partidas++; if (j.prec != null) r.analisadas++; } });
+  return r;
+}
+/* partida longa o bastante para render análise */
+function vale(j) { return !!(j.lances && j.lances.length >= 10); }
+function ultimaPendente() {
+  const j = S().jogos[S().jogos.length - 1];
+  return j && vale(j) && j.prec == null ? j : null;
+}
+function min(s) { if (!s) return '0 min'; if (s < 60) return '<1 min'; const m = Math.round(s / 60); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + m % 60 + ' min' : ''); }
+function conselho(r) {
+  const pend = r.partidas - r.analisadas;
+  if (r.jogar + r.revisar < 300) return 'Ainda há pouco tempo registrado para comparar.';
+  if (r.revisar >= r.jogar * .5) return 'Boa proporção: você revisa pelo menos 1 minuto a cada 2 de jogo.';
+  return 'Pesando para o lado de jogar. ' + (pend > 0 ? (pend === 1 ? 'Falta analisar 1 partida.' : `Faltam analisar ${pend} partidas: comece pela última.`) : 'Que tal uma revisão espaçada ou reler o diário?');
+}
+/* o prato mais pesado desce; os rótulos trazem o tempo, então nada depende só da cor */
+function desenho(r) {
+  const tot = r.jogar + r.revisar, rad = (tot ? (r.jogar - r.revisar) / tot * 14 : 0) * Math.PI / 180;
+  const bx = 62 * Math.cos(rad), by = 62 * Math.sin(rad);
+  const prato = (x, y, cor) => `<path d="M${x} ${y}L${x - 20} ${y + 34}M${x} ${y}L${x + 20} ${y + 34}" stroke="currentColor" stroke-width="1.5" opacity=".5"/><path d="M${x - 24} ${y + 34}h48a24 14 0 0 1-48 0z" fill="${cor}"/>`;
+  return `<svg class="balanca" viewBox="0 0 200 98" aria-hidden="true" fill="none"><path d="M100 18V92M76 94h48" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M${100 - bx} ${26 + by}L${100 + bx} ${26 - by}" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><circle cx="100" cy="26" r="6" fill="currentColor"/>${prato(100 - bx, 26 + by, COR.jogar)}${prato(100 + bx, 26 - by, COR.revisar)}</svg>`;
+}
+function pratos(r) { return `<div class="balanca-rot"><span><b class="num">${min(r.jogar)}</b><span class="muted">jogando</span></span><span><b class="num">${min(r.revisar)}</b><span class="muted">revisando</span></span></div>`; }
+function cartao() {
+  const r = resumo(7);
+  return `<button class="card click" id="ir-balanca"><div class="linha"><h3 class="cresce">Balança de treino</h3><span class="muted" style="font-size:.8rem">7 dias</span></div>${desenho(r)}${pratos(r)}<span class="muted" style="font-size:.85rem">${conselho(r)}</span></button>`;
+}
+function telaBalanca(volta) {
+  let n = 7;
+  K.tela('Balança de treino', main => {
+    const desenhar = () => {
+      const r = resumo(n), t = S().tempo || {}, dias = [];
+      for (let i = 0; i < n; i++) { const k = K.emDias(-i); if (t[k]) dias.push([k, t[k]]); }
+      const mx = Math.max(1, ...dias.map(([, d]) => d.jogar + d.revisar + d.treinar));
+      const barra = (d, c) => d[c] ? `<i style="width:${d[c] / mx * 100}%;background:${COR[c]}"></i>` : '';
+      const u = ultimaPendente();
+      main.innerHTML = `<div class="seg">${[[7, '7 dias'], [30, '30 dias']].map(([v, x]) => `<button data-n="${v}" aria-pressed="${v === n}">${x}</button>`).join('')}</div>
+        <section class="painel">${desenho(r)}${pratos(r)}<p style="text-align:center;font-size:.92rem">${conselho(r)}</p></section>
+        <section class="numeros" style="grid-template-columns:1fr 1fr"><div class="numero"><b>${r.analisadas}/${r.partidas}</b><span>partidas analisadas</span></div><div class="numero"><b>${min(r.treinar)}</b><span>treinando</span></div></section>
+        ${u ? '<button class="btn pri larg" id="bl-an">Analisar a última partida</button>' : ''}
+        <section class="secao"><header><h2>Dia a dia</h2></header>${dias.length ? `<div class="card" style="gap:10px"><div class="balanca-leg">${[['jogar', 'Jogando'], ['revisar', 'Revisando'], ['treinar', 'Treinando']].map(([c, x]) => `<span><i style="background:${COR[c]}"></i>${x}</span>`).join('')}</div>${dias.map(([k, d]) => `<div class="pilha" style="gap:4px"><div class="linha" style="font-size:.82rem"><span class="cresce num">${k.slice(8)}/${k.slice(5, 7)}</span><span class="muted num">${min(d.jogar)} · ${min(d.revisar)} · ${min(d.treinar)}</span></div><div class="balanca-dia">${barra(d, 'jogar')}${barra(d, 'revisar')}${barra(d, 'treinar')}</div></div>`).join('')}</div>` : '<p class="muted">A contagem começa agora. Jogue, revise ou treine e volte aqui.</p>'}</section>
+        <section class="card"><div class="troca"><div><b>Convite para analisar</b><br><span class="muted" style="font-size:.85rem">Antes de uma partida nova, se a última não foi analisada.</span></div><button class="interruptor" id="bl-cv" aria-pressed="${K.cfgOn('conviteAnalise')}" aria-label="Convite para analisar"></button></div></section>
+        <section class="card"><b>O que entra em cada lado</b><span class="muted" style="font-size:.85rem"><b>Jogando:</b> partidas contra o computador. <b>Revisando:</b> análise de partidas, diário, diagnóstico, meus erros e revisões vencidas. <b>Treinando:</b> puzzles, lições, jogos, finais e partidas de mestres; fica fora dos pratos. Partidas em outros sites não contam. O tempo para quando a tela fica 2 minutos sem toque.</span><span class="muted" style="font-size:.85rem">Num estudo com 44 mil jogadores, revisar partidas, lições e puzzles rendeu mais por hora do que só jogar (Southwick, 2026). O "1 para 2" é uma referência deste app, não do estudo.</span></section>`;
+      main.querySelectorAll('[data-n]').forEach(x => x.onclick = () => { n = +x.dataset.n; desenhar(); });
+      const a = main.querySelector('#bl-an'); if (a) a.onclick = () => abrirAnalise(u, null, () => telaBalanca(volta));
+      main.querySelector('#bl-cv').onclick = e => { S().cfg.conviteAnalise = !K.cfgOn('conviteAnalise'); K.salvar(); e.currentTarget.setAttribute('aria-pressed', S().cfg.conviteAnalise); };
+    };
+    desenhar();
+  }, { voltar: volta });
+}
+function abrirAnalise(j, depois, volta) { K.analisar({ ini: j.ini || K.START, lances: j.lances, cor: j.cor, nivel: j.nivel, depois, voltar: volta }); }
+/* chama comecar() direto, ou mostra o convite uma vez por partida não analisada */
+function antesDeJogar(comecar, volta) {
+  const j = K.cfgOn('conviteAnalise') && ultimaPendente();
+  if (!j || j.pulou) return comecar();
+  const res = { v: 'Você venceu', e: 'Você empatou', d: 'Você perdeu' }[j.res];
+  K.tela('Antes de outra partida', main => {
+    main.innerHTML = `<section class="painel">${desenho(resumo(7))}${pratos(resumo(7))}<h2>Analisar a última primeiro?</h2><p>${res} contra o nível ${j.nivel} (${Math.ceil(j.lances.length / 2)} lances), e essa partida ainda não foi analisada. Seus erros graves viram exercícios.</p><button class="btn pri grande larg" id="cv-sim">Analisar a última</button><button class="btn larg" id="cv-nao">Jogar assim mesmo</button><button class="btn peq" id="cv-off">Não perguntar mais</button></section>`;
+    main.querySelector('#cv-sim').onclick = () => abrirAnalise(j, comecar);
+    main.querySelector('#cv-nao').onclick = () => { j.pulou = true; K.salvar(); comecar(); };
+    main.querySelector('#cv-off').onclick = () => { S().cfg.conviteAnalise = false; K.salvar(); comecar(); };
+  }, { voltar: volta });
+}
+return { mudar, categoria, ligar, resumo, cartao, telaBalanca, antesDeJogar, ultimaPendente, conselho, min, _t: { pulso, desenho } };
+};
+if (typeof module !== 'undefined') module.exports = raiz.BalancaMod;
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* Xadrez de Bolso — interface. Depende de window.Xadrez (motor) e window.Conteudo. */
@@ -3729,9 +3843,12 @@ function executorPuzzle(host, o) {
 /* ================= navegação ================= */
 const app = document.getElementById('app');
 let abaAtual = 'inicio', pilha = [], limpar = null;
+const Balanca = window.BalancaMod({ S: () => S, salvar, hoje, emDias, START: X.START, cfgOn: k => cfgOn(k), tela: (...a) => tela(...a), analisar: j => analisar(j) });
+Balanca.ligar();
 function tela(titulo, render, opts) {
   opts = opts || {};
   if (limpar) { try { limpar(); } catch (e) {} limpar = null; }
+  Balanca.mudar(Balanca.categoria(titulo, opts));
   const voltar = opts.voltar;
   const cab = opts.marca
     ? `<div class="marca-app">${LOGO}<span>Xadrez de <em>Bolso</em></span></div>`
@@ -4109,7 +4226,7 @@ function sessaoPuzzles(titulo, opts) {
   tela(titulo, main => {
     main.innerHTML = '<div class="pz pilha" style="gap:12px"></div>';
     pzCarregado.then(() => executorPuzzle($('.pz', main), Object.assign({ aoAcabar: () => { $('.pz', main).innerHTML = `<div class="vazio"><h3>Nada por aqui agora</h3><p>${esc(opts.vazio || 'Volte mais tarde.')}</p></div>`; } }, opts)));
-  }, { voltar: () => irAba('taticas') });
+  }, { voltar: () => irAba('taticas'), cat: opts.cat });
 }
 function treinoAdaptativo() { abaAtual = 'taticas'; const vistos = new Set(); sessaoPuzzles('Treino no seu nível', { rated: true, proximo: () => { const p = proximoAdaptativo(vistos); if (p) vistos.add(p.id); return p; } }); }
 function revisaoPuzzles() {
@@ -4122,7 +4239,7 @@ function treinoTema(t) {
   const lista = porTema(t).sort((a, b) => a.rating - b.rating);
   const nao = lista.filter(p => !S.puz[p.id] || S.puz[p.id].ok === 0);
   const fila = (nao.length ? nao : lista).slice();
-  sessaoPuzzles(C.TEMAS[t] || t, { rated: t !== 'meus-erros', titulo: C.TEMAS[t], vazio: t === 'meus-erros' ? 'Jogue e analise partidas: os lances que perderam material entram aqui.' : 'Você viu todos deste tema.', proximo: () => fila.shift() || null });
+  sessaoPuzzles(C.TEMAS[t] || t, { rated: t !== 'meus-erros', cat: t === 'meus-erros' ? 'revisar' : undefined, titulo: C.TEMAS[t], vazio: t === 'meus-erros' ? 'Jogue e analise partidas: os lances que perderam material entram aqui.' : 'Você viu todos deste tema.', proximo: () => fila.shift() || null });
 }
 function relampago() {
   abaAtual = 'taticas';
@@ -4310,6 +4427,7 @@ function telaJogar() {
         <div class="troca" style="border-top:1px solid var(--line);padding-top:10px"><div><b>Partida pensada</b><br><span class="muted" style="font-size:.85rem">Antes de cada lance, você confere no tabuleiro o que está em perigo e o que dá para ganhar.</span></div><button class="interruptor" id="pensada" aria-pressed="${!!cfg.pensada}" aria-label="Partida pensada"></button></div>
         <div class="pilha" id="pensada-modo" style="gap:6px" ${cfg.pensada ? '' : 'hidden'}><span class="muted" style="font-size:.85rem">Quais checagens fazer antes de cada lance:</span>${segModoPensada(cfg.pensadaModo)}</div></section>
       <button class="btn pri larg" id="comecar">Começar partida</button>
+      ${Balanca.cartao()}
       <button class="card click" id="ir-diario"><div class="linha"><span class="ico-cfg">${ICON.lapis}</span><div class="cresce"><h3>Diário de erros e decisões</h3><span class="muted" style="font-size:.85rem">${(S.decisoes || []).length} trocas de lance · ${(S.notas || []).length} anotações. Veja se voltar atrás costuma ajudar você.</span></div></div></button>
       <section class="secao"><header><h2>Suas partidas online</h2></header>
         <button class="card click" id="ir-import"><h3>Importar do Chess.com ou Lichess</h3><span class="muted" style="font-size:.85rem">Analise suas partidas de verdade. Seus erros viram exercícios.</span></button>
@@ -4319,11 +4437,12 @@ function telaJogar() {
     ligarModoPensada(main);
     $('#ir-import', main).onclick = () => Estudo.telaImportar();
     $('#ir-diario', main).onclick = () => telaDiario('trocas', telaJogar);
+    $('#ir-balanca', main).onclick = () => Balanca.telaBalanca(telaJogar);
     const dg = $('#ir-diag', main); if (dg) dg.onclick = () => Estudo.telaDiagnostico();
     $$('.nivel', main).forEach(b => b.onclick = () => { cfg.nivel = +b.dataset.n; salvar(); $$('.nivel', main).forEach(x => x.setAttribute('aria-pressed', x === b)); });
     $$('#cor button', main).forEach(b => b.onclick = () => { cfg.cor = b.dataset.c; salvar(); $$('#cor button', main).forEach(x => x.setAttribute('aria-pressed', x === b)); });
     $('#trein', main).onclick = e => { cfg.treinador = !cfg.treinador; salvar(); e.currentTarget.setAttribute('aria-pressed', cfg.treinador); };
-    $('#comecar', main).onclick = () => { const cor = cfg.cor === '?' ? (Math.random() < .5 ? 'w' : 'b') : cfg.cor; S.partida = { nivel: cfg.nivel, cor, lances: [], ini: X.START }; salvar(); partida(); };
+    $('#comecar', main).onclick = () => { const cor = cfg.cor === '?' ? (Math.random() < .5 ? 'w' : 'b') : cfg.cor; Balanca.antesDeJogar(() => { S.partida = { nivel: cfg.nivel, cor, lances: [], ini: X.START }; salvar(); partida(); }, telaJogar); };
     const c = $('#cont', main); if (c) c.onclick = partida;
   });
 }
@@ -4388,7 +4507,7 @@ function partida() {
       return true;
     }
     function terminar(res, motivo) {
-      acabou = true; token++;
+      acabou = true; token++; Balanca.mudar(null);
       const lances = ch.played.map(m => ch.uci(m));
       S.jogos.push({ nivel: P.nivel, cor: P.cor, res, data: hoje(), n: lances.length, ini: P.ini, lances });
       S.partida = null; dia().jog++; ganhaXP(res === 'v' ? 40 + 10 * P.nivel : 15); salvar();
@@ -4397,7 +4516,7 @@ function partida() {
       const titulo = { v: 'Você venceu!', e: 'Empate', d: 'O computador venceu' }[res];
       fb.innerHTML = `<div class="aviso ${res === 'v' ? 'ok celebra' : res === 'e' ? 'info' : 'mal'} pop">${res === 'v' ? festa() : ''}<strong>${titulo}</strong><span>${esc(motivo)}. Analise a partida: seus erros viram exercícios.</span><div class="barra-btns"><button class="btn pri peq" id="anal">Analisar partida</button><button class="btn peq" id="nova">Nova partida</button></div></div>`;
       $('#anal', main).onclick = () => analisar({ ini: P.ini, lances, cor: P.cor, nivel: P.nivel });
-      $('#nova', main).onclick = () => { S.partida = { nivel: P.nivel, cor: P.cor, lances: [], ini: X.START }; salvar(); partida(); };
+      $('#nova', main).onclick = () => Balanca.antesDeJogar(() => { S.partida = { nivel: P.nivel, cor: P.cor, lances: [], ini: X.START }; salvar(); partida(); }, telaJogar);
       atualizar();
     }
     /* Refute seu lance: prever a resposta, ver a do motor e então manter ou trocar */
@@ -4551,7 +4670,7 @@ function partida() {
     atualizar();
     if (!checarFim()) { if ((ch.turn === X.WHITE ? 'w' : 'b') !== P.cor) resposta(); else checagem(); }
     return () => { token++; if (largarRefuta) largarRefuta(); };
-  }, { voltar: () => { token++; telaJogar(); } });
+  }, { voltar: () => { token++; telaJogar(); }, cat: 'jogar' });
 }
 
 /* ================= "Explicar melhor" ================= */
@@ -4909,7 +5028,8 @@ function analisar(J) {
       const conta = k => linhas.filter(l => l.cls === k).length;
       const ROT = { bom: ['ok', 'Bom'], impr: ['', 'Imprecisão ?!'], erro: ['ouro', 'Erro ?'], capi: ['mal', 'Capivarada ??'] };
       $('.fb', main).innerHTML = `<div class="card"><div class="linha"><div class="cresce"><span class="eyebrow">Precisão</span><div style="font:700 2rem/1.1 var(--font-display)">${prec}%</div></div><div class="barra-btns" style="flex-direction:column;gap:4px;align-items:flex-end"><span class="chip ouro">${conta('erro')} erros</span><span class="chip mal">${conta('capi')} capivaradas</span></div></div>
-        <span class="muted" style="font-size:.88rem">${novos ? `${novos} lance${novos > 1 ? 's ruins viraram' : ' ruim virou'} exercício em <b>Táticas → Meus erros</b>.` : 'Nenhum lance seu perdeu material de forma grave.'} Toque num lance para ver a posição.</span></div>`;
+        <span class="muted" style="font-size:.88rem">${novos ? `${novos} lance${novos > 1 ? 's ruins viraram' : ' ruim virou'} exercício em <b>Táticas → Meus erros</b>.` : 'Nenhum lance seu perdeu material de forma grave.'} Toque num lance para ver a posição.</span>${J.depois ? '<button class="btn peq" id="an-depois">Começar a partida nova</button>' : ''}</div>`;
+      if (J.depois) $('#an-depois', main).onclick = J.depois;
       const lista = $('.lista', main);
       lista.innerHTML = linhas.map((l, k) => `<button class="analise-item" data-k="${k}"><span class="mono muted">${l.num}${l.lado === 'w' ? '.' : '…'}</span><span><b class="mono">${esc(l.san)}</b>${l.cls !== 'bom' && l.bestSan ? ` <span class="muted">· melhor: <span class="mono">${esc(l.bestSan)}</span></span>` : ''}</span><span class="chip ${ROT[l.cls][0]}">${ROT[l.cls][1]}</span>${l.tipo ? `<span class="muted" style="grid-column:2 / 4;font-size:.78rem;margin-top:-4px">${TIPO_ERRO[l.tipo]} · ${FASE_NOME[l.fase]}</span>` : ''}</button>`).join('');
       $$('.analise-item', lista).forEach(b => b.onclick = () => {
@@ -4946,11 +5066,12 @@ function telaPerfil() {
         <span class="muted" style="font-size:.88rem">${cl.prox ? `Rating ${S.rating}. Faltam ${cl.falta} pontos para chegar a ${cl.prox}.` : `Rating ${S.rating}. Você está na classe máxima.`}</span></section>
       <div class="pilha">
         <button class="card click" data-k="prog"><h3>Progresso</h3><span class="muted" style="font-size:.88rem">Rating, temas fortes e fracos, partidas por nível, recordes.</span></button>
+        <button class="card click" data-k="balanca"><h3>Balança de treino</h3><span class="muted" style="font-size:.88rem">Quanto tempo você passa jogando e revisando.</span></button>
         <button class="card click" data-k="diario"><h3>Diário de erros e decisões</h3><span class="muted" style="font-size:.88rem">Suas anotações nos erros e as vezes que você trocou de lance.</span></button>
         <button class="card click" data-k="exportar"><h3>Exportar dados</h3><span class="muted" style="font-size:.88rem">Leve suas anotações, partidas e puzzles para uma IA, planilha ou outro programa.</span></button>
         <button class="card click" data-k="ajustes"><h3>Configurações</h3><span class="muted" style="font-size:.88rem">Tema, peças, tabuleiro, tamanho do texto, notação, sons e backup.</span></button>
       </div>`;
-    $$('[data-k]', main).forEach(b => b.onclick = () => ({ prog: telaProgresso, ajustes: telaAjustes, diario: () => telaDiario('notas', telaPerfil), exportar: () => Exportar.telaExportar(telaPerfil) })[b.dataset.k]());
+    $$('[data-k]', main).forEach(b => b.onclick = () => ({ prog: telaProgresso, balanca: () => Balanca.telaBalanca(telaPerfil), ajustes: telaAjustes, diario: () => telaDiario('notas', telaPerfil), exportar: () => Exportar.telaExportar(telaPerfil) })[b.dataset.k]());
   }, { voltar: () => irAba(abaAtual) });
 }
 const telaTreinos = telaPerfil;
@@ -5157,7 +5278,7 @@ function telaProgresso() {
 }
 
 /* opções booleanas cujo padrão é "ligado" */
-const PADRAO_LIGADO = { dicas: true, ultimo: true, vibrar: true, registrarTrocas: true, anotarErros: true, refuteJogo: true, refutePuzzle: true };
+const PADRAO_LIGADO = { dicas: true, ultimo: true, vibrar: true, registrarTrocas: true, anotarErros: true, refuteJogo: true, refutePuzzle: true, conviteAnalise: true };
 const cfgOn = k => S.cfg[k] == null ? !!PADRAO_LIGADO[k] : !!S.cfg[k];
 function telaAjustes(rolagem) {
   tela('Configurações', main => {
@@ -5195,6 +5316,7 @@ function telaAjustes(rolagem) {
           <b>Suas peças</b>${seg('cor-p', 'corp', [['w', 'Brancas'], ['b', 'Pretas'], ['?', 'Sorteio']], S.cfg.cor)}
           ${sw('treinador', 'Treinador', 'Avisa quando seu lance perde material e deixa desfazer.')}
           ${sw('pensada', 'Partida pensada', 'Checagem antes de cada lance.')}
+          ${sw('conviteAnalise', 'Convite para analisar', 'Antes de uma partida nova, se a última não foi analisada.')}
           ${sw('refuteJogo', 'Refute seu lance nas partidas', 'Antes de confirmar, você joga a melhor resposta do adversário.')}
           <div class="pilha" style="gap:6px"><span class="muted" style="font-size:.85rem">No "Refute seu lance", quando perguntar (partidas e puzzles):</span>${seg('refute-q', 'rq', [['risco', 'Se houver xeque ou captura de peça'], ['todos', 'Em todo lance']], S.cfg.refuteQuando || 'risco')}</div>
           ${sw('registrarTrocas', 'Guardar minhas trocas de lance', 'Registra no diário quando você desfaz um lance e joga outro, ou ignora o aviso do treinador.')}
@@ -5292,7 +5414,7 @@ window.setTimeout(carregarQuietos, 4000);
 function iniciarPartida(nivel, pensada) {
   S.cfg.nivel = nivel; if (pensada) S.cfg.pensada = true;
   const cor = S.cfg.cor === '?' ? (Math.random() < .5 ? 'w' : 'b') : S.cfg.cor;
-  S.partida = { nivel, cor, lances: [], ini: X.START }; salvar(); partida();
+  Balanca.antesDeJogar(() => { S.partida = { nivel, cor, lances: [], ini: X.START }; salvar(); partida(); }, () => irAba('aprender'));
 }
 Jornada = window.JornadaMod({
   X, C, tela, esc, som, hoje, ganhaXP, pecaSvg, ICON, Jogos, Estudo, NIVEIS, festa, dia, salvar, sequencia,
