@@ -501,6 +501,15 @@ nav.abas button[aria-current="page"]::before { content: ""; position: absolute; 
 .ed-semana { display: flex; justify-content: space-between; gap: 2px; }
 .ed-semana span { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: .68rem; opacity: .55; padding: 4px 0; border-radius: 8px; }
 .ed-semana span i { font-style: normal; font-size: 1.05rem; }
+.ed-semana span.feito { opacity: .9; }
+.ed-semana span.feito i { color: #2C8A4B; font-weight: 700; }
+.ed-ciclo { display: flex; flex-direction: column; gap: 6px; padding-top: 4px; border-top: 1px solid var(--line, rgba(255,255,255,.1)); }
+.pil-esc { display: flex; flex-wrap: wrap; gap: 6px; }
+.pil-esc .btn[aria-pressed="true"] { outline: 2px solid var(--accent); background: rgba(255,255,255,.12); }
+.planilha { width: 100%; border-collapse: collapse; font-size: .85rem; }
+.planilha th, .planilha td { padding: 5px 4px; text-align: left; border-bottom: 1px solid var(--line, rgba(255,255,255,.08)); }
+.planilha th:nth-child(n+3), .planilha td:nth-child(n+3) { text-align: center; width: 34px; }
+.planilha tr.folga td { opacity: .5; }
 .ed-semana span.hoje { opacity: 1; font-weight: 700; background: rgba(255,255,255,.08); outline: 1px solid var(--accent); }
 /* árvore de cálculo */
 .kt-passos { display: flex; flex-direction: column; gap: 8px; }
@@ -3840,6 +3849,31 @@ function plano(d) {
   p.push({ ic: '♟️', t: 'Jogar uma partida pensada', s: 'E analisar logo depois.', ir: () => K.irAba('jogar') });
   return p.slice(0, 3);
 }
+/* planilha de treino (Peres): o pilar de cada dia, a prática e as análises */
+const DS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+function planilhaHtml() {
+  const P = K.Pilares(), datas = [-6, -5, -4, -3, -2, -1, 0].map(i => K.emDias(i)), L = P.planilha(datas);
+  const np = L.filter(x => x.pilar).length, nt = L.filter(x => x.treinou).length;
+  return `<section class="secao"><header><h2>📋 Planilha de treino</h2></header><div class="card" style="gap:8px">
+    <span class="muted" style="font-size:.85rem">${np} pilar${np === 1 ? '' : 'es'} estudado${np === 1 ? '' : 's'} em ${nt} dia${nt === 1 ? '' : 's'} de treino. Meta do Método dos 6 Pilares: 6 dias, um pilar por dia, e 1 de folga.</span>
+    <table class="planilha"><thead><tr><th>Dia</th><th>Pilar</th><th>🧩</th><th>♟️</th><th>🔍</th></tr></thead><tbody>${L.map(x => `<tr class="${x.treinou ? '' : 'folga'}"><td>${DS[new Date(x.data + 'T12:00').getDay()]} ${x.data.slice(8)}/${x.data.slice(5, 7)}</td><td>${x.pilar ? `${P.ICO[x.pilar]} ${K.esc(P.NOME[x.pilar])}` : x.treinou ? '<span class="muted">sem pilar</span>' : x.data === datas[6] ? '<span class="muted">hoje</span>' : '<span class="muted">folga</span>'}</td><td class="num">${x.puz || ''}</td><td class="num">${x.jog || ''}</td><td class="num">${x.ana || ''}</td></tr>`).join('')}</tbody></table>
+    <span class="muted" style="font-size:.75rem">🧩 puzzles · ♟️ partidas · 🔍 partidas analisadas</span></div></section>`;
+}
+/* check-in: escolher o pilar prioritário; o próximo dia de treino começa por ele */
+function checkinHtml(escolha) {
+  const P = K.Pilares(), c = P.st(), sug = P.sugerir(), feito = c.semana === semana();
+  return `<section class="secao" id="rs-check"><header><h2>⭐ Check-in: pilar prioritário</h2></header><div class="card" style="gap:10px">
+    ${feito ? `<span>Prioridade desta semana: <b>${P.ICO[c.prio]} ${K.esc(P.NOME[c.prio])}</b>. O próximo dia de treino começa por ele e o ciclo segue dali.</span>` : ''}
+    <span><b>Sugestão: ${P.ICO[sug.id]} ${K.esc(P.NOME[sug.id])}.</b> ${K.esc(sug.pq)}</span>
+    <div class="pil-esc">${P.ORDEM.map(p => `<button class="btn peq" data-pr="${p}" aria-pressed="${p === escolha}">${P.ICO[p]} ${K.esc(P.NOME[p])}</button>`).join('')}</div>
+    <button class="btn pri larg" id="rs-confirma">${feito && escolha === c.prio ? 'Prioridade confirmada ✓' : `Confirmar: próximo treino começa por ${K.esc(P.NOME[escolha])}`}</button></div></section>`;
+}
+function ligarCheckin(main, escolha) {
+  const P = K.Pilares(), box = main.querySelector('#rs-check');
+  const pinta = () => { const tmp = document.createElement('div'); tmp.innerHTML = checkinHtml(escolha); box.replaceWith(tmp.firstElementChild); ligarCheckin(main, escolha); };
+  box.querySelectorAll('[data-pr]').forEach(b => b.onclick = () => { escolha = b.dataset.pr; pinta(); });
+  box.querySelector('#rs-confirma').onclick = () => { P.checkin(escolha, semana()); S().cfg.resumoVisto = semana(); K.salvar(); pinta(); };
+}
 const ativo = d => d.dias > 0 || d.puz > 0 || d.jogos > 0;
 /* cartão da tela inicial: só com atividade na semana e enquanto não foi visto */
 function cartao() {
@@ -3852,7 +3886,10 @@ function tela(volta) {
   K.tela('Resumo da semana', main => {
     const d = dados(), pl = plano(d), b = d.balanca;
     const pct = (a, n) => n ? Math.round(a / n * 100) + '%' : '—';
+    const P = K.Pilares(), c0 = P.st(), esc0 = c0.semana === semana() ? c0.prio : P.sugerir().id;
     main.innerHTML = `<section class="numeros"><div class="numero"><b>${d.dias}/7</b><span>dias de treino</span></div><div class="numero"><b>${d.xp}</b><span>XP</span></div><div class="numero"><b>${d.ratingDelta == null ? d.rating : (d.ratingDelta >= 0 ? '+' : '') + d.ratingDelta}</b><span>${d.ratingDelta == null ? 'rating' : 'no rating'}</span></div></section>
+      ${checkinHtml(esc0)}
+      ${planilhaHtml()}
       <section class="card" style="gap:8px"><b>Como foi</b>
         <div class="linha"><span class="cresce">🧩 Puzzles</span><span class="num">${d.puz ? `${d.puzOk} de ${d.puz} (${pct(d.puzOk, d.puz)})` : 'nenhum'}</span></div>
         <div class="linha"><span class="cresce">♟️ Partidas</span><span class="num">${d.jogos ? `${d.vit} vitória${d.vit === 1 ? '' : 's'} em ${d.jogos}${d.prec != null ? ` · precisão ${d.prec}%` : ''}` : 'nenhuma'}</span></div>
@@ -3863,6 +3900,7 @@ function tela(volta) {
       <section class="secao"><header><h2>3 passos para esta semana</h2></header>${pl.map((p, i) => `<button class="btn acao larg" data-pl="${i}"><span class="ico" style="background:var(--surface-3);font-size:1.15rem">${p.ic}</span><span class="cresce">${K.esc(p.t)}<span class="sub">${K.esc(p.s)}</span></span></button>`).join('')}</section>
       ${S().cfg.resumoVisto === semana() ? '' : '<button class="btn larg" id="rs-visto">Marcar como visto</button>'}
       <p class="muted" style="font-size:.8rem">Últimos 7 dias, até hoje. O resumo volta na tela inicial toda segunda-feira.</p>`;
+    ligarCheckin(main, esc0);
     main.querySelectorAll('[data-pl]').forEach(x => x.onclick = () => pl[+x.dataset.pl].ir());
     const v = main.querySelector('#rs-visto'); if (v) v.onclick = () => { S().cfg.resumoVisto = semana(); K.salvar(); v.remove(); };
   }, { voltar: volta });
@@ -4330,6 +4368,79 @@ function cartao() {
 return { inicio, cartao, _t: { conferir, avaliar, TOL } };
 };
 if (typeof module !== 'undefined') module.exports = raiz.KotovMod;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* Método dos 6 Pilares (MN Gérson Peres, "Organização do Treinamento"):
+   - os 6 pilares, na ordem dos capítulos do livro: Abertura, Tática, Estratégia, Meio-jogo, Final, Análise/Cálculo
+     (essenciais: Abertura e Tática; lapidação: Estratégia e Final; complementares: Meio-jogo e Análise/Cálculo);
+   - um pilar por dia de treino; no dia seguinte de treino, o próximo; terminado o ciclo, volta à Abertura.
+     Dia sem treino não pula pilar: o ciclo espera;
+   - exercícios de tática todos os dias; o PILAR Tática sai do ciclo quando os temas estiverem estudados;
+   - metade teoria, metade prática: jogar e analisar todas as partidas;
+   - planilha de treinamento: anotar o pilar de cada dia, a prática e o rating, e escolher o pilar prioritário. */
+(function (raiz) {
+raiz.PilaresMod = function (K) {
+'use strict';
+const S = () => K.S();
+const ORDEM = ['abertura', 'tatica', 'estrategia', 'meio', 'final', 'calculo'];
+const NOME = { abertura: 'Abertura', tatica: 'Tática', estrategia: 'Estratégia', final: 'Final', meio: 'Meio-jogo', calculo: 'Análise/Cálculo' };
+const ICO = { abertura: '📖', tatica: '⚡', estrategia: '🗺️', final: '♚', meio: '⚔️', calculo: '🌳' };
+const GRUPO = { abertura: 'essencial', tatica: 'essencial', estrategia: 'lapidação', final: 'lapidação', meio: 'complementar', calculo: 'complementar' };
+function st() { const s = S(); return s.ciclo || (s.ciclo = { k: 0, n: 1, hist: {}, prio: null, semana: null }); }
+const taticaFora = () => !!(K.taticaDominada && K.taticaDominada());
+/* ciclo valendo: sem a Tática quando os temas já estão estudados */
+function ciclo() { return ORDEM.filter(p => p !== 'tatica' || !taticaFora()); }
+function atual() {
+  const c = st(), id = ORDEM[c.k % ORDEM.length];
+  if (id === 'tatica' && taticaFora()) { c.k = (c.k + 1) % ORDEM.length; return ORDEM[c.k]; }
+  return id;
+}
+/* marca o pilar do dia como estudado e avança o ciclo (uma vez por dia) */
+function concluir(id, dia) {
+  const c = st();
+  if (c.hist[dia]) return false;
+  c.hist[dia] = id;
+  if (ORDEM[c.k] === id) {
+    let k = c.k;
+    do { k = (k + 1) % ORDEM.length; if (k === 0) c.n++; } while (ORDEM[k] === 'tatica' && taticaFora());
+    c.k = k;
+  }
+  return true;
+}
+/* pilares já feitos no ciclo atual: os que vêm antes do atual na ordem */
+function feitosNoCiclo() { const c = ciclo(), i = c.indexOf(atual()); return c.slice(0, Math.max(0, i)); }
+/* planilha dos últimos 7 dias (Peres: anotar pilar, prática e rating) */
+function planilha(datas) {
+  const s = S(), c = st();
+  return datas.map(d => {
+    const x = s.dias[d] || {}, fz = x.fz || {};
+    return { data: d, pilar: c.hist[d] || null, puz: x.puz || 0, jog: x.jog || 0, ana: (fz.importar || 0) + (fz.analise || 0), treinou: (x.xp || 0) > 0, rating: s.hist && s.hist[d] != null ? s.hist[d] : null };
+  });
+}
+/* pilar prioritário sugerido pelos dados: a fase em que você mais erra nas partidas analisadas;
+   se não houver partidas suficientes, o tema tático fraco ou o cálculo */
+function sugerir() {
+  const imp = Object.values(S().importadas || {}), f = { abertura: 0, meio: 0, final: 0 };
+  imp.forEach(j => { const p = j.porFase || {}; f.abertura += p.abertura || 0; f.meio += p.meio || 0; f.final += p.final || 0; });
+  const tot = f.abertura + f.meio + f.final;
+  if (tot >= 6) {
+    const [fase, n] = Object.entries(f).sort((a, b) => b[1] - a[1])[0];
+    const pct = Math.round(n / tot * 100);
+    if (pct >= 45) return { id: fase, pq: `${pct}% dos seus erros nas ${imp.length} partidas analisadas foram no ${fase === 'meio' ? 'meio-jogo' : fase === 'final' ? 'final' : 'abertura'}.` };
+  }
+  const fr = K.temaFraco && K.temaFraco();
+  if (fr && fr.pct < 60 && !taticaFora()) return { id: 'tatica', pq: `Seu tema mais fraco (${fr.nome}) está com ${fr.pct}% de acerto.` };
+  return { id: 'calculo', pq: 'Seus erros se espalham pelas fases: o que costura tudo é calcular a resposta do adversário antes de mover.' };
+}
+/* check-in: o pilar escolhido abre o próximo ciclo */
+function checkin(id, sem) {
+  const c = st();
+  c.prio = id; c.semana = sem;
+  const k = ORDEM.indexOf(id); if (k >= 0) c.k = k;
+}
+return { ORDEM, NOME, ICO, GRUPO, st, ciclo, atual, concluir, feitosNoCiclo, planilha, sugerir, checkin };
+};
+if (typeof module !== 'undefined') module.exports = raiz.PilaresMod;
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* Xadrez de Bolso — interface. Depende de window.Xadrez (motor) e window.Conteudo. */
@@ -5124,74 +5235,101 @@ function telaInicio() {
   tela('Xadrez de Bolso', main => {
     const d = dia(), fz = d.fz || {};
     const nt = Trilha.vencidos().length, nvp = vencidos().length + nt, nva = abertVencidas().length, nv = nvp + nva;
-    const jd = Jogos.jogoDoDia();
     const pj = Jornada.proximo();
     const pend = (S.cacheJogos || []).filter(g => !(S.importadas || {})[g.id]).length;
+    const hojeDow = new Date().getDay(), cic = Pilares.st();
     /* o plano do dia é montado uma vez (na primeira visita do dia) e fica fixo até meia-noite */
     let ed = d.ed;
-    if (!ed) {
-      const fr = Object.keys(S.temas || {}).filter(t => t !== 'meus-erros' && C.TEMAS[t] && S.temas[t].n >= 5).map(t => ({ t, pct: Math.round(S.temas[t].ok / S.temas[t].n * 100), n: S.temas[t].n })).sort((a, b) => a.pct - b.pct)[0];
+    if (!ed || !ed.pk) {
+      const pk = Pilares.atual(), fr = temaFraco();
       const ids = [];
       if (nv) ids.push('rev');
-      ids.push('tat', 'pilar');
+      ids.push('pilar');
+      if (pk !== 'tatica') ids.push('tat');
       if (pj) ids.push('jor');
-      ids.push(pend ? 'ana' : 'part');
-      ed = { ids, p0: d.puz || 0, nv0: nvp, nva0: nva, fraco: fr && fr.pct < 70 ? fr : null };
+      ids.push('part');
+      if (pend) ids.push('ana');
+      if (hojeDow === 0 && cic.semana !== Resumo.semana()) ids.push('check');
+      ed = { ids, pk, p0: d.puz || 0, nv0: nvp, nva0: nva, fraco: fr && fr.pct < 70 ? fr : null };
       if (PZ.length) { d.ed = ed; salvar(); } // só fixa depois que os puzzles carregaram (senão as revisões saem contadas pela metade)
     }
-    const fin = C.FINAIS.filter(f => S.finais[f.id] && S.finais[f.id].ok).length;
-    const kt = S.kotov || { n: 0 };
-    const nArm = Object.keys(S.armad || {}).length, domArm = Object.values(S.armad || {}).filter(r => r.evitou && r.armou).length;
-    const nMes = Object.keys(S.mestres || {}).length;
-    /* um pilar por dia da semana: assim cada recurso do app entra na rotina (Peres, "6 Pilares") */
-    const PILARES = [
-      { dia: 'Dom', ico: '📊', t: 'Resumo da semana', s: 'O que melhorou e o que travou nos últimos 7 dias', min: 5,
-        pq: 'Fechar a semana olhando os números mostra onde está o próximo salto.', feito: () => fz.resumo, ir: () => Resumo.tela(telaInicio) },
-      { dia: 'Seg', ico: '⚠️', t: 'Armadilhas de abertura', s: 'Caia, veja o castigo, ache a defesa; depois arme você', min: 10,
-        pq: nArm ? `${domArm} de ${Armadilhas.LISTA.length} armadilhas dominadas. Quem conhece a armadilha não perde a partida em 10 lances.` : `Você ainda não abriu nenhuma das ${Armadilhas.LISTA.length}. São partidas decididas antes do lance 15.`, feito: () => fz.armadilha, ir: () => Armadilhas.lista() },
-      { dia: 'Ter', ico: '🌳', t: 'Árvore de cálculo', s: 'Candidatos → resposta do adversário → escolha', min: 10,
-        pq: kt.n ? `${kt.n} árvore${kt.n > 1 ? 's' : ''} feita${kt.n > 1 ? 's' : ''}; o melhor lance estava entre seus candidatos em ${Math.round((kt.melhor || 0) / kt.n * 100)}%. Prever a resposta é o antídoto para peça pendurada.` : 'Seu erro mais comum é deixar peça pendurada. Prever a resposta do adversário antes de mover é o antídoto.', feito: () => fz.kotov, ir: () => Kotov.inicio() },
-      { dia: 'Qua', ico: '♚', t: 'Finais', s: 'Vença o computador dentro do limite de lances', min: 10,
-        pq: `${fin} de ${C.FINAIS.length} finais vencidos. Final é onde vantagem vira vitória — ou escapa.`, feito: () => fz.final, ir: () => telaFinais() },
-      { dia: 'Qui', ico: '🎯', t: 'Jogo de habilidade: ' + jd.nome, s: jd.habilidade, min: 5,
-        pq: 'Visão de tabuleiro: enxergar ataques e casas livres sem esforço sobra atenção para calcular.', feito: () => (d.jogo || 0) > 0, ir: () => Jogos.jogar(jd) },
-      { dia: 'Sex', ico: '👑', t: 'Partida de mestre', s: 'Adivinhe o lance de Morphy, Anderssen e outros', min: 15,
-        pq: nMes ? `${nMes} partida${nMes > 1 ? 's' : ''} já estudada${nMes > 1 ? 's' : ''}. Adivinhar o lance do mestre treina o plano, não só a tática.` : 'Você ainda não estudou nenhuma. Adivinhar o lance do mestre treina o plano, não só a tática.', feito: () => fz.mestre, ir: () => Estudo.telaMestres() },
-      { dia: 'Sáb', ico: '📖', t: 'Aberturas', s: nva ? `${nva} linha${nva > 1 ? 's' : ''} para revisar` : 'Repita uma linha do seu repertório', min: 10,
-        pq: 'Sair da abertura com uma posição que você conhece economiza tempo e evita armadilhas.', feito: () => fz.abertura, ir: () => nva ? revisarAberturas() : telaAberturas() },
-    ];
-    const hojeDow = new Date().getDay(), pil = PILARES[hojeDow];
-    const fr = ed.fraco;
+    const fr = ed.fraco, pk = ed.pk;
     const metaPuz = ed.p0 + 10 + (ed.ids.includes('rev') ? ed.nv0 : 0);
+    const puzHoje = () => Math.max(0, Math.min(10, (d.puz || 0) - metaPuz + 10));
+    const lic = id => ({ t: 'Lição: ' + ((TODAS().find(l => l.id === id) || {}).titulo || id), s: 'Lição curta com exercícios', ir: () => abrirLicao(id), feito: () => !!S.licoes[id] });
+    const falta = ids => ids.find(id => !S.licoes[id] && TODAS().some(l => l.id === id));
+    const fin = C.FINAIS.filter(f => S.finais[f.id] && S.finais[f.id].ok).length;
+    const domArm = Object.values(S.armad || {}).filter(r => r.evitou && r.armou).length;
+    const kt = S.kotov || { n: 0 };
+    /* o que estudar dentro de cada pilar: primeiro a lição que falta, depois o recurso do app que treina o pilar */
+    const PQ = {
+      abertura: 'Pilar essencial: os 10 a 15 primeiros lances, quando você organiza o exército para a batalha.',
+      tatica: 'Pilar essencial: temas que se repetem e dão ganho imediato. Quando estiverem estudados, este pilar sai do ciclo e ficam só os exercícios diários.',
+      estrategia: 'Pilar de lapidação: o plano — a casa fraca a ocupar, a coluna a abrir, a peça ruim a atacar.',
+      final: 'Pilar de lapidação: converter a vantagem em vitória ou, se ela é do outro lado, segurar o empate.',
+      meio: 'Pilar complementar: onde acontece a maior parte da batalha. Antes de procurar o golpe, decidir se ele existe.',
+      calculo: 'Pilar complementar: juntar o que os outros pilares ensinaram e calcular para decidir. É aqui que se cura a peça deixada solta.',
+    };
+    function conteudo(id) {
+      let l;
+      switch (id) {
+        case 'abertura':
+          if (nva) return { t: `Revisar ${nva} linha${nva > 1 ? 's' : ''} do repertório`, s: 'Aberturas no dia certo', ir: revisarAberturas, feito: () => fz.abertura };
+          if ((l = falta(['principios']))) return lic(l);
+          if (domArm < Armadilhas.LISTA.length) return { t: 'Armadilhas de abertura', s: `${domArm} de ${Armadilhas.LISTA.length} dominadas · caia, escape, arme`, ir: () => Armadilhas.lista(), feito: () => fz.armadilha };
+          return { t: 'Aprender uma linha de abertura', s: 'Repertório com notas', ir: telaAberturas, feito: () => fz.abertura };
+        case 'tatica':
+          if ((l = falta(['indefesa', 'garfo', 'cravada', 'espeto', 'descoberto', 'corredor', 'beijo', 'escada', 'pastor', 'mate2']))) return lic(l);
+          return fr ? { t: 'Estudar o tema: ' + (C.TEMAS[fr.t] || fr.t), s: `${puzHoje()} de 10 puzzles · ${fr.pct}% de acerto até agora`, ir: () => treinoTema(fr.t), feito: () => (d.puz || 0) >= metaPuz }
+            : { t: 'Treino misturado', s: 'Dez temas, sem saber qual', ir: () => Misto.iniciar(), feito: () => (d.puz || 0) >= metaPuz };
+        case 'estrategia':
+          if ((l = falta(['pensar', 'meiojogo']))) return lic(l);
+          return { t: 'Partida de mestre', s: 'Adivinhe o plano de Morphy, Anderssen e outros', ir: () => Estudo.telaMestres(), feito: () => fz.mestre };
+        case 'final':
+          if ((l = falta(['oposicao', 'quadrado', 'matesbasicos']))) return lic(l);
+          return { t: 'Finais contra o computador', s: `${fin} de ${C.FINAIS.length} vencidos`, ir: () => telaFinais(), feito: () => fz.final };
+        case 'meio':
+          return { t: 'Golpe ou não?', s: 'Posições com e sem tática, misturadas', ir: () => golpeOuNao(), feito: () => fz.golpe };
+        default:
+          return { t: 'Árvore de cálculo', s: kt.n ? `${kt.n} feitas · candidatos → resposta → escolha` : 'Candidatos → resposta do adversário → escolha', ir: () => Kotov.inicio(), feito: () => fz.kotov };
+      }
+    }
+    const cp = conteudo(pk);
     const BLOCOS = {
       rev: { etapa: 'Aquecer', ico: '🔁', t: `Revisões (${nv || 'em dia'})`, s: nt ? `Inclui ${nt} ${nt > 1 ? 'posições' : 'posição'} dos seus erros (Trilha)` : 'Puzzles errados e linhas de abertura no dia certo', min: Math.max(3, Math.min(15, Math.ceil((ed.nv0 + ed.nva0) * .7))),
         pq: 'Revisar no dia em que ia esquecer fixa o padrão com o menor esforço. É o começo mais barato do dia.', feito: () => nv === 0,
         ir: () => nt ? Trilha.treinar(null, telaInicio) : vencidos().length ? revisaoPuzzles() : nva ? revisarAberturas() : irAba('taticas') },
+      pilar: Object.assign({ etapa: `Pilar ${Pilares.NOME[pk]}${cic.prio === pk ? ' ⭐' : ''}`, ico: Pilares.ICO[pk], min: pk === 'estrategia' || pk === 'final' ? 15 : 10, pq: PQ[pk] + (cic.prio === pk ? ' É o seu pilar prioritário da semana.' : '') }, cp),
       tat: fr
-        ? { etapa: 'Tática', ico: '⚡', t: 'Tema fraco: ' + (C.TEMAS[fr.t] || fr.t), s: `${Math.max(0, Math.min(10, (d.puz || 0) - metaPuz + 10))} de 10 puzzles hoje`, min: 10,
-          pq: `Seu tema mais fraco: ${fr.pct}% de acerto em ${fr.n} puzzles. Repetir o padrão até ele saltar aos olhos.`, feito: () => (d.puz || 0) >= metaPuz, ir: () => treinoTema(fr.t) }
-        : { etapa: 'Tática', ico: '⚡', t: 'Puzzles no seu nível', s: `${Math.max(0, Math.min(10, (d.puz || 0) - metaPuz + 10))} de 10 puzzles hoje`, min: 10,
-          pq: `Puzzles perto do seu rating (${S.rating}), misturando temas — como numa partida, sem saber o que procurar.`, feito: () => (d.puz || 0) >= metaPuz, ir: () => treinoAdaptativo() },
-      pilar: Object.assign({ etapa: 'Pilar de ' + ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'][hojeDow] }, pil),
+        ? { etapa: 'Tática diária', ico: '🧩', t: 'Tema fraco: ' + (C.TEMAS[fr.t] || fr.t), s: `${puzHoje()} de 10 puzzles hoje`, min: 10,
+          pq: `Peres: exercícios de tática todos os dias, o treino diário do seu exército. Seu tema mais fraco está com ${fr.pct}% de acerto em ${fr.n} puzzles.`, feito: () => (d.puz || 0) >= metaPuz, ir: () => treinoTema(fr.t) }
+        : { etapa: 'Tática diária', ico: '🧩', t: 'Puzzles no seu nível', s: `${puzHoje()} de 10 puzzles hoje`, min: 10,
+          pq: `Peres: exercícios de tática todos os dias, o treino diário do seu exército. Puzzles perto do seu rating (${S.rating}), misturando temas.`, feito: () => (d.puz || 0) >= metaPuz, ir: () => treinoAdaptativo() },
       jor: pj ? { etapa: 'Jornada', ico: '🧭', t: pj.info.titulo, s: pj.node.sec.titulo + ' · ' + pj.info.rotulo, min: 10,
-        pq: 'O próximo passo do currículo: conceito novo, na ordem certa.', feito: () => (d.jor || 0) > 0, ir: () => Jornada.abrirNo(pj.node) }
-        : { etapa: 'Jornada', ico: '🧭', t: 'Jornada completa!', s: 'Refaça passos para ganhar mais estrelas', min: 5, pq: 'Você terminou o currículo.', feito: () => true, ir: () => irAba('aprender') },
-      part: { etapa: 'Jogar', ico: '♟️', t: 'Jogar uma partida', s: 'Contra o computador; no fim, analise os erros', min: 15,
-        pq: 'Tudo o que você treinou só vira hábito numa partida. A análise no fim alimenta a Trilha de amanhã.', feito: () => d.jog > 0, ir: () => irAba('jogar') },
-      ana: { etapa: 'Analisar', ico: '🔍', t: `Analisar suas partidas (${pend})`, s: 'Lichess/Chess.com: botão “Analisar todas”', min: 5,
-        pq: 'Cada erro seu vira posição da Trilha e da Árvore de cálculo. Treinar os próprios erros rende mais do que puzzles alheios.', feito: () => fz.importar || !pend, ir: () => Estudo.telaImportar() },
+        pq: 'O próximo passo do currículo, um livro por vez até o fim, como Peres recomenda.', feito: () => (d.jor || 0) > 0, ir: () => Jornada.abrirNo(pj.node) } : null,
+      part: { etapa: 'Prática', ico: '♟️', t: 'Jogar uma partida', s: 'Contra o computador; no fim, analise os erros', min: 15,
+        pq: 'Metade do treino é prática: estudar primeiro e jogar em seguida (Peres). A análise no fim alimenta a Trilha de amanhã.', feito: () => d.jog > 0, ir: () => irAba('jogar') },
+      ana: { etapa: 'Análise', ico: '🔍', t: `Analisar suas partidas (${pend})`, s: 'Lichess/Chess.com: botão “Analisar todas”', min: 5,
+        pq: 'Peres: jogar e analisar todas as partidas. Cada erro seu vira posição da Trilha e da Árvore de cálculo.', feito: () => fz.importar || !pend, ir: () => Estudo.telaImportar() },
+      check: { etapa: 'Planilha', ico: '📋', t: 'Check-in da semana', s: 'Sua planilha de treino e o pilar prioritário', min: 3,
+        pq: 'Peres: anote na planilha os pilares estudados, a prática e o rating, e decida qual pilar priorizar.', feito: () => Pilares.st().semana === Resumo.semana(), ir: () => Resumo.tela(telaInicio) },
     };
-    const itens = ed.ids.map(id => BLOCOS[id]);
-    itens.length = Math.min(itens.length, S.cfg.planoTam || 5); // plano de 1, 2 ou completo
+    /* plano curto (1 ou 2): fica o mais importante; a ordem de execução continua a do dia */
+    const IMPORTA = ['pilar', 'tat', 'part', 'check', 'rev', 'ana', 'jor'];
+    const tam = S.cfg.planoTam || 5;
+    const escolhidos = tam >= 5 ? ed.ids : IMPORTA.filter(id => ed.ids.includes(id)).slice(0, tam);
+    const itens = ed.ids.filter(id => escolhidos.includes(id) && BLOCOS[id]).map(id => BLOCOS[id]);
     const desenhar = () => {
       const pd = puzzleDoDia();
       const cl = classe(S.rating);
       const nivel = NIVEIS[S.cfg.nivel - 1];
       itens.forEach(i => { i.ok = !!i.feito(); });
+      if (BLOCOS.pilar.ok && PZ.length && Pilares.concluir(pk, hoje())) salvar();
       const feitosHoje = itens.filter(i => i.ok).length;
       const ki = itens.findIndex(i => !i.ok);
       const prox1 = itens[ki];
       const minTot = itens.filter(i => !i.ok).reduce((a, i) => a + i.min, 0);
+      const cicloV = Pilares.ciclo(), feitosC = Pilares.feitosNoCiclo(), hojeFeito = cic.hist[hoje()];
       main.innerHTML = `
       <section class="perfil"><div class="avatar" title="Sua classe">${pecaSvg('w', cl.peca)}</div><div class="cresce" style="display:flex;flex-direction:column;gap:3px"><div class="linha" style="gap:8px"><b>Classe ${cl.nome}</b><span class="chip acc">${S.rating}</span></div>
         <div class="progresso" style="height:6px"><i style="width:${cl.pct}%"></i></div><span class="muted" style="font-size:.8rem">${cl.prox ? `Faltam ${cl.falta} pontos de rating para a classe ${cl.prox}` : 'Classe máxima. Parabéns!'}</span></div></section>
@@ -5200,9 +5338,11 @@ function telaInicio() {
         ${prox1 ? `<div class="ed-atual"><span class="ed-ico">${prox1.ico}</span><div class="cresce"><span class="ed-etapa">${esc(prox1.etapa)}</span><h2>${esc(prox1.t)}</h2><span class="muted" style="font-size:.88rem">${esc(prox1.s)}</span></div></div>
           <p class="ed-pq"><b>Por quê:</b> ${esc(prox1.pq)}</p>
           <button class="btn pri grande larg" id="continuar">Começar · ${prox1.min} min</button>`
-        : `<h2>Estudo do dia completo! 🎉</h2><span class="muted" style="font-size:.9rem">Volte amanhã para manter a sequência de ${sequencia()} dia${sequencia() === 1 ? '' : 's'}. Amanhã o pilar muda.</span>`}
+        : `<h2>Estudo do dia completo! 🎉</h2><span class="muted" style="font-size:.9rem">Volte amanhã para manter a sequência de ${sequencia()} dia${sequencia() === 1 ? '' : 's'}. No próximo treino, o pilar é outro.</span>`}
         <ol class="ed-lista">${itens.map((it, k) => `<li><button class="ed-item ${it.ok ? 'f' : k === ki ? 'a' : ''}" data-k="${k}"><span class="ed-n">${it.ok ? '✓' : k + 1}</span><span class="cresce"><small>${esc(it.etapa)}</small>${esc(it.t)}</span><span class="muted num">${it.min}′</span></button></li>`).join('')}</ol>
-        <div class="ed-semana" aria-label="Pilar de cada dia da semana">${[1, 2, 3, 4, 5, 6, 0].map(w => `<span class="${w === hojeDow ? 'hoje' : ''}" title="${esc(PILARES[w].dia + ': ' + PILARES[w].t)}"><i>${PILARES[w].ico}</i>${PILARES[w].dia}</span>`).join('')}</div>
+        <div class="ed-ciclo"><div class="linha"><b class="cresce" style="font-size:.85rem">Método dos 6 Pilares · ciclo ${cic.n}</b><span class="muted" style="font-size:.75rem">1 pilar por dia de treino</span></div>
+          <div class="ed-semana" aria-label="Pilares do ciclo">${cicloV.map(p => { const f = feitosC.includes(p) || (p === pk && hojeFeito); return `<span class="${p === pk ? 'hoje' : ''} ${f ? 'feito' : ''}" title="${esc(Pilares.NOME[p])}${cic.prio === p ? ' (prioridade)' : ''}"><i>${f && p !== pk ? '✓' : Pilares.ICO[p]}</i>${esc(Pilares.NOME[p].split('/')[0])}${cic.prio === p ? '⭐' : ''}</span>`; }).join('')}</div>
+          <span class="muted" style="font-size:.75rem">Dia sem treino não pula pilar: o ciclo espera por você.</span></div>
         <div class="linha" style="justify-content:center;gap:8px;flex-wrap:wrap"><span class="muted" style="font-size:.8rem">Tamanho do plano:</span><div class="seg seg-mini" id="plano-mini">${[[1, '1'], [2, '2'], [5, 'Completo']].map(([v, n]) => `<button data-pt="${v}" aria-pressed="${(S.cfg.planoTam || 5) === v}" aria-label="${v === 5 ? 'Plano completo' : v + (v === 1 ? ' tarefa' : ' tarefas')}">${n}</button>`).join('')}</div></div>
       </section>
       ${Resumo.cartao()}
@@ -6581,9 +6721,20 @@ const Estudo = window.EstudoMod({
 const Revisao = window.RevisaoMod({ X, C, Motor, Tabuleiro, tela, esc, pt, S: () => S, salvar, hoje, emDias, explicar, botaoExplicar, faseDe, relatar, som, somLance, pecaSvg, setAba: k => { abaAtual = k; }, irAba, armadilhas: () => Armadilhas });
 const Armadilhas = window.ArmadilhasMod({ relatar, X, Tabuleiro, Motor, tela, irAba, esc, pt, som, somLance, salvar, ganhaXP, S: () => S, setAba: k => { abaAtual = k; } });
 const Kotov = window.KotovMod({ relatar, trilha: () => Trilha, X, Tabuleiro, Motor, tela, irAba, esc, pt, som, somLance, salvar, ganhaXP, pzCarregado, PZ: () => PZ, S: () => S, setAba: k => { abaAtual = k; } });
+/* tática "estudada" (Peres: aí o pilar Tática sai do ciclo): lições de mates e táticas feitas e nenhum tema abaixo de 70% */
+function temaFraco() {
+  const x = Object.keys(S.temas || {}).filter(t => t !== 'meus-erros' && C.TEMAS[t] && S.temas[t].n >= 5).map(t => ({ t, nome: C.TEMAS[t], pct: Math.round(S.temas[t].ok / S.temas[t].n * 100), n: S.temas[t].n })).sort((a, b) => a.pct - b.pct)[0];
+  return x || null;
+}
+function taticaDominada() {
+  const lic = ['indefesa', 'garfo', 'cravada', 'espeto', 'descoberto', 'corredor', 'beijo', 'escada', 'pastor', 'mate2'];
+  const fr = temaFraco();
+  return lic.every(id => S.licoes[id]) && !(fr && fr.pct < 70);
+}
+const Pilares = window.PilaresMod({ S: () => S, taticaDominada, temaFraco });
 const Trilha = window.TrilhaMod({ S: () => S, hoje, emDias, salvar, esc, tela, irAba, sessaoPuzzles: (t, o) => sessaoPuzzles(t, o) });
 Trilha.preparar();
-const Resumo = window.ResumoMod({ relatar, Trilha, S: () => S, fmt, emDias, salvar, esc, tela, irAba, Balanca, Misto, puzzle: id => puzzle(id), nomeTema: t => C.TEMAS[t] || t,
+const Resumo = window.ResumoMod({ relatar, Pilares: () => Pilares, Trilha, S: () => S, fmt, emDias, salvar, esc, tela, irAba, Balanca, Misto, puzzle: id => puzzle(id), nomeTema: t => C.TEMAS[t] || t,
   treinoTema: t => treinoTema(t), revisaoPuzzles: () => revisaoPuzzles(), telaCerteza: () => Certeza.tela(() => Resumo.tela(telaInicio)), telaDiario: () => telaDiario('notas', () => Resumo.tela(telaInicio)),
   analisarUltima: () => { const j = Balanca.ultimaPendente(); if (j) analisar({ ini: j.ini || X.START, lances: j.lances, cor: j.cor, nivel: j.nivel, voltar: () => Resumo.tela(telaInicio) }); } });
 const Exportar = window.ExportarMod({ baixarArquivo, X, C, tela, irAba, esc, hoje, veredito, avaliarDecisao, pzCarregado, Jogos, FASE_NOME, TIPO_ERRO, puzzle: id => puzzle(id), quieto: id => QT.find(q => q.id === id), S: () => S });
