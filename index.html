@@ -441,6 +441,39 @@ nav.abas button[aria-current="page"]::before { content: ""; position: absolute; 
 .nota-volta strong { display: flex; align-items: center; gap: 6px; }
 .nota-volta strong svg { width: 18px; height: 18px; flex: none; }
 .nota-volta .citacao { font-style: italic; }
+/* revisão da partida */
+.selo-cls { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; color: #fff; font: 900 10px/1 var(--font-ui, sans-serif); flex: none; text-shadow: 0 1px 0 rgba(0,0,0,.3); letter-spacing: -.5px; }
+.rev-lados { display: grid; grid-template-columns: 1fr 1fr; text-align: center; gap: 8px; }
+.rev-lados > div { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.rev-prec { font: var(--peso-titulo) 2.4rem/1 var(--font-display); background: #f1f1ee; color: #222; border-radius: 10px; padding: 6px 14px; min-width: 2.6em; }
+.rev-prec.adv { background: #403d39; color: #f1f1ee; }
+.graf-wrap { border-radius: 8px; overflow: hidden; cursor: pointer; line-height: 0; }
+.graf-rev { width: 100%; height: 72px; display: block; }
+.rev-tabela { gap: 6px; }
+.rev-tabela .linha { gap: 10px; }
+.rv-n { width: 2em; text-align: center; font-weight: 800; }
+.rev-tab { display: flex; gap: 6px; align-items: stretch; }
+.rev-tab > .tb { flex: 1; min-width: 0; }
+.barra-av { width: 16px; flex: none; border-radius: 4px; background: #f1f1ee; position: relative; overflow: hidden; }
+.barra-av i { display: block; background: #403d39; transition: height .3s; }
+.barra-av.inv { background: #403d39; } .barra-av.inv i { background: #f1f1ee; }
+.barra-av span { position: absolute; left: 0; right: 0; bottom: 3px; text-align: center; font: 800 8px/1 var(--font-ui, sans-serif); color: #555; writing-mode: vertical-rl; transform: rotate(180deg); }
+.rev-nav { justify-content: center; } .rev-nav .btn { min-width: 58px; }
+.rev-lances { max-height: 132px; overflow-y: auto; }
+.rv-l { background: none; border: 0; color: var(--ink); font: 700 .9rem var(--font-mono, monospace); padding: 3px 5px; border-radius: 5px; cursor: pointer; }
+.rv-l i { font-style: normal; font-weight: 900; margin-left: 1px; }
+.rv-l.atual { background: var(--accent-soft); outline: 1px solid var(--accent); }
+.sq[class*=" cls-"]::after { position: absolute; top: 2%; right: 2%; width: 38%; height: 38%; border-radius: 50%; display: grid; place-items: center; color: #fff; font: 900 clamp(8px, 2.6vw, 13px)/1 sans-serif; box-shadow: 0 1px 2px rgba(0,0,0,.4); z-index: 3; }
+.sq.cls-brilhante::after { content: "!!"; background: #1BACA6; }
+.sq.cls-otimo::after { content: "!"; background: #5C8BB0; }
+.sq.cls-melhor::after { content: "★"; background: #81B64C; }
+.sq.cls-excelente::after { content: "✓"; background: #96BC4B; }
+.sq.cls-bom::after { content: "✓"; background: #97AF8B; }
+.sq.cls-livro::after { content: "≡"; background: #A88865; }
+.sq.cls-impr::after { content: "?!"; background: #F7C631; }
+.sq.cls-erro::after { content: "?"; background: #FFA459; }
+.sq.cls-perdeu::after { content: "✕"; background: #FF7769; }
+.sq.cls-capi::after { content: "??"; background: #FA412D; }
 .mini-barra { height: 5px; background: var(--sunken); border-radius: 999px; overflow: hidden; }
 .mini-barra i { display: block; height: 100%; background: var(--accent); }
 
@@ -3123,7 +3156,7 @@ const COR = { jogar: 'var(--gold)', revisar: '#3f97d6', treinar: 'var(--muted)' 
 const S = () => K.S();
 let cat = null, toque = Date.now(), sujo = 0;
 /* telas sem categoria explícita: menus não contam; o resto com botão de voltar é treino */
-const MENUS = ['Aberturas', 'Finais', 'Seu perfil', 'Progresso', 'Configurações', 'Exportar dados', 'Minhas partidas', 'Partidas de mestres', 'Balança de treino', 'Jogos de habilidade', 'Antes de outra partida'];
+const MENUS = ['Aberturas', 'Finais', 'Seu perfil', 'Progresso', 'Configurações', 'Exportar dados', 'Minhas partidas', 'Partidas de mestres', 'Balança de treino', 'Jogos de habilidade', 'Antes de outra partida', 'Resumo da semana'];
 const REVISAO = ['Análise da partida', 'Diário de erros e decisões', 'Seu diagnóstico', 'Revisão espaçada', 'Treino de memória'];
 function categoria(titulo, opts) {
   if (opts.cat !== undefined) return opts.cat;
@@ -3351,6 +3384,373 @@ return { NIVEIS, sortear, registrar, retorno, resumo, leitura, tela };
 if (typeof module !== 'undefined') module.exports = raiz.CertezaMod;
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* Revisão da partida, no espírito da "Game Review" do Chess.com:
+   precisão dos dois lados, lances classificados (brilhante … capivarada), gráfico de vantagem,
+   barra de avaliação, revisão lance a lance com o treinador e "tentar de novo" nos seus erros.
+   O motor é simples (profundidade 3): os números são estimativas. */
+(function (raiz) {
+raiz.RevisaoMod = function (K) {
+'use strict';
+const X = K.X, { Chess } = X;
+const CAP = 2000, PROF = 3;
+/* chance de vitória (0–100) a partir de centipeões, curva do Lichess */
+const wp = cp => 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * Math.max(-CAP, Math.min(CAP, cp)))) - 1);
+const precLance = perda => Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * perda) - 3.1669));
+const CLS = {
+  brilhante: { n: 'Brilhante', s: '!!', c: '#1BACA6' },
+  otimo: { n: 'Ótimo', s: '!', c: '#5C8BB0' },
+  melhor: { n: 'Melhor', s: '★', c: '#81B64C' },
+  excelente: { n: 'Excelente', s: '✓', c: '#96BC4B' },
+  bom: { n: 'Bom', s: '✓', c: '#97AF8B' },
+  livro: { n: 'Teórico', s: '≡', c: '#A88865' },
+  impr: { n: 'Imprecisão', s: '?!', c: '#F7C631' },
+  erro: { n: 'Erro', s: '?', c: '#FFA459' },
+  perdeu: { n: 'Chance perdida', s: '✕', c: '#FF7769' },
+  capi: { n: 'Capivarada', s: '??', c: '#FA412D' },
+};
+const ORDEM = Object.keys(CLS);
+const RUINS = ['impr', 'erro', 'perdeu', 'capi'];
+/* prefixos de lances (SAN) das linhas de abertura do app */
+let LIVRO = null;
+function livro() {
+  if (LIVRO) return LIVRO; LIVRO = new Set();
+  (K.C.ABERTURAS || []).forEach(a => a.linhas.forEach(l => { const s = l.lances.split(/\s+/); for (let i = 1; i <= s.length; i++) LIVRO.add(s.slice(0, i).join(' ')); }));
+  return LIVRO;
+}
+/* a peça que acabou de mover fica entregue: atacada e sem defesa, ou atacada por peça mais barata */
+function sacrificio(c, m) {
+  const t = m.promo || (m.piece & 7), v = X.VALUE[t];
+  if (v < 300) return false;
+  const ganho = m.captured ? X.VALUE[m.captured & 7] : 0;
+  if (ganho >= v - 50) return false;
+  c.make(m);
+  const lado = c.turn, eu = lado ^ 8;
+  const atac = c.attackers(m.to, lado), def = c.attackers(m.to, eu);
+  const menor = atac.reduce((a, s) => Math.min(a, X.VALUE[c.board[s] & 7] || 99999), 99999);
+  c.unmake();
+  return atac.length > 0 && (def.length === 0 || menor < v);
+}
+function tipoErro(fen, best, bestScore, prox) {
+  if (X.isMateScore(bestScore) && bestScore > 0) return 'mate-perdido';
+  if (prox && X.isMateScore(prox.bestScore) && prox.bestScore > 0) return 'permitiu-mate';
+  if (prox && prox.best) { const c = new Chess(prox.fen), r = c.find(prox.best); if (r && r.captured) return 'peca-solta'; }
+  const c0 = new Chess(fen), bm = best && c0.find(best);
+  if (bm) { if (bm.captured) return 'tatica-perdida'; c0.make(bm); const x = c0.inCheck(); c0.unmake(); if (x) return 'tatica-perdida'; }
+  return 'posicional';
+}
+/* núcleo: avalia cada posição e classifica cada lance. aval(fen) -> {best, bestScore, scores:[{u,s}]} */
+async function analisarLances(ini, lances, aval, progresso) {
+  const c = new Chess(ini), L = [], sans = [];
+  for (let i = 0; i <= lances.length; i++) {
+    const fen = c.fen(), lado = c.turn === X.WHITE ? 'w' : 'b';
+    const fim = c.outcome();
+    const a = fim ? { best: null, bestScore: c.isCheckmate() ? -X.MATE : 0, scores: [] } : await aval(fen);
+    L.push({ i, fen, lado, num: c.full, best: a.best, bestScore: a.bestScore, scores: a.scores || [], ev: lado === 'w' ? a.bestScore : -a.bestScore });
+    if (i === lances.length) break;
+    const m = c.find(lances[i]); if (!m) { L.pop(); break; }
+    L[i].u = lances[i]; L[i].san = c.san(m); L[i].fase = K.faseDe(c, i); L[i].sac = sacrificio(c, m);
+    sans.push(L[i].san); L[i].livro = i < 24 && livro().has(sans.join(' '));
+    c.make(m); c.stack = [];
+    if (progresso) progresso((i + 1) / lances.length);
+  }
+  const n = L.length - 1;
+  for (let i = 0; i < n; i++) {
+    const p = L[i], prox = L[i + 1];
+    /* nota do lance jogado, do ponto de vista de quem jogou: a avaliação da posição seguinte, invertida */
+    const me = p.scores.find(x => x.u === p.u);
+    const jog = p.u === p.best ? p.bestScore : me ? me.s : -prox.bestScore;
+    const sc = p.scores.slice().sort((x, y) => y.s - x.s);
+    p.perda = Math.max(0, wp(p.bestScore) - wp(jog));
+    p.prec = precLance(p.perda);
+    p.bestSan = p.best ? new Chess(p.fen).san(new Chess(p.fen).find(p.best)) : '';
+    const unico = sc.length > 1 && wp(sc[0].s) - wp(sc[1].s) >= 15 && wp(p.bestScore) > 15 && wp(p.bestScore) < 97;
+    const antErro = i > 0 && ['erro', 'capi'].includes(L[i - 1].cls);
+    let k;
+    if (p.livro) k = 'livro';
+    else if (p.perda < 2 && p.sac && wp(jog) >= 50 && wp(p.bestScore) < 95) k = 'brilhante';
+    else if (p.perda < 2 && unico && !antErro) k = 'otimo';
+    else if (p.u === p.best || p.perda < 0.5) k = 'melhor';
+    else if (p.perda < 2) k = 'excelente';
+    else if (p.perda < 5) k = 'bom';
+    else if (p.perda >= 10 && (antErro || (X.isMateScore(p.bestScore) && p.bestScore > 0)) && wp(p.bestScore) >= 70 && wp(jog) >= 30) k = 'perdeu';
+    else if (p.perda < 10) k = 'impr';
+    else if (p.perda < 20) k = 'erro';
+    else k = 'capi';
+    p.cls = k;
+    if (['erro', 'capi', 'perdeu'].includes(k)) p.tipo = tipoErro(p.fen, p.best, p.bestScore, prox);
+  }
+  return L;
+}
+/* média de Lichess: metade aritmética, metade harmônica (pune os desastres) */
+function precisao(L, lado) {
+  const v = L.filter(p => p.cls && p.lado === lado).map(p => Math.max(1, p.prec));
+  if (!v.length) return null;
+  const ar = v.reduce((a, b) => a + b, 0) / v.length, ha = v.length / v.reduce((a, b) => a + 1 / b, 0);
+  return Math.round((ar + ha) / 2);
+}
+function contar(L, lado) { const r = {}; ORDEM.forEach(k => r[k] = 0); L.forEach(p => { if (p.cls && p.lado === lado) r[p.cls]++; }); return r; }
+function porFase(L, lado) { const r = {}; ['abertura', 'meio', 'final'].forEach(f => { const x = L.filter(p => p.cls && p.lado === lado && p.fase === f); r[f] = x.length ? precisao(x, lado) : null; }); return r; }
+function momentos(L) { return L.filter(p => p.cls && p.perda >= 10).sort((a, b) => b.perda - a.perda).slice(0, 4).sort((a, b) => a.i - b.i); }
+
+/* ---------- interface ---------- */
+const evTxt = ev => X.isMateScore(ev) ? (ev > 0 ? '' : '-') + 'M' + Math.max(1, Math.ceil((X.MATE - Math.abs(ev)) / 2)) : (ev > 0 ? '+' : '') + (ev / 100).toFixed(1).replace('.', ',');
+const selo = (k, tam) => `<span class="selo-cls" style="background:${CLS[k].c};${tam ? `width:${tam}px;height:${tam}px;font-size:${tam * .5}px` : ''}" title="${CLS[k].n}" aria-label="${CLS[k].n}">${CLS[k].s}</span>`;
+function grafico(L, atual, cor) {
+  const W = 320, H = 72, n = Math.max(1, L.length - 1), x = i => i / n * W;
+  const y = ev => H - wp(ev) / 100 * H;
+  const pts = L.map((p, i) => `${x(i).toFixed(1)},${y(p.ev).toFixed(1)}`).join(' ');
+  const marcas = L.filter(p => p.cls && ['erro', 'capi', 'perdeu', 'brilhante', 'otimo'].includes(p.cls)).map(p => `<circle cx="${x(p.i + 1).toFixed(1)}" cy="${y(L[p.i + 1].ev).toFixed(1)}" r="3.2" fill="${CLS[p.cls].c}" stroke="#000" stroke-width=".6"/>`).join('');
+  const inv = cor === 'b' ? ` transform="rotate(180 ${W / 2} ${H / 2}) scale(-1 1) translate(${-W} 0)"` : '';
+  return `<svg class="graf-rev" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Gráfico da vantagem ao longo da partida"><rect width="${W}" height="${H}" fill="#403d39"/><g${inv}><polygon points="0,${H} ${pts} ${W},${H}" fill="#f1f1ee"/></g><line x1="0" x2="${W}" y1="${H / 2}" y2="${H / 2}" stroke="#888" stroke-width=".5" stroke-dasharray="3 3"/>${atual != null ? `<line x1="${x(atual)}" x2="${x(atual)}" y1="0" y2="${H}" stroke="var(--accent)" stroke-width="2"/>` : ''}${cor === 'b' ? '' : marcas}</svg>`;
+}
+function salvarResultado(J, L) {
+  const S = K.S(), eu = J.cor;
+  const prec = precisao(L, eu);
+  const erros = L.filter(p => p.lado === eu && ['erro', 'capi', 'perdeu'].includes(p.cls)).map(p => ({ fase: p.fase, tipo: p.tipo, perda: Math.round(p.perda), san: K.pt(p.san), num: p.num, melhor: p.bestSan ? K.pt(p.bestSan) : '', fen: p.fen, u: p.u, b: p.best }));
+  let novos = 0;
+  L.filter(p => p.lado === eu && ['capi', 'perdeu'].includes(p.cls) && p.best && wp(p.bestScore) > 30).forEach(p => {
+    if (S.meus.some(x => x.fen === p.fen)) return;
+    const alts = p.scores.filter(x => wp(x.s) >= wp(p.bestScore) - 2).map(x => x.u);
+    S.meus.push({ id: 'm' + Date.now().toString(36) + p.i, fen: p.fen, line: [p.best], alts, themes: ['meus-erros'], rating: S.rating, origem: K.hoje() }); novos++;
+  });
+  if (S.meus.length > 300) S.meus = S.meus.slice(-300);
+  const resumo = { prec, precAdv: precisao(L, eu === 'w' ? 'b' : 'w'), cont: contar(L, eu) };
+  if (!J.origem) {
+    const j = S.jogos.slice().reverse().find(x => x.lances && x.lances.join() === J.lances.join());
+    if (j) Object.assign(j, { prec, erros, precAdv: resumo.precAdv, cont: resumo.cont });
+  } else {
+    S.importadas = S.importadas || {};
+    const pf = { abertura: 0, meio: 0, final: 0 }; L.forEach(p => { if (p.cls && p.lado === eu) pf[p.fase]++; });
+    S.importadas[J.origem.id] = Object.assign({}, J.origem, { cor: eu, prec, precAdv: resumo.precAdv, cont: resumo.cont, n: L.filter(p => p.cls && p.lado === eu).length, porFase: pf, analisada: K.hoje(), erros, lances: J.lances, ini: J.ini });
+    setTimeout(() => K.relatar({ tipo: 'importar', ok: true, nota: 1 }), 1200);
+  }
+  K.salvar();
+  return novos;
+}
+function analisar(J) {
+  K.setAba('jogar');
+  K.tela('Revisão da partida', main => {
+    let vivo = true;
+    main.innerHTML = `<div class="card" style="gap:10px"><b>Revisando a partida…</b><div class="progresso"><i style="width:0%"></i></div><span class="muted" style="font-size:.85rem">O motor confere cada lance dos dois lados. Partidas longas levam alguns segundos.</span></div>`;
+    const aval = fen => K.Motor.run(fen, { depth: PROF, multi: true, todas: true });
+    analisarLances(J.ini, J.lances, aval, f => { const b = main.querySelector('.progresso i'); if (b) b.style.width = Math.round(f * 100) + '%'; }).then(L => {
+      if (!vivo) return;
+      const novos = salvarResultado(J, L);
+      resumo(main, J, L, novos);
+    });
+    return () => { vivo = false; };
+  }, { voltar: J.voltar || (() => K.irAba('jogar')), cat: 'revisar' });
+}
+function resumo(main, J, L, novos) {
+  const eu = J.cor, ele = eu === 'w' ? 'b' : 'w';
+  const ce = contar(L, eu), cl = contar(L, ele), pf = porFase(L, eu), mom = momentos(L);
+  const nomeEle = J.origem ? J.origem.adversario || 'Adversário' : 'Computador' + (J.nivel ? ' ' + J.nivel : '');
+  const fase = f => pf[f] == null ? '<span class="muted">—</span>' : `<b class="num">${pf[f]}%</b>`;
+  const meusErros = L.filter(p => p.lado === eu && ['erro', 'capi', 'perdeu'].includes(p.cls));
+  main.innerHTML = `<section class="painel rev-topo"><div class="rev-lados"><div><span class="eyebrow">Você</span><div class="rev-prec">${precisao(L, eu) ?? '—'}</div><span class="muted">precisão</span></div><div><span class="eyebrow">${K.esc(nomeEle)}</span><div class="rev-prec adv">${precisao(L, ele) ?? '—'}</div><span class="muted">precisão</span></div></div>
+      <div class="graf-wrap" id="rv-graf">${grafico(L, null, 'w')}</div>
+      <span class="muted" style="font-size:.78rem">Branco = vantagem das brancas. Pontos = lances marcantes. Toque no gráfico para ir ao lance.</span></section>
+    <section class="card rev-tabela">${ORDEM.filter(k => ce[k] || cl[k]).map(k => `<div class="linha"><span class="num rv-n">${ce[k]}</span>${selo(k, 22)}<span class="cresce">${CLS[k].n}</span><span class="num rv-n muted">${cl[k]}</span></div>`).join('')}<span class="muted" style="font-size:.78rem">À esquerda, você; à direita, o adversário.</span></section>
+    <section class="numeros"><div class="numero">${fase('abertura')}<span>abertura</span></div><div class="numero">${fase('meio')}<span>meio-jogo</span></div><div class="numero">${fase('final')}<span>final</span></div></section>
+    <button class="btn pri grande larg" id="rv-ir">Revisar lance a lance</button>
+    ${meusErros.length ? `<button class="btn larg" id="rv-refazer">Tentar de novo seus ${meusErros.length} erro${meusErros.length > 1 ? 's' : ''}</button>` : ''}
+    ${mom.length ? `<section class="secao"><header><h2>Momentos-chave</h2></header>${mom.map(p => `<button class="card click" data-ply="${p.i}"><div class="linha" style="gap:10px">${selo(p.cls, 26)}<div class="cresce"><b>${p.num}${p.lado === 'w' ? '.' : '…'} ${K.esc(K.pt(p.san))}</b> <span class="muted">${p.lado === eu ? 'você' : 'adversário'}</span><br><span class="muted" style="font-size:.85rem">${CLS[p.cls].n}${p.bestSan ? ' · melhor era ' + K.esc(K.pt(p.bestSan)) : ''}</span></div></div></button>`).join('')}</section>` : ''}
+    <p class="muted" style="font-size:.82rem">${novos ? `${novos} posição${novos > 1 ? 'ões viraram' : ' virou'} exercício em <b>Táticas → Meus erros</b>. ` : ''}Motor simples (3 lances de profundidade): use os números como estimativa.</p>
+    ${J.depois ? '<button class="btn larg" id="an-depois">Começar a partida nova</button>' : ''}`;
+  main.scrollTop = 0;
+  main.querySelector('#rv-ir').onclick = () => passo(main, J, L, primeiro(L, eu));
+  main.querySelectorAll('[data-ply]').forEach(b => b.onclick = () => passo(main, J, L, +b.dataset.ply + 1));
+  const g = main.querySelector('#rv-graf'); g.onclick = e => { const r = g.getBoundingClientRect(); passo(main, J, L, Math.round((e.clientX - r.left) / r.width * (L.length - 1))); };
+  const rf = main.querySelector('#rv-refazer'); if (rf) rf.onclick = () => refazer(main, J, L, meusErros, 0);
+  const dp = main.querySelector('#an-depois'); if (dp) dp.onclick = J.depois;
+}
+/* começa no primeiro lance seu fora da teoria */
+function primeiro(L, eu) { const p = L.find(x => x.cls && !x.livro); return p ? p.i + 1 : 1; }
+function comentario(p, eu, prox) {
+  const san = K.esc(K.pt(p.san)), melhor = p.bestSan && p.best !== p.u ? K.esc(K.pt(p.bestSan)) : '';
+  const meu = p.lado === eu;
+  const base = {
+    brilhante: `${san} é brilhante! Um sacrifício que funciona.`,
+    otimo: `${san} é ótimo: era o único lance que mantinha a posição.`,
+    melhor: `${san} é o melhor lance.`,
+    excelente: `${san} é excelente.`,
+    bom: `${san} é um bom lance.${melhor ? ` O motor preferia ${melhor}.` : ''}`,
+    livro: `${san} é teoria: está nas aberturas do app.`,
+    impr: `${san} é uma imprecisão. Melhor era ${melhor}.`,
+    erro: `${san} é um erro. Melhor era ${melhor}.`,
+    capi: `${san} é uma capivarada. Melhor era ${melhor}.`,
+    perdeu: `${san} deixou passar uma chance. ${melhor} ${X.isMateScore(p.bestScore) ? 'dava mate' : 'ganhava'}.`,
+  }[p.cls];
+  let extra = '';
+  if (['erro', 'capi', 'perdeu'].includes(p.cls) && prox) extra = meu ? K.esc(K.explicar(p.fen, p.u, { best: p.best, bestScore: p.bestScore }, { score: prox.bestScore, move: prox.best })) : (prox.best ? `Agora a resposta certa é ${K.esc(K.pt(new Chess(prox.fen).san(new Chess(prox.fen).find(prox.best))))}.` : '');
+  return { titulo: base, extra };
+}
+function passo(main, J, L, k) {
+  const eu = J.cor, n = L.length - 1;
+  k = Math.max(0, Math.min(n, k));
+  main.innerHTML = `<div class="rev-tab"><div class="barra-av" aria-hidden="true"><i></i><span></span></div><div class="tb cresce"></div></div>
+    <div class="graf-wrap" id="rv-graf"></div>
+    <div class="treinador" id="rv-coach"><div class="rosto">${K.pecaSvg('w', 'n')}</div><div class="bolha"><div class="linha" style="gap:8px"><span id="rv-selo"></span><b class="cresce" id="rv-tit"></b><span class="chip mono" id="rv-ev"></span></div><div class="muted" id="rv-ext" style="font-size:.88rem"></div></div></div>
+    <div id="rv-tentar"></div>
+    <div class="barra-btns rev-nav"><button class="btn" data-n="ini" aria-label="Início">⏮</button><button class="btn" data-n="-1" aria-label="Lance anterior">◀</button><button class="btn pri" data-n="1" aria-label="Próximo lance">▶</button><button class="btn" data-n="fim" aria-label="Fim">⏭</button></div>
+    <div class="lances rev-lances" id="rv-lista"></div>
+    <button class="btn peq" id="rv-res">Voltar ao resumo</button>`;
+  const tb = new K.Tabuleiro(main.querySelector('.tb'), { orient: eu, pode: () => false });
+  const lista = main.querySelector('#rv-lista');
+  let html = '';
+  for (let i = 0; i < n; i++) { const p = L[i]; if (p.lado === 'w' || i === 0) html += `<span class="n">${p.num}${p.lado === 'w' ? '.' : '…'}</span>`; html += `<button class="rv-l" data-k="${i + 1}">${K.esc(K.pt(p.san))}${RUINS.includes(p.cls) || ['brilhante', 'otimo'].includes(p.cls) ? `<i style="color:${CLS[p.cls].c}">${CLS[p.cls].s}</i>` : ''}</button>`; }
+  lista.innerHTML = html;
+  const ir = novo => {
+    k = Math.max(0, Math.min(n, novo));
+    const pos = L[k], p = L[k - 1];
+    const c = new Chess(pos.fen);
+    tb.setas = [];
+    if (p) {
+      tb.posicao(c, [p.u.slice(0, 2), p.u.slice(2, 4)]);
+      if (p.best && p.best !== p.u && !['melhor', 'livro', 'brilhante', 'otimo'].includes(p.cls)) tb.setas.push([p.best.slice(0, 2), p.best.slice(2, 4), 'g']);
+      tb.render();
+      tb.flash = {}; tb.flash[p.u.slice(2, 4)] = 'cls-' + p.cls; tb.render();
+      const cm = comentario(p, eu, pos);
+      main.querySelector('#rv-selo').innerHTML = selo(p.cls, 26);
+      main.querySelector('#rv-tit').innerHTML = cm.titulo;
+      main.querySelector('#rv-ext').innerHTML = (p.lado === eu ? '' : '<span class="chip">adversário</span> ') + cm.extra;
+    } else {
+      tb.posicao(c, null);
+      main.querySelector('#rv-selo').innerHTML = ''; main.querySelector('#rv-tit').textContent = 'Posição inicial'; main.querySelector('#rv-ext').textContent = 'Toque em ▶ para avançar.';
+    }
+    main.querySelector('#rv-ev').textContent = evTxt(pos.ev);
+    const pct = wp(pos.ev), bar = main.querySelector('.barra-av');
+    bar.classList.toggle('inv', eu === 'b');
+    bar.querySelector('i').style.height = (eu === 'b' ? pct : 100 - pct) + '%';
+    bar.querySelector('span').textContent = evTxt(Math.abs(pos.ev)).replace('+', '');
+    main.querySelector('#rv-graf').innerHTML = grafico(L, k, 'w');
+    lista.querySelectorAll('.rv-l').forEach(b => b.classList.toggle('atual', +b.dataset.k === k));
+    const at = lista.querySelector('.atual'); if (at) at.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    /* tentar de novo: posição antes de um erro seu */
+    const tt = main.querySelector('#rv-tentar'); tt.innerHTML = '';
+    if (p && p.lado === eu && RUINS.includes(p.cls)) {
+      tt.innerHTML = '<button class="btn larg" id="rv-tt">Tentar outro lance</button>';
+      tt.querySelector('#rv-tt').onclick = () => tentar(main, tb, p, () => ir(k));
+    }
+    if (p && p.lado === eu && ['erro', 'capi', 'perdeu'].includes(p.cls)) K.botaoExplicar(tt, { fen: p.fen, jogado: p.u, certo: p.best, ctx: 'Revisão da partida' }, tb);
+  };
+  main.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { const v = b.dataset.n; ir(v === 'ini' ? 0 : v === 'fim' ? n : k + +v); });
+  lista.onclick = e => { const b = e.target.closest('[data-k]'); if (b) ir(+b.dataset.k); };
+  const g = main.querySelector('#rv-graf'); g.onclick = e => { const r = g.getBoundingClientRect(); ir(Math.round((e.clientX - r.left) / r.width * n)); };
+  main.querySelector('#rv-res').onclick = () => resumo(main, J, L, 0);
+  const tecla = e => { if (!main.isConnected) { document.removeEventListener('keydown', tecla); return; } if (e.target.closest && e.target.closest('textarea,input')) return; if (e.key === 'ArrowRight') { e.preventDefault(); ir(k + 1); } if (e.key === 'ArrowLeft') { e.preventDefault(); ir(k - 1); } };
+  document.addEventListener('keydown', tecla);
+  ir(k);
+}
+/* "tentar de novo": o jogador joga na posição do erro; as notas de todos os lances já vieram do motor */
+function tentar(main, tb, p, voltar) {
+  const c = new Chess(p.fen), fb = main.querySelector('#rv-tentar');
+  tb.setas = []; tb.flash = {}; tb.posicao(c, null);
+  tb.o.pode = cor => cor === p.lado;
+  const sair = () => { tb.o.pode = () => false; tb.o.aoMover = null; };
+  fb.innerHTML = '<div class="aviso ouro pop"><strong>Ache um lance melhor</strong><span>Mova uma peça. O app diz se o lance segura a posição.</span><button class="btn peq" id="rv-desiste">Mostrar o melhor</button></div>';
+  fb.querySelector('#rv-desiste').onclick = () => { sair(); voltar(); };
+  tb.o.aoMover = mv => {
+    const u = mv.from + mv.to + (mv.promo || ''), x = p.scores.find(s => s.u === u || s.u === u + 'q');
+    const cc = new Chess(p.fen); const m = cc.play(x ? x.u : u); if (!m) return;
+    K.somLance(m); tb.posicao(cc, [mv.from, mv.to]);
+    const perda = x ? wp(p.bestScore) - wp(x.s) : 99;
+    const ok = perda < 5;
+    K.som(ok ? 'certo' : 'erro');
+    if (ok) { sair(); fb.innerHTML = `<div class="aviso ok pop"><strong>${x.u === p.best ? 'Isso! Era o melhor lance.' : 'Boa! Esse lance também segura.'}</strong><span>Na partida você jogou ${K.esc(K.pt(p.san))}.</span><button class="btn peq" id="rv-volta">Voltar à partida</button></div>`; fb.querySelector('#rv-volta').onclick = voltar; }
+    else { fb.querySelector('span').textContent = perda < 10 ? 'Melhor que o da partida, mas ainda perde um pouco. Tente outro.' : 'Esse ainda perde bastante. Tente outro.'; setTimeout(() => tb.posicao(new Chess(p.fen), null), 700); }
+  };
+}
+/* refazer em sequência só os seus erros desta partida */
+function refazer(main, J, L, erros, i) {
+  if (i >= erros.length) { resumo(main, J, L, 0); return; }
+  const p = erros[i];
+  passo(main, J, L, p.i + 1);
+  const bt = main.querySelector('#rv-tt'); if (bt) bt.click();
+  const fb = main.querySelector('#rv-tentar');
+  const prox = document.createElement('button'); prox.className = 'btn peq'; prox.textContent = i + 1 < erros.length ? `Próximo erro (${i + 2}/${erros.length})` : 'Terminar';
+  const obs = new MutationObserver(() => { if (!fb.contains(prox)) fb.appendChild(prox); });
+  prox.onclick = () => { obs.disconnect(); refazer(main, J, L, erros, i + 1); };
+  fb.appendChild(prox); obs.observe(fb, { childList: true });
+}
+return { analisar, _t: { analisarLances, precisao, contar, porFase, momentos, wp, precLance, sacrificio, CLS } };
+};
+if (typeof module !== 'undefined') module.exports = raiz.RevisaoMod;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* Resumo da semana: junta, dos últimos 7 dias, a balança, os puzzles, o tema mais fraco, a certeza e as partidas,
+   e propõe 3 passos. Aparece na tela inicial a partir de segunda, até ser marcado como visto. */
+(function (raiz) {
+raiz.ResumoMod = function (K) {
+'use strict';
+const S = () => K.S();
+const GENERICOS = ['combinacao', 'mate1', 'mate2', 'mate3', 'meus-erros', 'captura-vantajosa'];
+/* segunda-feira da semana de hoje, como AAAA-MM-DD: identifica a semana */
+function semana() { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return K.fmt(d); }
+function dados() {
+  const s = S(), ini = K.emDias(-6), dentro = d => (d || '') >= ini;
+  const log = (s.log || []).filter(l => dentro(l[0].slice(0, 10)));
+  const temas = {};
+  log.forEach(l => { const p = K.puzzle(l[1]); if (p) p.themes.filter(t => !GENERICOS.includes(t)).forEach(t => { const x = temas[t] || (temas[t] = { n: 0, ok: 0 }); x.n++; if (l[2]) x.ok++; }); });
+  (s.mistos || []).filter(m => dentro(m.data)).forEach(m => { const x = temas[m.tema] || (temas[m.tema] = { n: 0, ok: 0 }); x.n++; if (m.ok) x.ok++; });
+  const fraco = Object.entries(temas).filter(([, x]) => x.n >= 3 && x.ok < x.n).sort((a, b) => a[1].ok / a[1].n - b[1].ok / b[1].n || b[1].n - a[1].n)[0];
+  const hist = Object.keys(s.hist).sort(), antes = hist.filter(k => k < ini).pop();
+  const ratingIni = antes ? s.hist[antes] : (hist.find(k => dentro(k)) ? null : s.rating);
+  const jogos = s.jogos.filter(j => dentro(j.data)), analisadas = jogos.filter(j => j.prec != null);
+  const cert = (s.certezas || []).filter(c => dentro(c.data) && c.c === 'certo');
+  const dias = Object.keys(s.dias).filter(k => dentro(k) && s.dias[k].xp > 0).length;
+  const nota = (s.notas || []).filter(n => !n.revisto && n.texto).slice(-1)[0] || null;
+  return {
+    dias, xp: Object.keys(s.dias).filter(dentro).reduce((a, k) => a + (s.dias[k].xp || 0), 0),
+    puz: log.length, puzOk: log.filter(l => l[2]).length, rating: s.rating, ratingDelta: ratingIni == null ? null : s.rating - ratingIni,
+    fraco: fraco ? { t: fraco[0], n: fraco[1].n, ok: fraco[1].ok } : null,
+    jogos: jogos.length, vit: jogos.filter(j => j.res === 'v').length, analisadas: analisadas.length, prec: analisadas.length ? Math.round(analisadas.reduce((a, j) => a + j.prec, 0) / analisadas.length) : null,
+    balanca: K.Balanca.resumo(7), cert: cert.length ? { n: cert.length, ok: cert.filter(c => c.ok).length } : null, nota,
+  };
+}
+/* três passos, do mais urgente ao mais leve */
+function plano(d) {
+  const p = [], pend = K.Balanca.ultimaPendente();
+  if (pend) p.push({ ic: '🔎', t: 'Analisar a última partida', s: 'Ela ainda não foi revisada.', ir: () => K.analisarUltima() });
+  if (d.fraco) p.push({ ic: '🎯', t: 'Treinar ' + K.nomeTema(d.fraco.t), s: `Seu tema mais fraco na semana: ${d.fraco.ok} de ${d.fraco.n}.`, ir: () => K.treinoTema(d.fraco.t) });
+  if (d.cert && d.cert.n >= 3 && d.cert.ok / d.cert.n < .75) p.push({ ic: '🧐', t: 'Rever os "certo, mas errado"', s: `Quando marcou certo, acertou ${d.cert.ok} de ${d.cert.n}.`, ir: () => K.telaCerteza() });
+  if (d.balanca.jogar + d.balanca.revisar >= 300 && d.balanca.revisar < d.balanca.jogar * .5) p.push({ ic: '⚖️', t: 'Uma sessão de revisão', s: 'A balança pesou para o lado de jogar.', ir: () => K.revisaoPuzzles() });
+  if (d.nota) p.push({ ic: '📝', t: 'Reler uma anotação sua', s: `"${d.nota.texto.slice(0, 60)}${d.nota.texto.length > 60 ? '…' : ''}"`, ir: () => K.telaDiario() });
+  p.push({ ic: '🔀', t: 'Uma rodada de treino misturado', s: 'Dez temas, sem saber qual.', ir: () => K.Misto.iniciar() });
+  p.push({ ic: '♟️', t: 'Jogar uma partida pensada', s: 'E analisar logo depois.', ir: () => K.irAba('jogar') });
+  return p.slice(0, 3);
+}
+const ativo = d => d.dias > 0 || d.puz > 0 || d.jogos > 0;
+/* cartão da tela inicial: só com atividade na semana e enquanto não foi visto */
+function cartao() {
+  if (S().cfg.resumoVisto === semana()) return '';
+  const d = dados(); if (!ativo(d)) return '';
+  return `<button class="card click resumo-card" id="ir-resumo"><div class="linha"><span class="eyebrow cresce">Resumo da semana</span><span class="chip acc">novo</span></div><div class="resumo-nums"><span><b class="num">${d.dias}</b> dia${d.dias === 1 ? '' : 's'}</span><span><b class="num">${d.puz}</b> puzzles</span><span><b class="num">${d.jogos}</b> partida${d.jogos === 1 ? '' : 's'}</span>${d.ratingDelta != null ? `<span><b class="num">${d.ratingDelta >= 0 ? '+' : ''}${d.ratingDelta}</b> rating</span>` : ''}</div><span class="muted" style="font-size:.85rem">Veja o que funcionou e os 3 passos para esta semana.</span></button>`;
+}
+function tela(volta) {
+  K.tela('Resumo da semana', main => {
+    const d = dados(), pl = plano(d), b = d.balanca;
+    const pct = (a, n) => n ? Math.round(a / n * 100) + '%' : '—';
+    main.innerHTML = `<section class="numeros"><div class="numero"><b>${d.dias}/7</b><span>dias de treino</span></div><div class="numero"><b>${d.xp}</b><span>XP</span></div><div class="numero"><b>${d.ratingDelta == null ? d.rating : (d.ratingDelta >= 0 ? '+' : '') + d.ratingDelta}</b><span>${d.ratingDelta == null ? 'rating' : 'no rating'}</span></div></section>
+      <section class="card" style="gap:8px"><b>Como foi</b>
+        <div class="linha"><span class="cresce">🧩 Puzzles</span><span class="num">${d.puz ? `${d.puzOk} de ${d.puz} (${pct(d.puzOk, d.puz)})` : 'nenhum'}</span></div>
+        <div class="linha"><span class="cresce">♟️ Partidas</span><span class="num">${d.jogos ? `${d.vit} vitória${d.vit === 1 ? '' : 's'} em ${d.jogos}${d.prec != null ? ` · precisão ${d.prec}%` : ''}` : 'nenhuma'}</span></div>
+        <div class="linha"><span class="cresce">🔎 Analisadas</span><span class="num">${d.jogos ? `${d.analisadas} de ${d.jogos}` : '—'}</span></div>
+        <div class="linha"><span class="cresce">⚖️ Jogando × revisando</span><span class="num">${K.Balanca.min(b.jogar)} × ${K.Balanca.min(b.revisar)}</span></div>
+        <div class="linha"><span class="cresce">🎯 Tema mais fraco</span><span class="num">${d.fraco ? `${K.esc(K.nomeTema(d.fraco.t))} (${d.fraco.ok}/${d.fraco.n})` : '—'}</span></div>
+        <div class="linha"><span class="cresce">🧐 Quando disse "certo"</span><span class="num">${d.cert ? `acertou ${d.cert.ok} de ${d.cert.n}` : '—'}</span></div></section>
+      <section class="secao"><header><h2>3 passos para esta semana</h2></header>${pl.map((p, i) => `<button class="btn acao larg" data-pl="${i}"><span class="ico" style="background:var(--surface-3);font-size:1.15rem">${p.ic}</span><span class="cresce">${K.esc(p.t)}<span class="sub">${K.esc(p.s)}</span></span></button>`).join('')}</section>
+      ${S().cfg.resumoVisto === semana() ? '' : '<button class="btn larg" id="rs-visto">Marcar como visto</button>'}
+      <p class="muted" style="font-size:.8rem">Últimos 7 dias, até hoje. O resumo volta na tela inicial toda segunda-feira.</p>`;
+    main.querySelectorAll('[data-pl]').forEach(x => x.onclick = () => pl[+x.dataset.pl].ir());
+    const v = main.querySelector('#rs-visto'); if (v) v.onclick = () => { S().cfg.resumoVisto = semana(); K.salvar(); v.remove(); };
+  }, { voltar: volta });
+}
+return { cartao, tela, dados, plano, semana };
+};
+if (typeof module !== 'undefined') module.exports = raiz.ResumoMod;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* Xadrez de Bolso — interface. Depende de window.Xadrez (motor) e window.Conteudo. */
 (function () {
 'use strict';
@@ -3548,12 +3948,12 @@ const Motor = (() => {
   function local(fen, opts) {
     const ch = new Chess(fen); const r = X.search(ch, opts);
     return { move: r.move ? ch.uci(r.move) : null, score: r.score, best: r.best ? ch.uci(r.best) : null, bestScore: r.bestScore, depth: r.depth,
-      scores: opts.multi ? r.scores.filter(x => x.score > -Infinity).slice(0, 12).map(x => ({ u: ch.uci(x.move), s: x.score })) : null };
+      scores: opts.multi ? r.scores.filter(x => x.score > -Infinity).slice(0, opts.todas ? 999 : 12).map(x => ({ u: ch.uci(x.move), s: x.score })) : null };
   }
   try {
     const src = document.getElementById('motor').textContent + '\nself.onmessage=function(e){var d=e.data,ch=new Xadrez.Chess(d.fen),r=Xadrez.search(ch,d.opts);' +
       'self.postMessage({id:d.id,move:r.move?ch.uci(r.move):null,score:r.score,best:r.best?ch.uci(r.best):null,bestScore:r.bestScore,depth:r.depth,' +
-      'scores:d.opts.multi?r.scores.filter(function(x){return x.score>-Infinity}).slice(0,12).map(function(x){return{u:ch.uci(x.move),s:x.score}}):null});};';
+      'scores:d.opts.multi?r.scores.filter(function(x){return x.score>-Infinity}).slice(0,d.opts.todas?999:12).map(function(x){return{u:ch.uci(x.move),s:x.score}}):null});};';
     w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
     w.onmessage = e => { const p = pend[e.data.id]; if (p) { delete pend[e.data.id]; p.res(e.data); } };
     w.onerror = () => { w = null; for (const k of Object.keys(pend)) { const p = pend[k]; delete pend[k]; p.res(local(p.fen, p.opts)); } };
@@ -4172,6 +4572,7 @@ function telaInicio() {
         <div class="pontos-plano" role="list">${itens.map((it, k) => `<button class="ponto-plano ${it.feito ? 'f' : k === ki ? 'a' : ''}" data-k="${k}" role="listitem" aria-label="${esc(it.t)}${it.feito ? ' (feito)' : ''}" title="${esc(it.t)}">${it.feito ? ICON.check : ICO_PLANO[k]}</button>`).join('<i class="trilho"></i>')}</div>
         <div class="linha" style="justify-content:center;gap:8px;flex-wrap:wrap"><span class="muted" style="font-size:.8rem">Tarefas no plano de hoje:</span><div class="seg seg-mini" id="plano-mini">${[[1, '1'], [2, '2'], [5, 'Todas']].map(([v, n]) => `<button data-pt="${v}" aria-pressed="${(S.cfg.planoTam || 5) === v}" aria-label="${v === 5 ? 'Todas as 5 tarefas' : v + (v === 1 ? ' tarefa' : ' tarefas')}">${n}</button>`).join('')}</div></div>
       </section>
+      ${Resumo.cartao()}
       ${S.partida ? acao('cont-part', ICON.jogar, '#5b7a3a', 'Continuar partida', `${S.partida.lances.length} lances · nível ${S.partida.nivel}`) : ''}
       <button class="tile" id="jogar-tile">${miniTab(X.START, S.cfg.cor === 'b' ? 'b' : 'w')}<div class="lado"><span class="eyebrow">Jogar</span><b>Contra o computador</b><span class="muted" style="font-size:.85rem">Nível ${nivel.n} · ${esc(nivel.nome)} (${nivel.elo})</span><span class="btn pri peq">Jogar</span></div></button>
       ${pd ? `<button class="tile" id="pzdia">${miniTab(pd.fen, pd.fen.split(' ')[1])}<div class="lado"><span class="eyebrow">Puzzle do dia</span><b>${esc(descTema(pd))}</b><span class="muted" style="font-size:.85rem">${pd.fen.split(' ')[1] === 'w' ? 'Brancas' : 'Pretas'} jogam · ${pd.rating}</span><span class="btn peq">Resolver</span></div></button>` : ''}`;
@@ -4180,6 +4581,7 @@ function telaInicio() {
       $$('#plano-mini [data-pt]', main).forEach(b => b.onclick = () => { S.cfg.planoTam = +b.dataset.pt; salvar(); telaInicio(); });
       $('#jogar-tile', main).onclick = () => irAba('jogar');
       const cp = $('#cont-part', main); if (cp) cp.onclick = partida;
+      const rs = $('#ir-resumo', main); if (rs) rs.onclick = () => Resumo.tela(telaInicio);
       const pz = $('#pzdia', main); if (pz) pz.onclick = () => { let primeiro = true; abaAtual = 'taticas'; const vistos = new Set([pd.id]); sessaoPuzzles('Puzzle do dia', { rated: true, proximo: () => { if (primeiro) { primeiro = false; return pd; } const p = proximoAdaptativo(vistos); if (p) vistos.add(p.id); return p; } }); };
     };
     desenhar();
@@ -5176,90 +5578,8 @@ function explicar(fenAntes, u, a, b) {
 }
 
 /* ---------- análise pós-partida ---------- */
-function analisar(J) {
-  abaAtual = 'jogar';
-  tela('Análise da partida', main => {
-    let vivo = true;
-    main.innerHTML = `<div class="tb"></div><div class="fb"><div class="aviso info"><strong>Analisando…</strong><div class="progresso"><i style="width:0%"></i></div></div></div><div class="lista"></div>`;
-    const tb = new Tabuleiro($('.tb', main), { orient: J.cor, pode: () => false });
-    tb.posicao(new Chess(J.ini));
-    (async () => {
-      const c = new Chess(J.ini);
-      const linhas = [];
-      let novos = 0;
-      const meus = [];
-      for (let i = 0; i < J.lances.length; i++) {
-        const fen = c.fen();
-        const lado = c.turn === X.WHITE ? 'w' : 'b';
-        const num = c.full;
-        const m = c.find(J.lances[i]);
-        const san = pt(c.san(m));
-        if (lado === J.cor) {
-          const fase = faseDe(c, i);
-          const a = await Motor.run(fen, { depth: 3, multi: true });
-          c.make(m);
-          const b = c.outcome() ? { score: c.isCheckmate() ? -X.MATE : 0 } : await Motor.run(c.fen(), { depth: 2 });
-          if (!vivo) return;
-          const cap = s => Math.max(-2000, Math.min(2000, s));
-          const jogado = -b.score;
-          const perda = Math.max(0, cap(a.bestScore) - cap(jogado));
-          const cls = a.best === J.lances[i] || perda <= 40 ? 'bom' : perda <= 100 ? 'impr' : perda <= 250 ? 'erro' : 'capi';
-          let tipo = null;
-          if (cls === 'erro' || cls === 'capi') {
-            if (X.isMateScore(a.bestScore) && a.bestScore > 0) tipo = 'mate-perdido';
-            else if (X.isMateScore(b.score) && b.score > 0) tipo = 'permitiu-mate';
-            else {
-              const rep = b.move && c.find(b.move);
-              const c0 = new Chess(fen), bm = a.best && c0.find(a.best);
-              let bmXeque = false; if (bm) { c0.make(bm); bmXeque = c0.inCheck(); c0.unmake(); }
-              tipo = rep && rep.captured ? 'peca-solta' : bm && (bm.captured || bmXeque) ? 'tatica-perdida' : 'posicional';
-            }
-          }
-          linhas.push({ i, fen, num, lado, san, best: a.best, bestSan: a.best ? sanDe(fen, a.best) : '', cls, perda, jogado: J.lances[i], fase, tipo });
-          if (perda >= 200 && cap(a.bestScore) > -150 && a.best) {
-            const alts = (a.scores || []).filter(x => x.s >= a.bestScore - 30).map(x => x.u);
-            meus.push({ id: 'm' + Date.now().toString(36) + i, fen, line: [a.best], alts, themes: ['meus-erros'], rating: S.rating, origem: hoje() });
-          }
-          $('.progresso i', main) && ($('.progresso i', main).style.width = Math.round(i / J.lances.length * 100) + '%');
-        } else c.make(m);
-        c.stack = [];
-      }
-      for (const p of meus) if (!S.meus.some(x => x.fen === p.fen)) { S.meus.push(p); novos++; }
-      if (S.meus.length > 300) S.meus = S.meus.slice(-300);
-      const bons = linhas.filter(l => l.cls === 'bom').length;
-      const prec = linhas.length ? Math.round(bons / linhas.length * 100) : 100;
-      const meuJogo = !J.origem && S.jogos.slice().reverse().find(j => j.lances && j.lances.join() === J.lances.join());
-      if (meuJogo) { meuJogo.prec = prec; meuJogo.erros = linhas.filter(l => l.tipo).map(l => ({ fase: l.fase, tipo: l.tipo, perda: Math.round(l.perda), san: l.san, num: l.num, melhor: l.bestSan, fen: l.fen, u: l.jogado, b: l.best })); }
-      if (J.origem) {
-        S.importadas = S.importadas || {};
-        const porFase = { abertura: 0, meio: 0, final: 0 }; linhas.forEach(l => porFase[l.fase]++);
-        S.importadas[J.origem.id] = Object.assign({}, J.origem, { cor: J.cor, prec, n: linhas.length, porFase, analisada: hoje(),
-          erros: linhas.filter(l => l.tipo).map(l => ({ fase: l.fase, tipo: l.tipo, perda: Math.round(l.perda), san: l.san, num: l.num, melhor: l.bestSan, fen: l.fen, u: l.jogado, b: l.best })), lances: J.lances, ini: J.ini });
-        setTimeout(() => relatar({ tipo: 'importar', ok: true, nota: 1 }), 1200);
-      }
-      salvar();
-      const conta = k => linhas.filter(l => l.cls === k).length;
-      const ROT = { bom: ['ok', 'Bom'], impr: ['', 'Imprecisão ?!'], erro: ['ouro', 'Erro ?'], capi: ['mal', 'Capivarada ??'] };
-      $('.fb', main).innerHTML = `<div class="card"><div class="linha"><div class="cresce"><span class="eyebrow">Precisão</span><div style="font:700 2rem/1.1 var(--font-display)">${prec}%</div></div><div class="barra-btns" style="flex-direction:column;gap:4px;align-items:flex-end"><span class="chip ouro">${conta('erro')} erros</span><span class="chip mal">${conta('capi')} capivaradas</span></div></div>
-        <span class="muted" style="font-size:.88rem">${novos ? `${novos} lance${novos > 1 ? 's ruins viraram' : ' ruim virou'} exercício em <b>Táticas → Meus erros</b>.` : 'Nenhum lance seu perdeu material de forma grave.'} Toque num lance para ver a posição.</span>${J.depois ? '<button class="btn peq" id="an-depois">Começar a partida nova</button>' : ''}</div>`;
-      if (J.depois) $('#an-depois', main).onclick = J.depois;
-      const lista = $('.lista', main);
-      lista.innerHTML = linhas.map((l, k) => `<button class="analise-item" data-k="${k}"><span class="mono muted">${l.num}${l.lado === 'w' ? '.' : '…'}</span><span><b class="mono">${esc(l.san)}</b>${l.cls !== 'bom' && l.bestSan ? ` <span class="muted">· melhor: <span class="mono">${esc(l.bestSan)}</span></span>` : ''}</span><span class="chip ${ROT[l.cls][0]}">${ROT[l.cls][1]}</span>${l.tipo ? `<span class="muted" style="grid-column:2 / 4;font-size:.78rem;margin-top:-4px">${TIPO_ERRO[l.tipo]} · ${FASE_NOME[l.fase]}</span>` : ''}</button>`).join('');
-      $$('.analise-item', lista).forEach(b => b.onclick = () => {
-        const l = linhas[+b.dataset.k];
-        $$('.analise-item', lista).forEach(x => x.classList.toggle('atual', x === b));
-        tb.setas = [[l.jogado.slice(0, 2), l.jogado.slice(2, 4), l.cls === 'bom' ? 'g' : 'r']];
-        if (l.best && l.best !== l.jogado) tb.setas.push([l.best.slice(0, 2), l.best.slice(2, 4), 'g']);
-        tb.posicao(new Chess(l.fen), null);
-        let ex = $('#exp-an', main); if (!ex) { ex = document.createElement('div'); ex.id = 'exp-an'; $('.tb', main).after(ex); }
-        ex.innerHTML = '';
-        if (l.cls !== 'bom' && l.best) botaoExplicar(ex, { fen: l.fen, jogado: l.jogado, certo: l.best, ctx: 'Análise da partida' }, tb);
-        main.scrollTo({ top: 0, behavior: 'smooth' });
-      });
-    })();
-    return () => { vivo = false; };
-  }, { voltar: J.voltar || (() => telaJogar()) });
-}
+/* a revisão da partida mora em revisao.js */
+function analisar(J) { return Revisao.analisar(J); }
 const TIPO_ERRO = { 'peca-solta': 'Deixou peça solta', 'tatica-perdida': 'Não viu uma tática', 'mate-perdido': 'Não viu um mate', 'permitiu-mate': 'Permitiu mate', 'posicional': 'Lance posicional ruim' };
 const FASE_NOME = { abertura: 'Abertura', meio: 'Meio-jogo', final: 'Final' };
 function faseDe(ch, ply) {
@@ -5279,13 +5599,14 @@ function telaPerfil() {
         <span class="muted" style="font-size:.88rem">${cl.prox ? `Rating ${S.rating}. Faltam ${cl.falta} pontos para chegar a ${cl.prox}.` : `Rating ${S.rating}. Você está na classe máxima.`}</span></section>
       <div class="pilha">
         <button class="card click" data-k="prog"><h3>Progresso</h3><span class="muted" style="font-size:.88rem">Rating, temas fortes e fracos, partidas por nível, recordes.</span></button>
+        <button class="card click" data-k="resumo"><h3>Resumo da semana</h3><span class="muted" style="font-size:.88rem">Os últimos 7 dias e 3 passos para os próximos.</span></button>
         <button class="card click" data-k="certeza"><h3>Certeza e acerto</h3><span class="muted" style="font-size:.88rem">Quando você diz que tem certeza, acerta mesmo?</span></button>
         <button class="card click" data-k="balanca"><h3>Balança de treino</h3><span class="muted" style="font-size:.88rem">Quanto tempo você passa jogando e revisando.</span></button>
         <button class="card click" data-k="diario"><h3>Diário de erros e decisões</h3><span class="muted" style="font-size:.88rem">Suas anotações nos erros e as vezes que você trocou de lance.</span></button>
         <button class="card click" data-k="exportar"><h3>Exportar dados</h3><span class="muted" style="font-size:.88rem">Leve suas anotações, partidas e puzzles para uma IA, planilha ou outro programa.</span></button>
         <button class="card click" data-k="ajustes"><h3>Configurações</h3><span class="muted" style="font-size:.88rem">Tema, peças, tabuleiro, tamanho do texto, notação, sons e backup.</span></button>
       </div>`;
-    $$('[data-k]', main).forEach(b => b.onclick = () => ({ prog: telaProgresso, certeza: () => Certeza.tela(telaPerfil), balanca: () => Balanca.telaBalanca(telaPerfil), ajustes: telaAjustes, diario: () => telaDiario('notas', telaPerfil), exportar: () => Exportar.telaExportar(telaPerfil) })[b.dataset.k]());
+    $$('[data-k]', main).forEach(b => b.onclick = () => ({ prog: telaProgresso, resumo: () => Resumo.tela(telaPerfil), certeza: () => Certeza.tela(telaPerfil), balanca: () => Balanca.telaBalanca(telaPerfil), ajustes: telaAjustes, diario: () => telaDiario('notas', telaPerfil), exportar: () => Exportar.telaExportar(telaPerfil) })[b.dataset.k]());
   }, { voltar: () => irAba(abaAtual) });
 }
 const telaTreinos = telaPerfil;
@@ -5620,6 +5941,10 @@ const Estudo = window.EstudoMod({
   treinoAdaptativo: () => treinoAdaptativo(), treinoTema: t => treinoTema(t), abrirLicao: id => abrirLicao(id),
   telaAberturas: () => telaAberturas(), telaFinais: () => telaFinais(),
 });
+const Revisao = window.RevisaoMod({ X, C, Motor, Tabuleiro, tela, esc, pt, S: () => S, salvar, hoje, explicar, botaoExplicar, faseDe, relatar, som, somLance, pecaSvg, setAba: k => { abaAtual = k; }, irAba });
+const Resumo = window.ResumoMod({ S: () => S, fmt, emDias, salvar, esc, tela, irAba, Balanca, Misto, puzzle: id => puzzle(id), nomeTema: t => C.TEMAS[t] || t,
+  treinoTema: t => treinoTema(t), revisaoPuzzles: () => revisaoPuzzles(), telaCerteza: () => Certeza.tela(() => Resumo.tela(telaInicio)), telaDiario: () => telaDiario('notas', () => Resumo.tela(telaInicio)),
+  analisarUltima: () => { const j = Balanca.ultimaPendente(); if (j) analisar({ ini: j.ini || X.START, lances: j.lances, cor: j.cor, nivel: j.nivel, voltar: () => Resumo.tela(telaInicio) }); } });
 const Exportar = window.ExportarMod({ baixarArquivo, X, C, tela, irAba, esc, hoje, veredito, avaliarDecisao, pzCarregado, Jogos, FASE_NOME, TIPO_ERRO, puzzle: id => puzzle(id), quieto: id => QT.find(q => q.id === id), S: () => S });
 window.setTimeout(carregarQuietos, 4000);
 function iniciarPartida(nivel, pensada) {
