@@ -3860,6 +3860,203 @@ return { preparar, registrar, vencidos, perfil, resumo, cartao, tela, treinar, T
 if (typeof module !== 'undefined') module.exports = raiz.TrilhaMod;
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* Armadilhas de abertura (seleção baseada em "Como Jogar Bem Xadrez", de Leonard Barden).
+   Cada armadilha tem dois lados: CAIA (você joga com a vítima, vê o castigo e depois acha a defesa)
+   e ARME (você joga com quem arma, o computador cai e você tem de achar o golpe). */
+(function (raiz) {
+'use strict';
+/* vitima: cor que cai; erro: índice (0 = 1º lance) do lance ruim; texto em palavras próprias */
+const LISTA = [
+  { id: 'pastor', g: 'ini', nome: 'Mate do pastor', vitima: 'b', erro: 5,
+    l: 'e4 e5 Bc4 Bc5 Qh5 Nf6 Qxf7#',
+    ideia: 'Dama e bispo miram o mesmo alvo: f7, defendido só pelo rei.',
+    defesa: 'Proteja f7 com a dama (…De7 ou …Df6). A dama branca saiu cedo e depois vira alvo.' },
+  { id: 'pastor-garfo', g: 'ini', nome: 'Pastor com garfo na torre', vitima: 'b', erro: 5,
+    l: 'e4 e5 Bc4 Bc5 Qh5 g6 Qxe5+ Qe7 Qxh8',
+    ideia: '…g6 tapa o mate, mas solta o peão de e5: a dama come com xeque e depois a torre de h8.',
+    defesa: 'Defenda f7 e e5 ao mesmo tempo: …De7 resolve os dois.' },
+  { id: 'f7-fraco', g: 'ini', nome: 'O ponto fraco de f7', vitima: 'b', erro: 7,
+    l: 'e4 e5 Bc4 Nc6 Nf3 Nf6 Ng5 h6 Nxf7',
+    ideia: 'Cavalo e bispo atacam f7 juntos. Expulsar o cavalo com …h6 chega tarde: ele come f7 e ataca dama e torre.',
+    defesa: '…d5! fecha a diagonal do bispo branco no mesmo lance.' },
+  { id: 'imitador', g: 'ini', nome: 'O imitador', vitima: 'b', erro: 7,
+    l: 'e4 e5 Nf3 Nf6 Nxe5 Nxe4 Qe2 Nf6 Nc6+',
+    ideia: 'Copiar as brancas deixa o cavalo preto na coluna da dama branca. O cavalo branco sai com xeque descoberto e ataca a dama.',
+    defesa: '…De7! crava o cavalo branco na dama: depois de Dxe4 d6, as pretas recuperam a peça. Melhor ainda era 3…d6 antes de comer em e4.' },
+  { id: 'peao-envenenado', g: 'ini', nome: 'O peão envenenado de d4', vitima: 'b', erro: 13,
+    l: 'e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3 cxd4 cxd4 Qb6 Bd3 Nxd4 Nxd4 Qxd4 Bb5+ Kd8 Qxd4',
+    ideia: 'O peão parece de graça, mas o xeque de bispo em b5 abre a coluna d: a dama branca come a dama preta.',
+    defesa: '…Bd7 primeiro, para tirar o xeque de b5. Aí o peão fica realmente atacado.' },
+  { id: 'bispo-no-ar', g: 'ini', nome: 'O bispo no ar', vitima: 'b', erro: 9,
+    l: 'd4 Nf6 c4 e6 Nc3 Bb4 e3 d5 Nf3 b6 Qa4+ c6 Qxb4',
+    ideia: 'Com …b6, o bispo de b4 perde a defesa. Um xeque de dama ataca o rei e o bispo ao mesmo tempo.',
+    defesa: 'Antes de mexer peões, olhe as peças sem defesa. Aqui, rocar é o simples.' },
+  { id: 'cavalo-cravado', g: 'ini', nome: 'O cavalo cravado', vitima: 'b', erro: 11,
+    l: 'e4 e5 Nf3 Nc6 Bc4 Bc5 d3 d6 Nc3 Nf6 Bg5 O-O Nd5 a6 Bxf6 gxf6 Qd2 f5 Qh6 f6 Nxf6+ Kh8 Qxh7#',
+    ideia: 'O bispo crava o cavalo de f6 na dama. As brancas trocam, quebram os peões do roque e a dama entra em h6.',
+    defesa: '…h6 pergunta ao bispo antes de rocar.' },
+  { id: 'levenfish', g: 'ini', nome: 'Xeque de mestre (Siciliana Dragão)', vitima: 'b', erro: 15,
+    l: 'e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 g6 f4 Bg7 e5 dxe5 fxe5 Ng4 Bb5+ Kf8 Ne6+',
+    ideia: 'Depois do xeque de bispo, qualquer bloqueio perde o cavalo de g4, e fugir com o rei deixa o garfo em e6.',
+    defesa: '…Cfd7 tira o cavalo do caminho sem deixá-lo solto.' },
+  { id: 'caro-mate', g: 'ini', nome: 'Mate do cavalo na Caro-Kann', vitima: 'b', erro: 9,
+    l: 'e4 c6 Nc3 d5 Nf3 dxe4 Nxe4 Nd7 Qe2 Ngf6 Nd6#',
+    ideia: 'A dama branca em e2 crava o peão de e7. Com o outro cavalo em f6, a casa d6 fica sem defesa: mate.',
+    defesa: 'Antes de …Cgf6, olhe a casa d6. …e6 ou …Cdf6 deixam tudo seguro.' },
+  { id: 'formacao-mestre', g: 'abe', nome: 'A formação de mestre (Ruy López)', vitima: 'b', erro: 11,
+    l: 'e4 e5 Nf3 Nc6 Bb5 d6 d4 Bd7 Nc3 Nf6 Qd3 Be7 Bxc6 Bxc6 dxe5 dxe5 Nxe5',
+    ideia: 'O cavalo de c6 segura e5. As brancas trocam o defensor e ganham o peão; a dama em d3 protege d4 durante a troca.',
+    defesa: '…Cxd4, trocando peças e soltando a posição.' },
+  { id: 'elefante', g: 'abe', nome: 'Armadilha do elefante (Gambito da Dama)', vitima: 'w', erro: 10,
+    l: 'd4 d5 c4 e6 Nc3 Nf6 Bg5 Nbd7 cxd5 exd5 Nxd5 Nxd5 Bxd8 Bb4+ Qd2 Bxd2+ Kxd2 Kxd8',
+    ideia: 'O cavalo de f6 parecia cravado, mas não estava: as pretas entregam a dama e ganham uma peça com o xeque de b4.',
+    defesa: 'Desenvolva normalmente (e3, Cf3). Cravada de verdade só vale se a peça de trás for mais valiosa e estiver presa.' },
+  { id: 'cambridge', g: 'abe', nome: 'Cambridge Springs', vitima: 'w', erro: 16,
+    l: 'd4 d5 c4 e6 Nc3 Nf6 Bg5 Nbd7 e3 c6 Nf3 Qa5 Nd2 Bb4 Qc2 O-O Bd3 dxc4',
+    ideia: 'A dama em a5 vigia o bispo de g5. Depois de …dxc4, as pretas ganham uma peça: o bispo de d3 é atacado e o de g5 fica solto.',
+    defesa: 'Bxf6 antes de Bd3, ou trocar em d5 cedo.' },
+  { id: 'caro-longa', g: 'abe', nome: 'Os cavalos da Caro-Kann', vitima: 'b', erro: 19,
+    l: 'e4 c6 Nc3 d5 Nf3 dxe4 Nxe4 Bf5 Ng3 Bg6 h4 h6 Ne5 Bh7 Bc4 e6 Qh5 g6 Qe2 Nf6 Nxf7 Kxf7 Qxe6+ Kg7 Qf7#',
+    ideia: 'Depois de defender duas ameaças de mate, as pretas relaxam. O sacrifício em f7 abre o rei para a dama.',
+    defesa: 'Depois de um susto, procure a próxima ameaça antes de desenvolver: …Bd6 ou …Cd7 seguram e6 e f7.' },
+];
+raiz.ARMADILHAS = LISTA;
+
+raiz.ArmadilhasMod = function (K) {
+const S = () => K.S();
+const est = id => (S().armad || (S().armad = {}))[id] || (S().armad[id] = { caiu: 0, evitou: 0, armou: 0 });
+const lances = a => a.l.split(' ');
+const minha = a => a.vitima; /* no modo CAIA você joga com a vítima */
+const estrelas = r => (r.evitou ? 1 : 0) + (r.armou ? 1 : 0) + (r.armou && r.evitou && r.caiu ? 1 : 0);
+function lista() {
+  K.setAba('aprender');
+  K.tela('Armadilhas de abertura', main => {
+    const grupo = (g, t, s) => `<section class="secao"><header><h2>${t}</h2></header><p class="muted" style="font-size:.86rem;padding-inline:4px">${s}</p>${LISTA.filter(a => a.g === g).map(a => {
+      const r = (S().armad || {})[a.id] || { caiu: 0, evitou: 0, armou: 0 }, e = estrelas(r);
+      return `<button class="card click" data-a="${a.id}"><div class="linha"><div class="cresce"><h3>${K.esc(a.nome)}</h3><span class="muted" style="font-size:.84rem">${K.esc(a.ideia)}</span></div><span class="chip ${e ? 'ouro' : ''}">${'★'.repeat(e)}${'☆'.repeat(3 - e)}</span></div></button>`;
+    }).join('')}</section>`;
+    main.innerHTML = `<p class="muted" style="font-size:.9rem">Cada armadilha tem dois lados. <b>Caia</b>: você joga com a vítima, vê o castigo e depois acha a defesa. <b>Arme</b>: o computador cai, e você precisa achar o golpe.</p>
+      ${grupo('ini', 'Para principiantes', 'As que mais pegam quem está começando — quase todas custam peça solta.')}
+      ${grupo('abe', 'De abertura', 'Lances naturais que perdem material. Valem dos dois lados do tabuleiro.')}
+      <p class="muted" style="font-size:.76rem">Seleção baseada em <i>Como Jogar Bem Xadrez</i>, de Leonard Barden.</p>`;
+    main.querySelectorAll('[data-a]').forEach(b => b.onclick = () => abrir(LISTA.find(a => a.id === b.dataset.a)));
+  }, { voltar: () => K.irAba('aprender'), cat: 'treinar' });
+}
+function abrir(a) {
+  K.tela(a.nome, main => {
+    const r = est(a.id), quem = a.vitima === 'w' ? 'brancas' : 'pretas', arma = a.vitima === 'w' ? 'pretas' : 'brancas';
+    main.innerHTML = `<section class="card" style="gap:8px"><b>A ideia</b><span>${K.esc(a.ideia)}</span></section>
+      <button class="btn acao larg" id="ar-cair"><span class="ico" style="background:var(--surface-3);font-size:1.2rem">🪤</span><span class="cresce">Caia e escape<span class="sub">Você joga de ${quem}. Veja o castigo e depois ache o lance seguro.${r.evitou ? ' ✓' : ''}</span></span></button>
+      <button class="btn acao larg" id="ar-armar"><span class="ico" style="background:var(--surface-3);font-size:1.2rem">🎯</span><span class="cresce">Arme e castigue<span class="sub">Você joga de ${arma}. O computador cai; ache o golpe.${r.armou ? ' ✓' : ''}</span></span></button>`;
+    main.querySelector('#ar-cair').onclick = () => cair(a);
+    main.querySelector('#ar-armar').onclick = () => armar(a);
+  }, { voltar: lista, cat: 'treinar' });
+}
+/* tabuleiro + painel comuns aos dois modos */
+function montar(main, a, orient) {
+  main.innerHTML = `<div class="status"><b class="cresce ar-tit"></b><span class="chip mono ar-pr"></span></div><div class="tb"></div><div class="fb" aria-live="polite"></div><div class="barra-btns ar-bts"></div>`;
+  const ch = new K.X.Chess(), L = lances(a);
+  const v = { ch, L, k: 0, fb: main.querySelector('.fb'), bts: main.querySelector('.ar-bts'), tit: main.querySelector('.ar-tit') };
+  v.tb = new K.Tabuleiro(main.querySelector('.tb'), { orient, pode: c => v.pode && v.pode(c), aoMover: mv => v.aoMover && v.aoMover(mv) });
+  v.mostrar = () => { main.querySelector('.ar-pr').textContent = Math.ceil(v.k / 2) + '/' + Math.ceil(L.length / 2); const u = ch.played[ch.played.length - 1]; v.tb.posicao(ch, u ? [K.X.sqName(u.from), u && K.X.sqName(u.to)] : null); };
+  v.jogar = () => { const m = ch.play(L[v.k]); K.somLance(m); v.k++; v.mostrar(); return m; };
+  v.aviso = (cls, t, s) => { v.fb.innerHTML = `<div class="aviso ${cls} pop"><strong>${t}</strong>${s ? `<span>${s}</span>` : ''}</div>`; };
+  v.mostrar();
+  return v;
+}
+const vez = ch => ch.turn === K.X.WHITE ? 'w' : 'b';
+const esperar = ms => new Promise(r => setTimeout(r, ms));
+/* CAIA: a linha anda sozinha até o erro, você joga o lance ruim (seta), vê o castigo; depois volta e acha a defesa */
+function cair(a) {
+  K.tela(a.nome, async main => {
+    const v = montar(main, a, a.vitima), r = est(a.id);
+    v.tit.textContent = 'Caia: você joga de ' + (a.vitima === 'w' ? 'brancas' : 'pretas');
+    v.aviso('info', 'Assista à abertura.', 'Os lances andam sozinhos até o momento da armadilha.');
+    while (v.k < a.erro) { await esperar(650); v.jogar(); }
+    const errado = v.ch.find(v.L[a.erro]);
+    const fenAntes = v.ch.fen();
+    v.tb.setas = [[K.X.sqName(errado.from), K.X.sqName(errado.to), 'r']]; v.tb.render();
+    v.aviso('mal', `O lance natural aqui é ${K.esc(K.pt(v.ch.san(errado)))}.`, 'Jogue a seta vermelha — é o que a maioria joga — e veja o que acontece.');
+    v.pode = c => c === a.vitima && v.k === a.erro;
+    v.aoMover = async mv => {
+      if (v.ch.uci(errado) !== mv.from + mv.to + (mv.promo || '')) { v.tb.piscar(mv.to, 'erro-flash'); return; }
+      v.pode = null; v.tb.setas = []; v.jogar();
+      v.aviso('info', 'Agora o castigo…', '');
+      while (v.k < v.L.length) { await esperar(800); v.jogar(); }
+      K.som('erro');
+      v.aviso('mal', 'Caiu.', K.esc(a.ideia));
+      r.caiu++; K.salvar();
+      v.bts.innerHTML = '<button class="btn pri larg" id="ar-esc">Voltar e escapar</button>';
+      v.bts.querySelector('#ar-esc').onclick = () => escapar(a, fenAntes, v.L.slice(0, a.erro));
+    };
+  }, { voltar: () => abrir(a), cat: 'treinar' });
+}
+/* volta à posição antes do erro: qualquer lance que o motor ache seguro vale */
+function escapar(a, fen, antes) {
+  K.tela(a.nome, main => {
+    const v = montar(main, a, a.vitima), r = est(a.id);
+    antes.forEach(() => v.ch.play(v.L[v.k++])); v.mostrar();
+    v.tit.textContent = 'Escape: ache um lance seguro';
+    v.aviso('info', 'Mesma posição. Agora sem cair.', 'Qualquer lance que não perca material vale.');
+    let tent = 0;
+    v.pode = c => c === a.vitima;
+    v.aoMover = async mv => {
+      const u = mv.from + mv.to + (mv.promo || ''), m = v.ch.find(u); if (!m) return;
+      v.pode = null;
+      const an = await K.Motor.run(fen, { depth: 3, multi: true, todas: true });
+      const sc = (an.scores || []).find(x => x.u === u || x.u === u + 'q');
+      const ok = u !== v.ch.uci(v.ch.find(v.L[a.erro])) && sc && sc.s >= an.bestScore - 70;
+      if (ok) {
+        const jm = v.ch.play(m); v.mostrar(); K.som('certo');
+        r.evitou++; K.salvar(); K.ganhaXP(tent ? 5 : 10);
+        v.aviso('ok', `Boa! ${K.esc(K.pt(jm.san))} não cai na armadilha.`, K.esc(a.defesa));
+        v.bts.innerHTML = '<button class="btn pri larg" id="ar-ok">Continuar</button>';
+        v.bts.querySelector('#ar-ok').onclick = () => abrir(a);
+      } else {
+        tent++; K.som('erro'); v.tb.piscar(mv.to, 'erro-flash');
+        if (tent >= 2) { const b = v.ch.find(an.best); v.tb.setas = [[K.X.sqName(b.from), K.X.sqName(b.to), 'g']]; v.tb.render(); }
+        v.aviso('mal', 'Esse lance ainda cai na armadilha.', tent >= 2 ? 'A seta verde mostra um caminho seguro. ' + K.esc(a.defesa) : 'Olhe de novo: o que o adversário ataca?');
+        v.pode = c => c === a.vitima;
+      }
+    };
+  }, { voltar: () => abrir(a), cat: 'treinar' });
+}
+/* ARME: você joga o lado de quem arma; o computador segue a linha e cai; você precisa achar cada lance do golpe */
+function armar(a) {
+  const eu = a.vitima === 'w' ? 'b' : 'w';
+  K.tela(a.nome, main => {
+    const v = montar(main, a, eu), r = est(a.id);
+    v.tit.textContent = 'Arme: você joga de ' + (eu === 'w' ? 'brancas' : 'pretas');
+    let erros = 0, ajuda = false;
+    const golpe = () => v.k > a.erro;
+    const passo = async () => {
+      while (v.k < v.L.length && vez(v.ch) !== eu) { await esperar(600); v.jogar(); if (v.k === a.erro + 1) v.aviso('ok', 'Ele caiu!', 'Agora ache o golpe. Sem setas desta vez.'); }
+      if (v.k >= v.L.length) return fim();
+      const m = v.ch.find(v.L[v.k]);
+      v.tb.setas = golpe() && !ajuda ? [] : [[K.X.sqName(m.from), K.X.sqName(m.to), 'g']]; v.tb.render();
+      if (!golpe()) v.aviso('info', 'Monte a armadilha.', 'Jogue a seta verde. ' + (v.k === 0 ? K.esc(a.ideia) : ''));
+      v.pode = c => c === eu;
+    };
+    v.aoMover = mv => {
+      const certo = v.ch.uci(v.ch.find(v.L[v.k])), u = mv.from + mv.to + (mv.promo || '');
+      if (u === certo || u + 'q' === certo) { v.pode = null; ajuda = false; v.jogar(); passo(); return; }
+      erros++; K.som('erro'); v.tb.piscar(mv.to, 'erro-flash');
+      if (golpe()) { ajuda = erros >= 2; v.aviso('mal', 'Não é esse.', ajuda ? 'Siga a seta verde.' : 'Procure xeques, capturas e ataques duplos.'); if (ajuda) passo(); }
+    };
+    function fim() {
+      K.som('fim'); r.armou++; K.salvar(); K.ganhaXP(erros ? 5 : 15);
+      v.aviso('ok', erros ? `Golpe dado, depois de ${erros} tentativa${erros > 1 ? 's' : ''}.` : 'Golpe perfeito!', K.esc(a.ideia));
+      v.bts.innerHTML = '<button class="btn pri larg" id="ar-ok">Continuar</button>';
+      v.bts.querySelector('#ar-ok').onclick = () => abrir(a);
+    }
+    passo();
+  }, { voltar: () => abrir(a), cat: 'treinar' });
+}
+return { lista, abrir, LISTA, estrelas };
+};
+if (typeof module !== 'undefined') module.exports = { LISTA, Mod: raiz.ArmadilhasMod };
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* Xadrez de Bolso — interface. Depende de window.Xadrez (motor) e window.Conteudo. */
 (function () {
 'use strict';
@@ -4715,6 +4912,7 @@ function telaTrilha() {
     main.innerHTML = `<div class="seg" id="ap-modo"><button data-j="1" aria-pressed="false">Jornada</button><button aria-pressed="true">Biblioteca</button></div>
       <div class="grade2">
         <button class="card click" id="ir-abert"><span class="selo" style="width:40px;height:40px;background:rgba(122,79,154,.25);color:#C9A6E6">${ICON.livro}</span><h3>Aberturas</h3><span class="muted" style="font-size:.8rem">${nva ? `${nva} linha${nva > 1 ? 's' : ''} para revisar` : '9 aberturas com notas'}</span></button>
+        <button class="card click" id="ir-armad"><span class="selo" style="width:40px;height:40px;background:rgba(194,65,58,.22);font-size:1.3rem">🪤</span><h3>Armadilhas</h3><span class="muted" style="font-size:.8rem">${Object.keys(S.armad || {}).length ? `${Object.values(S.armad).filter(r => r.evitou && r.armou).length} de ${Armadilhas.LISTA.length} dominadas` : `${Armadilhas.LISTA.length} armadilhas de abertura`}</span></button>
         <button class="card click" id="ir-finais"><span class="selo casa-ico" style="width:40px;height:40px">${pecaSvg('b', 'k')}</span><h3>Finais</h3><span class="muted" style="font-size:.8rem">${fin} de ${C.FINAIS.length} vencidos</span></button>
         <button class="card click" id="ir-mestres"><span class="selo casa-ico" style="width:40px;height:40px">${pecaSvg('w', 'q')}</span><h3>Partidas de mestres</h3><span class="muted" style="font-size:.8rem">Adivinhe o lance de Morphy, Anderssen e outros: ${C.MESTRES.length} partidas</span></button>
       </div>
@@ -4729,6 +4927,7 @@ function telaTrilha() {
     $$('.licao', main).forEach(b => b.onclick = () => abrirLicao(b.dataset.id));
     $('#ir-abert', main).onclick = telaAberturas;
     $('#ir-finais', main).onclick = telaFinais;
+    $('#ir-armad', main).onclick = () => Armadilhas.lista();
     $('#ap-modo [data-j]', main).onclick = () => Jornada.telaJornada();
     $('#ir-mestres', main).onclick = () => Estudo.telaMestres();
   });
@@ -6052,6 +6251,7 @@ const Estudo = window.EstudoMod({
   telaAberturas: () => telaAberturas(), telaFinais: () => telaFinais(),
 });
 const Revisao = window.RevisaoMod({ X, C, Motor, Tabuleiro, tela, esc, pt, S: () => S, salvar, hoje, emDias, explicar, botaoExplicar, faseDe, relatar, som, somLance, pecaSvg, setAba: k => { abaAtual = k; }, irAba });
+const Armadilhas = window.ArmadilhasMod({ X, Tabuleiro, Motor, tela, irAba, esc, pt, som, somLance, salvar, ganhaXP, S: () => S, setAba: k => { abaAtual = k; } });
 const Trilha = window.TrilhaMod({ S: () => S, hoje, emDias, salvar, esc, tela, irAba, sessaoPuzzles: (t, o) => sessaoPuzzles(t, o) });
 Trilha.preparar();
 const Resumo = window.ResumoMod({ Trilha, S: () => S, fmt, emDias, salvar, esc, tela, irAba, Balanca, Misto, puzzle: id => puzzle(id), nomeTema: t => C.TEMAS[t] || t,
