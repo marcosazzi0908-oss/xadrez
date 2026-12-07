@@ -4138,7 +4138,15 @@ function avaliar(res, escolhida) {
   const esc = res.galhos.find(g => g.u === escolhida), boa = !!esc && esc.s >= res.bestScore - TOL;
   return { achou, certas, previstas: previstas.length, boa, pontos: (achou ? 1 : 0) + (boa ? 1 : 0) + (previstas.length && certas === previstas.length ? 1 : 0) };
 }
-function sortear() {
+/* seus erros: primeiro os que ainda estão na trilha, depois os já recuperados; evita repetir os vistos */
+function meusErros() {
+  const vistos = new Set(st().vistos), M = (S().meus || []).filter(p => p.fen && p.line && p.line.length);
+  const ativos = M.filter(p => !(p.tr && p.tr.e >= 5));
+  for (const l of [ativos.filter(p => !vistos.has(p.id)), M.filter(p => !vistos.has(p.id)), ativos, M]) if (l.length) return l;
+  return [];
+}
+function sortear(fonte) {
+  if (fonte === 'meus') { const l = meusErros(); return l[Math.floor(Math.random() * l.length)] || null; }
   const vistos = new Set(st().vistos), r = S().rating;
   const cand = K.PZ().filter(p => p.line.length >= 3 && !vistos.has(p.id) && !p.themes.includes('mate1') && Math.abs(p.rating - r) <= 250);
   const lista = cand.length ? cand : K.PZ().filter(p => p.line.length >= 3);
@@ -4151,16 +4159,18 @@ function inicio() {
     main.innerHTML = `<section class="card" style="gap:10px"><h2>Calcule antes de mexer</h2>
       <p class="muted" style="font-size:.92rem;margin:0">O treinador russo Alexander Kotov percebeu que perdia por não "ver" os lances. O método dele, em 3 passos, sem tocar nas peças:</p>
       <div class="kt-passos"><div><b>1</b><span>Liste <b>2 ou 3 candidatos</b>: xeques, capturas e ameaças primeiro.</span></div><div><b>2</b><span>Para cada um, pergunte <b>"o que ele responde?"</b> — a melhor resposta, não a que você espera.</span></div><div><b>3</b><span><b>Escolha</b> e só então jogue. Calcule cada galho uma vez; não fique voltando.</span></div></div>
-      <button class="btn pri larg" id="kt-go">Começar</button>
+      <button class="btn pri larg" id="kt-go">Puzzles no seu nível</button>
+      <button class="btn larg" id="kt-meus" ${(S().meus || []).length ? '' : 'disabled'}>${(S().meus || []).length ? `Posições dos seus erros (${S().meus.length})` : 'Posições dos seus erros (analise uma partida primeiro)'}</button>
       ${s.n ? `<span class="muted" style="font-size:.84rem">Até aqui: ${s.n} posições · achou o melhor em ${s.melhor} · previu ${s.resp} de ${s.respN} respostas.</span>` : ''}
       <span class="muted" style="font-size:.76rem">Método da "árvore de variantes" de Kotov, como apresentado em <i>Método dos 6 Pilares</i>, de Gérson Peres.</span></section>`;
     main.querySelector('#kt-go').onclick = () => K.pzCarregado.then(() => rodada(sortear()));
+    main.querySelector('#kt-meus').onclick = () => { const p = sortear('meus'); if (p) rodada(p, 'meus'); };
   }, { voltar: () => K.irAba('taticas'), cat: 'treinar' });
 }
-function rodada(p) {
+function rodada(p, fonte) {
   K.tela('Árvore de cálculo', main => {
     const ch = new K.X.Chess(p.fen), eu = cor(ch), ele = eu === 'w' ? 'b' : 'w', fen = p.fen, pre = ele === 'b' ? '…' : '';
-    main.innerHTML = `<div class="status"><i class="vez ${eu}"></i><b class="cresce kt-tit"></b><span class="chip mono">${p.rating}</span></div><div class="tb"></div><div class="kt-arvore"></div><div class="fb" aria-live="polite"></div><div class="barra-btns kt-bts"></div>`;
+    main.innerHTML = `<div class="status"><i class="vez ${eu}"></i><b class="cresce kt-tit"></b><span class="chip ${fonte === 'meus' ? 'acc' : 'mono'}">${fonte === 'meus' ? 'sua partida' : p.rating}</span></div><div class="tb"></div><div class="kt-arvore"></div><div class="fb" aria-live="polite"></div><div class="barra-btns kt-bts"></div>`;
     const tit = main.querySelector('.kt-tit'), arv = main.querySelector('.kt-arvore'), fb = main.querySelector('.fb'), bts = main.querySelector('.kt-bts');
     const cands = []; let fase = 'cand', idx = 0;
     const tb = new K.Tabuleiro(main.querySelector('.tb'), {
@@ -4226,6 +4236,9 @@ function rodada(p) {
       s.vistos.push(p.id); if (s.vistos.length > 300) s.vistos = s.vistos.slice(-300);
       K.ganhaXP(5 + a.pontos * 5); K.salvar(); K.som(a.pontos >= 2 ? 'certo' : 'erro');
       const esc = res.galhos.find(g => g.u === escolhida);
+      /* posição da trilha: a escolha conta como uma tentativa (só no dia certo, como na trilha) */
+      let trilhaTxt = '';
+      if (fonte === 'meus' && p.tr && K.trilha && K.trilha().vencidos().includes(p)) { const antes = p.tr.e; K.trilha().registrar(p, a.boa); K.salvar(); if (p.tr.e !== antes) trilhaTxt = `<div>🧗 Trilha de recuperação: ${a.boa ? `${p.tr.e} de 5 acertos` : 'voltou para o começo'}.</div>`; }
       tb.setas = res.galhos.map(g => [g.u.slice(0, 2), g.u.slice(2, 4), g.s >= res.bestScore - TOL ? 'g' : 'r']);
       if (!a.achou && res.best) tb.setas.push([res.best.slice(0, 2), res.best.slice(2, 4), 'b']);
       tb.render();
@@ -4234,9 +4247,11 @@ function rodada(p) {
       fb.innerHTML = `<div class="kt-check"><div>${a.achou ? '✅' : '❌'} ${a.achou ? 'O melhor lance estava entre os candidatos.' : `O melhor não estava na lista: <b>${K.esc(K.pt(res.bestSan))}</b> (seta azul).`}</div>
         <div>${!a.previstas ? "➖ Nenhuma resposta prevista: na próxima, arrisque um palpite." : `${a.certas === a.previstas ? "✅" : "❌"} Respostas previstas: ${a.certas} de ${a.previstas}${cands.length > a.previstas ? ` (${cands.length - a.previstas} sem palpite)` : ""}.`}</div>
         <div>${a.boa ? '✅' : '❌'} Lance escolhido: ${K.esc(esc ? esc.san : '')} ${a.boa ? 'segura a posição.' : `perde para o melhor (${ev(esc ? esc.s : 0)} contra ${ev(res.bestScore)}).`}</div>
+        ${fonte === 'meus' && p.jogou ? `<div>📌 Na partida você jogou <b>${K.esc(p.jogou)}</b>${esc && esc.san === p.jogou ? '. Você repetiu o lance — vale olhar a resposta dele de novo.' : cands.some(c => c.san === p.jogou) ? (a.boa ? '. Você pensou nele de novo, mas desta vez escolheu melhor.' : '.') : a.boa ? '. Desta vez, calculando, você achou um lance melhor.' : '.'}</div>` : ''}
+        ${trilhaTxt}
         <span class="muted" style="font-size:.8rem">${!a.achou ? 'Dica de Kotov: liste primeiro os lances forçantes — xeques, capturas, ameaças.' : a.certas < a.previstas ? 'Dica de Kotov: a resposta do adversário é a melhor dele, não a que você espera.' : 'Notas do motor (3 lances de profundidade), do seu lado do tabuleiro.'}</span></div>`;
       bts.innerHTML = '<button class="btn pri larg" id="kt-prox">Próxima posição</button>';
-      bts.querySelector('#kt-prox').onclick = () => rodada(sortear());
+      bts.querySelector('#kt-prox').onclick = () => { const q = sortear(fonte); if (q) rodada(q, fonte); else inicio(); };
     }
     desenhar();
   }, { voltar: inicio, cat: 'treinar' });
@@ -6446,7 +6461,7 @@ const Estudo = window.EstudoMod({
 });
 const Revisao = window.RevisaoMod({ X, C, Motor, Tabuleiro, tela, esc, pt, S: () => S, salvar, hoje, emDias, explicar, botaoExplicar, faseDe, relatar, som, somLance, pecaSvg, setAba: k => { abaAtual = k; }, irAba, armadilhas: () => Armadilhas });
 const Armadilhas = window.ArmadilhasMod({ X, Tabuleiro, Motor, tela, irAba, esc, pt, som, somLance, salvar, ganhaXP, S: () => S, setAba: k => { abaAtual = k; } });
-const Kotov = window.KotovMod({ X, Tabuleiro, Motor, tela, irAba, esc, pt, som, somLance, salvar, ganhaXP, pzCarregado, PZ: () => PZ, S: () => S, setAba: k => { abaAtual = k; } });
+const Kotov = window.KotovMod({ trilha: () => Trilha, X, Tabuleiro, Motor, tela, irAba, esc, pt, som, somLance, salvar, ganhaXP, pzCarregado, PZ: () => PZ, S: () => S, setAba: k => { abaAtual = k; } });
 const Trilha = window.TrilhaMod({ S: () => S, hoje, emDias, salvar, esc, tela, irAba, sessaoPuzzles: (t, o) => sessaoPuzzles(t, o) });
 Trilha.preparar();
 const Resumo = window.ResumoMod({ Trilha, S: () => S, fmt, emDias, salvar, esc, tela, irAba, Balanca, Misto, puzzle: id => puzzle(id), nomeTema: t => C.TEMAS[t] || t,
