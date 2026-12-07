@@ -3012,7 +3012,8 @@ function telaExportar(volta) {
       const st = h => { $('#ex-st', main).innerHTML = h; };
       const manual = () => { const ta = $('#ex-txt', main); ta.value = txt; ta.focus(); ta.select(); st('<span class="muted">O texto completo está selecionado acima: copie com o menu do celular.</span>'); };
       $('#ex-cop', main).onclick = () => { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(() => st('<div class="aviso ok pop"><strong>Copiado.</strong></div>')).catch(manual); else manual(); };
-      $('#ex-bx', main).onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: F[4] + ';charset=utf-8' })); a.download = nomeArq; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); st('<span class="muted">Se o download não começar (dentro do Claude ele é bloqueado), use Copiar.</span>'); };
+      /* PGN não está na lista de extensões do Claude: dentro dele vai como .pgn.txt, que qualquer programa de xadrez abre ao renomear */
+      $('#ex-bx', main).onclick = async () => { const h = await K.baixarArquivo(nomeArq, txt, F[4]); if (main.isConnected) st(h); };
       const sh = $('#ex-sh', main); if (sh) sh.onclick = async () => { try { const f = new File([txt], nomeArq.replace(/\.(md|pgn)$/, '.$1.txt'), { type: fmt === 'csv' ? 'text/csv' : 'text/plain' }); if (navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ files: [f], title: nomeArq }); else await navigator.share({ title: nomeArq, text: txt }); } catch (e) { if (e.name !== 'AbortError') st('<span class="muted">Não deu para compartilhar aqui. Use Copiar.</span>'); } };
     };
     desenhar();
@@ -4026,6 +4027,27 @@ function executorPuzzle(host, o) {
   }
   carregar(o.proximo());
   return { carregar };
+}
+
+/* ================= baixar arquivo =================
+   Dentro do Claude (artifact) o link de download é bloqueado: usa o recurso "downloads", que pede confirmação.
+   Fora dele (site, app instalado), um link comum. Devolve o HTML do aviso para mostrar ao lado do botão. */
+const dlClaude = (() => { try { return window.claude && window.claude.use ? Promise.resolve(window.claude.use('downloads')).catch(() => null) : Promise.resolve(null); } catch (e) { return Promise.resolve(null); } })();
+async function baixarArquivo(nome, texto, tipo) {
+  const dl = await dlClaude; // fora do Claude resolve na hora com null
+  if (dl) {
+    if (/.pgn$/.test(nome)) nome += '.txt';
+    try { await dl.save({ filename: nome, data: texto }); return '<span class="muted">Arquivo salvo.</span>'; }
+    catch (e) {
+      if (e && e.code === 'declined') return '<span class="muted">Download cancelado.</span>';
+      if (e && e.code === 'rate_limited') return '<span class="muted">Já há uma confirmação aberta. Responda a ela ou tente de novo daqui a pouco.</span>';
+      if (e && e.code === 'host_unavailable') return '<span class="muted">Este app do Claude não salva arquivos. Use Copiar, ou abra no navegador.</span>';
+      return '<span class="muted">Não deu para baixar aqui. Use Copiar.</span>';
+    }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([texto], { type: tipo + ';charset=utf-8' })); a.download = nome;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  return '<span class="muted">Se o download não começar, use Copiar.</span>';
 }
 
 /* ================= navegação ================= */
@@ -5560,12 +5582,7 @@ function telaAjustes(rolagem) {
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(() => { st.innerHTML = `<div class="aviso ok pop"><strong>Backup copiado.</strong><span>Cole numa nota, e-mail para você mesmo ou no Drive (${Math.round(txt.length / 1024)} KB).</span></div>`; }).catch(mostrar);
       else mostrar();
     };
-    $('#bk-baixar', main).onclick = () => {
-      const blob = new Blob([backup()], { type: 'application/json' });
-      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `xadrez-de-bolso-backup-${hoje()}.json`;
-      document.body.appendChild(a); a.click(); a.remove();
-      $('#bk-st', main).innerHTML = '<span class="muted" style="font-size:.82rem">Se o download não começar (dentro do Claude ele é bloqueado), use "Copiar backup".</span>';
-    };
+    $('#bk-baixar', main).onclick = async () => { const st = $('#bk-st', main); const h = await baixarArquivo(`xadrez-de-bolso-backup-${hoje()}.json`, backup(), 'application/json'); if (st.isConnected) st.innerHTML = `<span style="font-size:.82rem">${h}</span>`; };
     $('#bk-arq', main).onchange = e => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { $('#bk-txt', main).value = r.result; }; r.readAsText(f); };
     $('#bk-restaurar', main).onclick = () => {
       const st = $('#bk-rst', main);
@@ -5603,7 +5620,7 @@ const Estudo = window.EstudoMod({
   treinoAdaptativo: () => treinoAdaptativo(), treinoTema: t => treinoTema(t), abrirLicao: id => abrirLicao(id),
   telaAberturas: () => telaAberturas(), telaFinais: () => telaFinais(),
 });
-const Exportar = window.ExportarMod({ X, C, tela, irAba, esc, hoje, veredito, avaliarDecisao, pzCarregado, Jogos, FASE_NOME, TIPO_ERRO, puzzle: id => puzzle(id), quieto: id => QT.find(q => q.id === id), S: () => S });
+const Exportar = window.ExportarMod({ baixarArquivo, X, C, tela, irAba, esc, hoje, veredito, avaliarDecisao, pzCarregado, Jogos, FASE_NOME, TIPO_ERRO, puzzle: id => puzzle(id), quieto: id => QT.find(q => q.id === id), S: () => S });
 window.setTimeout(carregarQuietos, 4000);
 function iniciarPartida(nivel, pensada) {
   S.cfg.nivel = nivel; if (pensada) S.cfg.pensada = true;

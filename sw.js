@@ -1,4 +1,4 @@
-const CACHE = 'xadrez-v18';
+const CACHE = 'xadrez-v19';
 const CORE = ['./', 'index.html', 'puzzles.json', 'motivos.json', 'quietos.json', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
