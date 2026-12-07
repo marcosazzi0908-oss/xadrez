@@ -481,6 +481,17 @@ nav.abas button[aria-current="page"]::before { content: ""; position: absolute; 
 .tr-pontos i.ok { background: var(--accent); }
 .tr-leitura { margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--surface-3); font-size: .9rem; line-height: 1.35; }
 .arm-aviso { border-left: 4px solid #C2413A; } .arm-aviso.escapou, .arm-aviso.castigou { border-left-color: #2C8A4B; }
+/* árvore de cálculo */
+.kt-passos { display: flex; flex-direction: column; gap: 8px; }
+.kt-passos > div { display: flex; gap: 10px; align-items: flex-start; font-size: .92rem; }
+.kt-passos b:first-child { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: #fff; }
+.kt-lista { display: flex; flex-direction: column; gap: 6px; }
+.kt-galho { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px; background: var(--surface-2, rgba(255,255,255,.05)); min-height: 38px; }
+.kt-galho.atual { outline: 2px solid #2F6FB0; }
+.kt-galho > .cresce { flex: 1; min-width: 0; }
+.kt-galho .kt-tira { margin-left: auto; min-width: 36px; }
+.kt-galho.res.bom { border-left: 4px solid #2C8A4B; } .kt-galho.res.ruim { border-left: 4px solid #C2413A; }
+.kt-check { display: flex; flex-direction: column; gap: 6px; font-size: .92rem; }
 .mini-barra { height: 5px; background: var(--sunken); border-radius: 999px; overflow: hidden; }
 .mini-barra i { display: block; height: 100%; background: var(--accent); }
 
@@ -4092,6 +4103,153 @@ return { lista, abrir, LISTA, estrelas };
 if (typeof module !== 'undefined') module.exports = { LISTA, Mod: raiz.ArmadilhasMod };
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* Árvore de cálculo (Kotov, via "Método dos 6 Pilares" de Gérson Peres): sem mexer as peças,
+   você lista 2 ou 3 lances candidatos, prevê a resposta do adversário a cada um e escolhe.
+   Só no fim o motor confere a árvore — galho por galho. */
+(function (raiz) {
+raiz.KotovMod = function (K) {
+'use strict';
+const S = () => K.S();
+const TOL = 50; /* centipeões: lances a até meio peão do melhor contam como "tão bons quanto" */
+const st = () => S().kotov || (S().kotov = { n: 0, melhor: 0, resp: 0, respN: 0, escolha: 0, vistos: [] });
+const cor = ch => ch.turn === K.X.WHITE ? 'w' : 'b';
+const sq = K.X.sqName;
+const ev = s => K.X.isMateScore(s) ? (s > 0 ? 'mate' : 'leva mate') : (s > 0 ? '+' : '') + (s / 100).toFixed(1).replace('.', ',');
+/* avalia a árvore: para cada candidato, a nota (do seu lado) e a melhor resposta do adversário */
+async function conferir(fen, cands) {
+  const raizA = await K.Motor.run(fen, { depth: 3, multi: true, todas: true });
+  const nota = u => { const x = (raizA.scores || []).find(y => y.u === u); return x ? x.s : -K.X.MATE; };
+  const galhos = [];
+  for (const c of cands) {
+    const ch = new K.X.Chess(fen); ch.play(c.u);
+    let resp = null, respOk = null, respSan = '';
+    if (!ch.outcome()) {
+      const r = await K.Motor.run(ch.fen(), { depth: 3, multi: true, todas: true });
+      resp = r.best; respSan = r.best ? ch.san(ch.find(r.best)) : '';
+      if (c.r) { const x = (r.scores || []).find(y => y.u === c.r); respOk = c.r === r.best || (x && x.s >= r.bestScore - TOL); }
+    }
+    galhos.push({ ...c, s: nota(c.u), resp, respSan, respOk });
+  }
+  return { galhos, best: raizA.best, bestScore: raizA.bestScore, bestSan: raizA.best ? new K.X.Chess(fen).san(new K.X.Chess(fen).find(raizA.best)) : '' };
+}
+function avaliar(res, escolhida) {
+  const achou = res.galhos.some(g => g.s >= res.bestScore - TOL);
+  const previstas = res.galhos.filter(g => g.r), certas = previstas.filter(g => g.respOk).length;
+  const esc = res.galhos.find(g => g.u === escolhida), boa = !!esc && esc.s >= res.bestScore - TOL;
+  return { achou, certas, previstas: previstas.length, boa, pontos: (achou ? 1 : 0) + (boa ? 1 : 0) + (previstas.length && certas === previstas.length ? 1 : 0) };
+}
+function sortear() {
+  const vistos = new Set(st().vistos), r = S().rating;
+  const cand = K.PZ().filter(p => p.line.length >= 3 && !vistos.has(p.id) && !p.themes.includes('mate1') && Math.abs(p.rating - r) <= 250);
+  const lista = cand.length ? cand : K.PZ().filter(p => p.line.length >= 3);
+  return lista[Math.floor(Math.random() * lista.length)];
+}
+function inicio() {
+  K.setAba('taticas');
+  K.tela('Árvore de cálculo', main => {
+    const s = st();
+    main.innerHTML = `<section class="card" style="gap:10px"><h2>Calcule antes de mexer</h2>
+      <p class="muted" style="font-size:.92rem;margin:0">O treinador russo Alexander Kotov percebeu que perdia por não "ver" os lances. O método dele, em 3 passos, sem tocar nas peças:</p>
+      <div class="kt-passos"><div><b>1</b><span>Liste <b>2 ou 3 candidatos</b>: xeques, capturas e ameaças primeiro.</span></div><div><b>2</b><span>Para cada um, pergunte <b>"o que ele responde?"</b> — a melhor resposta, não a que você espera.</span></div><div><b>3</b><span><b>Escolha</b> e só então jogue. Calcule cada galho uma vez; não fique voltando.</span></div></div>
+      <button class="btn pri larg" id="kt-go">Começar</button>
+      ${s.n ? `<span class="muted" style="font-size:.84rem">Até aqui: ${s.n} posições · achou o melhor em ${s.melhor} · previu ${s.resp} de ${s.respN} respostas.</span>` : ''}
+      <span class="muted" style="font-size:.76rem">Método da "árvore de variantes" de Kotov, como apresentado em <i>Método dos 6 Pilares</i>, de Gérson Peres.</span></section>`;
+    main.querySelector('#kt-go').onclick = () => K.pzCarregado.then(() => rodada(sortear()));
+  }, { voltar: () => K.irAba('taticas'), cat: 'treinar' });
+}
+function rodada(p) {
+  K.tela('Árvore de cálculo', main => {
+    const ch = new K.X.Chess(p.fen), eu = cor(ch), ele = eu === 'w' ? 'b' : 'w', fen = p.fen, pre = ele === 'b' ? '…' : '';
+    main.innerHTML = `<div class="status"><i class="vez ${eu}"></i><b class="cresce kt-tit"></b><span class="chip mono">${p.rating}</span></div><div class="tb"></div><div class="kt-arvore"></div><div class="fb" aria-live="polite"></div><div class="barra-btns kt-bts"></div>`;
+    const tit = main.querySelector('.kt-tit'), arv = main.querySelector('.kt-arvore'), fb = main.querySelector('.fb'), bts = main.querySelector('.kt-bts');
+    const cands = []; let fase = 'cand', idx = 0;
+    const tb = new K.Tabuleiro(main.querySelector('.tb'), {
+      orient: eu,
+      pode: c => (fase === 'cand' && c === eu) || (fase === 'resp' && c === ele),
+      /* na fase da resposta, os lances válidos são os da posição depois do candidato — mas o tabuleiro não muda */
+      lances: from => {
+        const c = new K.X.Chess(fen); if (fase === 'resp') c.play(cands[idx].u);
+        const fi = K.X.sqIndex(from);
+        return c.moves().filter(m => m.from === fi).map(m => ({ to: sq(m.to), promo: m.promo, captured: m.captured }));
+      },
+      aoMover: mv => {
+        const u = mv.from + mv.to + (mv.promo || '');
+        if (fase === 'cand') {
+          if (cands.some(c => c.u === u)) return;
+          if (cands.length >= 3) { fb.innerHTML = '<div class="aviso info pop"><strong>Três candidatos bastam.</strong><span>Toque num deles na lista para trocar.</span></div>'; return; }
+          const m = ch.find(u); if (!m) return;
+          cands.push({ u, san: K.pt(ch.san(m)) }); K.somLance(m); desenhar();
+        } else if (fase === 'resp') {
+          const c = new K.X.Chess(fen); c.play(cands[idx].u); const m = c.find(u); if (!m) return;
+          cands[idx].r = u; cands[idx].rSan = K.pt(c.san(m)); K.somLance(m); idx++; proxResp();
+        }
+      },
+    });
+    tb.posicao(ch, null);
+    function setas() {
+      tb.setas = cands.map((c, i) => [c.u.slice(0, 2), c.u.slice(2, 4), fase === 'resp' && i === idx ? 'b' : 'a']);
+      if (fase === 'resp' && cands[idx] && cands[idx].r) tb.setas.push([cands[idx].r.slice(0, 2), cands[idx].r.slice(2, 4), 'r']);
+      tb.render();
+    }
+    function lista() {
+      arv.innerHTML = cands.length ? `<div class="kt-lista">${cands.map((c, i) => `<div class="kt-galho ${fase === 'resp' && i === idx ? 'atual' : ''}"><b class="mono">${K.esc(c.san)}</b><span class="muted">→</span><span class="mono">${c.r ? pre + K.esc(c.rSan) : fase === 'cand' ? '' : c.pulou ? '?' : '…'}</span>${fase === 'cand' ? `<button class="btn peq kt-tira" data-i="${i}" aria-label="Tirar candidato">✕</button>` : ''}</div>`).join('')}</div>` : '';
+      arv.querySelectorAll('.kt-tira').forEach(b => b.onclick = () => { cands.splice(+b.dataset.i, 1); desenhar(); });
+    }
+    function desenhar() {
+      setas(); lista();
+      if (fase === 'cand') {
+        tit.textContent = `1. Candidatos (${cands.length}/3) — ${eu === 'w' ? 'brancas' : 'pretas'} jogam`;
+        fb.innerHTML = cands.length ? '' : '<div class="aviso info pop"><strong>Mova uma peça para marcar um candidato.</strong><span>O tabuleiro não muda: o lance vira uma seta. Comece pelos xeques, capturas e ameaças.</span></div>';
+        bts.innerHTML = `<button class="btn pri larg" id="kt-ok" ${cands.length < 2 ? 'disabled' : ''}>${cands.length < 2 ? 'Marque pelo menos 2' : 'Pronto: agora as respostas'}</button>`;
+        bts.querySelector('#kt-ok').onclick = () => { if (cands.length < 2) return; fase = 'resp'; idx = 0; proxResp(); };
+      }
+    }
+    function proxResp() {
+      if (idx >= cands.length) return escolher();
+      setas(); lista();
+      tit.textContent = `2. Respostas (${idx + 1}/${cands.length})`;
+      fb.innerHTML = `<div class="aviso info pop"><strong>Se você jogar ${K.esc(cands[idx].san)} (seta azul), o que ele responde?</strong><span>Mova a peça do adversário. Imagine o lance feito — as peças continuam no lugar.</span></div>`;
+      bts.innerHTML = '<button class="btn larg" id="kt-nsei">Não sei</button>';
+      bts.querySelector('#kt-nsei').onclick = () => { cands[idx].pulou = true; idx++; proxResp(); };
+    }
+    function escolher() {
+      fase = 'esc'; tb.setas = cands.map(c => [c.u.slice(0, 2), c.u.slice(2, 4), 'a']); tb.render(); lista();
+      tit.textContent = '3. Escolha seu lance';
+      fb.innerHTML = '<div class="aviso info pop"><strong>Qual dos candidatos você joga?</strong><span>Pense na resposta que você previu para cada um.</span></div>';
+      bts.innerHTML = `<div class="pilha" style="gap:8px;width:100%">${cands.map((c, i) => `<button class="btn larg" data-e="${i}">${K.esc(c.san)}${c.r ? ` <span class="muted">(ele: ${pre}${K.esc(c.rSan)})</span>` : ''}</button>`).join('')}</div>`;
+      bts.querySelectorAll('[data-e]').forEach(b => b.onclick = () => resultado(cands[+b.dataset.e].u));
+    }
+    async function resultado(escolhida) {
+      fase = 'fim'; bts.innerHTML = ''; fb.innerHTML = '<div class="aviso info pop"><strong>O motor está conferindo sua árvore…</strong></div>';
+      const res = await conferir(fen, cands), a = avaliar(res, escolhida), s = st();
+      s.n++; if (a.achou) s.melhor++; s.resp += a.certas; s.respN += a.previstas; if (a.boa) s.escolha++;
+      s.vistos.push(p.id); if (s.vistos.length > 300) s.vistos = s.vistos.slice(-300);
+      K.ganhaXP(5 + a.pontos * 5); K.salvar(); K.som(a.pontos >= 2 ? 'certo' : 'erro');
+      const esc = res.galhos.find(g => g.u === escolhida);
+      tb.setas = res.galhos.map(g => [g.u.slice(0, 2), g.u.slice(2, 4), g.s >= res.bestScore - TOL ? 'g' : 'r']);
+      if (!a.achou && res.best) tb.setas.push([res.best.slice(0, 2), res.best.slice(2, 4), 'b']);
+      tb.render();
+      tit.textContent = a.pontos === 3 ? 'Árvore perfeita!' : `Árvore conferida: ${a.pontos} de 3`;
+      arv.innerHTML = `<div class="kt-lista">${res.galhos.map(g => `<div class="kt-galho res ${g.s >= res.bestScore - TOL ? 'bom' : 'ruim'}"><b class="mono">${K.esc(g.san)}${g.u === escolhida ? ' ✔' : ''}</b><span class="chip mono">${ev(g.s)}</span><span class="cresce" style="font-size:.86rem">${!g.resp ? 'fim da partida' : g.r ? (g.respOk ? `previu ${pre}${K.esc(g.rSan)} ✓` : `você previu ${pre}${K.esc(g.rSan)}; ele joga <b>${pre}${K.esc(K.pt(g.respSan))}</b>`) : `ele joga <b>${pre}${K.esc(K.pt(g.respSan))}</b>`}</span></div>`).join('')}</div>`;
+      fb.innerHTML = `<div class="kt-check"><div>${a.achou ? '✅' : '❌'} ${a.achou ? 'O melhor lance estava entre os candidatos.' : `O melhor não estava na lista: <b>${K.esc(K.pt(res.bestSan))}</b> (seta azul).`}</div>
+        <div>${!a.previstas ? "➖ Nenhuma resposta prevista: na próxima, arrisque um palpite." : `${a.certas === a.previstas ? "✅" : "❌"} Respostas previstas: ${a.certas} de ${a.previstas}${cands.length > a.previstas ? ` (${cands.length - a.previstas} sem palpite)` : ""}.`}</div>
+        <div>${a.boa ? '✅' : '❌'} Lance escolhido: ${K.esc(esc ? esc.san : '')} ${a.boa ? 'segura a posição.' : `perde para o melhor (${ev(esc ? esc.s : 0)} contra ${ev(res.bestScore)}).`}</div>
+        <span class="muted" style="font-size:.8rem">${!a.achou ? 'Dica de Kotov: liste primeiro os lances forçantes — xeques, capturas, ameaças.' : a.certas < a.previstas ? 'Dica de Kotov: a resposta do adversário é a melhor dele, não a que você espera.' : 'Notas do motor (3 lances de profundidade), do seu lado do tabuleiro.'}</span></div>`;
+      bts.innerHTML = '<button class="btn pri larg" id="kt-prox">Próxima posição</button>';
+      bts.querySelector('#kt-prox').onclick = () => rodada(sortear());
+    }
+    desenhar();
+  }, { voltar: inicio, cat: 'treinar' });
+}
+function cartao() {
+  const s = (S().kotov) || { n: 0 };
+  return `<button class="card click" data-m="kotov"><div class="linha"><div class="cresce"><h3>Árvore de cálculo</h3><span class="muted" style="font-size:.88rem">Candidatos, respostas e escolha — sem mexer as peças (método de Kotov).</span></div><span class="chip">${s.n ? s.n : 'novo'}</span></div></button>`;
+}
+return { inicio, cartao, _t: { conferir, avaliar, TOL } };
+};
+if (typeof module !== 'undefined') module.exports = raiz.KotovMod;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* Xadrez de Bolso — interface. Depende de window.Xadrez (motor) e window.Conteudo. */
 (function () {
 'use strict';
@@ -5170,9 +5328,10 @@ function telaTaticas() {
           <button class="card click" data-m="golpe"><div class="linha"><div class="cresce"><h3>Golpe ou não?</h3><span class="muted" style="font-size:.88rem">Posições com e sem tática, misturadas. Decida antes de jogar.</span></div><span class="chip acc">novo</span></div></button>
           <button class="card click" data-m="motivo"><div class="linha"><div class="cresce"><h3>Motivo tático</h3><span class="muted" style="font-size:.88rem">Diga o nome do golpe e depois jogue. O tabuleiro cresce de 4×4 a 8×8.</span></div><span class="chip acc">novo</span></div></button>
           ${Trilha.cartao()}
+          ${Kotov.cartao()}
         </section>
         <section class="secao"><header><h2>Por tema</h2></header><div class="temas">${temas.map(x => `<button class="tema-btn" data-t="${x.t}"><b>${esc(C.TEMAS[x.t])}</b><span>${x.n} puzzles${x.s ? ` · ${Math.round(x.s.ok / x.s.n * 100)}% certos` : ''}</span><div class="mini-barra"><i style="width:${x.s ? Math.round(x.s.ok / x.s.n * 100) : 0}%"></i></div></button>`).join('')}</div></section>`;
-      $$('[data-m]', main).forEach(b => b.onclick = () => ({ adapt: treinoAdaptativo, misto: Misto.iniciar, rev: revisaoPuzzles, rush: relampago, pica: picaPau, golpe: golpeOuNao, meus: () => treinoTema('meus-erros'), trilha: () => Trilha.tela(), motivo: () => Jogos.jogar(Jogos.JOGOS.find(j => j.id === 'motivo')) })[b.dataset.m]());
+      $$('[data-m]', main).forEach(b => b.onclick = () => ({ adapt: treinoAdaptativo, misto: Misto.iniciar, rev: revisaoPuzzles, rush: relampago, pica: picaPau, golpe: golpeOuNao, meus: () => treinoTema('meus-erros'), trilha: () => Trilha.tela(), kotov: () => Kotov.inicio(), motivo: () => Jogos.jogar(Jogos.JOGOS.find(j => j.id === 'motivo')) })[b.dataset.m]());
       $$('[data-t]', main).forEach(b => b.onclick = () => treinoTema(b.dataset.t));
     };
     desenhar();
@@ -6287,6 +6446,7 @@ const Estudo = window.EstudoMod({
 });
 const Revisao = window.RevisaoMod({ X, C, Motor, Tabuleiro, tela, esc, pt, S: () => S, salvar, hoje, emDias, explicar, botaoExplicar, faseDe, relatar, som, somLance, pecaSvg, setAba: k => { abaAtual = k; }, irAba, armadilhas: () => Armadilhas });
 const Armadilhas = window.ArmadilhasMod({ X, Tabuleiro, Motor, tela, irAba, esc, pt, som, somLance, salvar, ganhaXP, S: () => S, setAba: k => { abaAtual = k; } });
+const Kotov = window.KotovMod({ X, Tabuleiro, Motor, tela, irAba, esc, pt, som, somLance, salvar, ganhaXP, pzCarregado, PZ: () => PZ, S: () => S, setAba: k => { abaAtual = k; } });
 const Trilha = window.TrilhaMod({ S: () => S, hoje, emDias, salvar, esc, tela, irAba, sessaoPuzzles: (t, o) => sessaoPuzzles(t, o) });
 Trilha.preparar();
 const Resumo = window.ResumoMod({ Trilha, S: () => S, fmt, emDias, salvar, esc, tela, irAba, Balanca, Misto, puzzle: id => puzzle(id), nomeTema: t => C.TEMAS[t] || t,
