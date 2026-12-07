@@ -437,6 +437,10 @@ nav.abas button[aria-current="page"]::before { content: ""; position: absolute; 
 .balanca-leg { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .82rem; }
 .balanca-leg span { display: flex; align-items: center; gap: 6px; }
 .balanca-leg i { width: 10px; height: 10px; border-radius: 3px; }
+.nota-volta { background: var(--sunken); border-left: 4px solid var(--gold); }
+.nota-volta strong { display: flex; align-items: center; gap: 6px; }
+.nota-volta strong svg { width: 18px; height: 18px; flex: none; }
+.nota-volta .citacao { font-style: italic; }
 .mini-barra { height: 5px; background: var(--sunken); border-radius: 999px; overflow: hidden; }
 .mini-barra i { display: block; height: 100%; background: var(--accent); }
 
@@ -3733,6 +3737,13 @@ function uciDe(mv) { return mv.from + mv.to + (mv.promo || ''); }
 const Porque = window.PorqueMod(X);
 let PZ = [], PZ_ID = {}, pzPronto = false;
 const pzCarregado = fetch('puzzles.json').then(r => r.json()).then(a => { PZ = a; PZ.forEach(p => PZ_ID[p.id] = p); pzPronto = true; }).catch(() => { pzPronto = true; });
+/* anotações ligadas a um puzzle: pelo id (desde a v18) ou por uma posição da linha (anotações antigas e erros de partida) */
+function notasDoPuzzle(p) {
+  const L = S.notas || []; if (!L.length) return [];
+  const fens = new Set([p.fen]); const c = new Chess(p.fen);
+  for (const u of p.line) { if (!c.play(u)) break; fens.add(c.fen()); }
+  return L.filter(n => n.pz === p.id || (n.fen && fens.has(n.fen)));
+}
 function puzzle(id) { return PZ_ID[id] || S.meus.find(p => p.id === id); }
 function porTema(t) { return t === 'meus-erros' ? S.meus.slice() : PZ.filter(p => p.themes.includes(t)); }
 function vencidos() { const h = hoje(); return Object.keys(S.puz).filter(id => S.puz[id].due && S.puz[id].due <= h && puzzle(id)); }
@@ -3823,7 +3834,7 @@ function executorPuzzle(host, o) {
   function carregar(p) {
     if (!p) { o.aoAcabar && o.aoAcabar(); return; }
     pzInicio = Date.now();
-    Object.assign(st, { p, ch: new Chess(p.fen), i: 0, falhou: false, feito: false, animando: false, refuta: null, refOk: false, cert: null, certDito: false, pedeCert: Certeza.sortear(o.auto || o.semPorque), depoisCert: null });
+    Object.assign(st, { p, ch: new Chess(p.fen), i: 0, falhou: false, feito: false, animando: false, refuta: null, refOk: false, notaVista: false, revisao: !!(S.puz[p.id] && S.puz[p.id].n), cert: null, certDito: false, pedeCert: Certeza.sortear(o.auto || o.semPorque), depoisCert: null });
     acoes.hidden = false;
     st.lado = st.ch.turn === X.WHITE ? 'w' : 'b';
     tb.orient = st.lado; tb.setas = []; tb.dica = null; tb.marcas = [];
@@ -3871,7 +3882,8 @@ function executorPuzzle(host, o) {
     st.feito = true; botoes();
     tb.dica = null;
     falar('', 'Veja a solução', solTxt());
-    if (!o.auto) { fb.innerHTML = ''; botaoExplicar(fb, { fen: st.ch.fen(), certo: st.p.line[st.i], temas: st.p.themes }, tb); }
+    if (!o.auto) { fb.innerHTML = ''; botaoExplicar(fb, { fen: st.ch.fen(), certo: st.p.line[st.i], temas: st.p.themes, pz: st.p.id }, tb); }
+    mostrarNota();
     await animarLinha(st.p.line, st.i, st.ch);
     if (o.auto) { await esperar(700); carregar(o.proximo()); }
   }
@@ -3944,7 +3956,7 @@ function executorPuzzle(host, o) {
       if (o.auto) { st.feito = true; mostrarSolucao(); falar('mal', 'Errou', solTxt()); return; }
       const cr = st.cert && !st.certDito ? Certeza.retorno(st.cert, false) : ''; st.certDito = true;
       falar('mal', 'Não é esse.', (cr ? cr + '<br>' : '') + 'Procure xeques, capturas e ameaças. Tente de novo.');
-      fb.innerHTML = ''; botaoExplicar(fb, { fen: st.ch.fen(), jogado: u, certo: esperado, temas: st.p.themes }, tb);
+      fb.innerHTML = ''; botaoExplicar(fb, { fen: st.ch.fen(), jogado: u, certo: esperado, temas: st.p.themes, pz: st.p.id }, tb);
       return;
     }
     const m = st.ch.play(uFinal); somLance(m);
@@ -3968,7 +3980,26 @@ function executorPuzzle(host, o) {
     if (st.falhou) falar('', 'Resolvido, depois de errar', `Volta amanhã na revisão. ${esc(temas)}<br>${solTxt()}`);
     else falar('ok', o.rated && d ? `Correto! ${d > 0 ? '+' : ''}${d}` : 'Correto!', `${esc(temas)}<br>${solTxt()}${st.cert && Certeza.retorno(st.cert, true) ? '<br>' + Certeza.retorno(st.cert, true) : ''}`);
     botoes();
+    mostrarNota();
     if (!st.falhou) perguntarPorque();
+  }
+  /* Nota na revisão: o puzzle já foi visto e há anotação sua nele; aparece só depois da tentativa */
+  function mostrarNota() {
+    if (st.notaVista || o.auto || !st.revisao || !cfgOn('notaRevisao')) return;
+    const n = notasDoPuzzle(st.p)[0]; if (!n) return;
+    st.notaVista = true;
+    const d = document.createElement('div'); fb.appendChild(d);
+    const dt = n.data.slice(8) + '/' + n.data.slice(5, 7);
+    const desenhar = () => {
+      d.innerHTML = `<div class="aviso nota-volta pop"><strong>${ICON.lapis}Você anotou em ${dt}</strong>${n.texto ? `<span class="citacao">"${esc(n.texto)}"</span>` : ''}${n.tags && n.tags.length ? `<div class="tags-nota">${n.tags.map(t => `<span class="chip">${esc(t)}</span>`).join('')}</div>` : ''}${n.reflexao ? `<span class="muted" style="font-size:.85rem">Releitura: ${esc(n.reflexao)}</span>` : ''}<span class="muted" style="font-size:.85rem">${st.falhou ? 'Errou de novo. A anotação ainda explica o erro?' : 'Desta vez você acertou. O que mudou?'}</span><div class="barra-btns"><button class="btn peq" data-nv="ref">${n.reflexao ? 'Mudar a releitura' : 'Escrever releitura'}</button>${n.revisto ? '' : '<button class="btn peq" data-nv="ok">Já reli</button>'}</div><div class="nv-area"></div></div>`;
+      const ok = $('[data-nv="ok"]', d); if (ok) ok.onclick = () => { n.revisto = true; salvar(); desenhar(); };
+      $('[data-nv="ref"]', d).onclick = () => {
+        $('.nv-area', d).innerHTML = `<textarea class="campo" rows="2" maxlength="400" placeholder="${st.falhou ? 'Ex.: de novo não vi a peça defendendo.' : 'Ex.: dessa vez procurei os xeques primeiro.'}">${esc(n.reflexao || '')}</textarea><div class="barra-btns"><button class="btn pri peq" data-nv="salvar">Guardar</button></div>`;
+        const ta = $('textarea', d); ta.focus();
+        $('[data-nv="salvar"]', d).onclick = () => { n.reflexao = ta.value.trim(); n.revisto = true; salvar(); desenhar(); };
+      };
+    };
+    desenhar();
   }
   /* "Diga por quê": só depois de acertar de primeira; não mexe no rating */
   function perguntarPorque() {
@@ -4977,7 +5008,7 @@ function formNota(host, a, cancelar) {
   $('[data-ac="salvar"]', host).onclick = () => {
     const texto = ta.value.trim();
     if (!texto && !tags.size) { ta.focus(); ta.placeholder = 'Escreva algo ou marque um tipo de erro.'; return; }
-    const n = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), data: hoje(), ctx: a.ctx || CTX_ABA[abaAtual] || 'Treino', fen: a.fen || null, jogado: a.jogado || null, certo: a.certo || null, texto, tags: [...tags], reflexao: '', revisto: false };
+    const n = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), data: hoje(), ctx: a.ctx || CTX_ABA[abaAtual] || 'Treino', fen: a.fen || null, pz: a.pz || undefined, jogado: a.jogado || null, certo: a.certo || null, texto, tags: [...tags], reflexao: '', revisto: false };
     if (!a.fen && a.texto) n.pergunta = a.texto.replace(/<[^>]+>/g, '').slice(0, 200);
     (S.notas || (S.notas = [])).unshift(n); if (S.notas.length > 500) S.notas.length = 500; salvar();
     host.innerHTML = `<div class="aviso ok pop"><strong>Anotado no diário.</strong><span>Releia em Perfil → Diário de erros e decisões, ou na aba Jogar.</span></div>`;
@@ -5439,7 +5470,7 @@ function telaProgresso() {
 }
 
 /* opções booleanas cujo padrão é "ligado" */
-const PADRAO_LIGADO = { dicas: true, ultimo: true, vibrar: true, registrarTrocas: true, anotarErros: true, refuteJogo: true, refutePuzzle: true, conviteAnalise: true };
+const PADRAO_LIGADO = { dicas: true, ultimo: true, vibrar: true, registrarTrocas: true, anotarErros: true, refuteJogo: true, refutePuzzle: true, conviteAnalise: true, notaRevisao: true };
 const cfgOn = k => S.cfg[k] == null ? !!PADRAO_LIGADO[k] : !!S.cfg[k];
 function telaAjustes(rolagem) {
   tela('Configurações', main => {
@@ -5478,6 +5509,7 @@ function telaAjustes(rolagem) {
           ${sw('treinador', 'Treinador', 'Avisa quando seu lance perde material e deixa desfazer.')}
           ${sw('pensada', 'Partida pensada', 'Checagem antes de cada lance.')}
           ${sw('conviteAnalise', 'Convite para analisar', 'Antes de uma partida nova, se a última não foi analisada.')}
+          ${sw('notaRevisao', 'Sua anotação na revisão', 'Quando um puzzle anotado volta, mostra o que você escreveu, depois da tentativa.')}
           ${sw('refuteJogo', 'Refute seu lance nas partidas', 'Antes de confirmar, você joga a melhor resposta do adversário.')}
           <div class="pilha" style="gap:6px"><span class="muted" style="font-size:.85rem">No "Refute seu lance", quando perguntar (partidas e puzzles):</span>${seg('refute-q', 'rq', [['risco', 'Se houver xeque ou captura de peça'], ['todos', 'Em todo lance']], S.cfg.refuteQuando || 'risco')}</div>
           ${sw('registrarTrocas', 'Guardar minhas trocas de lance', 'Registra no diário quando você desfaz um lance e joga outro, ou ignora o aviso do treinador.')}
