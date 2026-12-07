@@ -481,10 +481,32 @@ nav.abas button[aria-current="page"]::before { content: ""; position: absolute; 
 .tr-pontos i.ok { background: var(--accent); }
 .tr-leitura { margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--surface-3); font-size: .9rem; line-height: 1.35; }
 .arm-aviso { border-left: 4px solid #C2413A; } .arm-aviso.escapou, .arm-aviso.castigou { border-left-color: #2C8A4B; }
+/* estudo do dia */
+.ed { gap: 12px; }
+.ed-atual { display: flex; gap: 12px; align-items: flex-start; }
+.ed-ico { flex: none; width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; font-size: 1.5rem; background: rgba(255,255,255,.08); }
+.ed-etapa { display: block; font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+.ed-atual h2 { margin: 2px 0; }
+.ed-pq { margin: 0; font-size: .88rem; line-height: 1.45; padding: 8px 10px; border-left: 3px solid var(--accent); background: rgba(255,255,255,.04); border-radius: 0 8px 8px 0; }
+.ed-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.ed-item { width: 100%; display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 10px; border: 1px solid transparent; background: rgba(255,255,255,.04); color: inherit; font: inherit; font-size: .9rem; text-align: left; cursor: pointer; }
+.ed-item .cresce { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ed-item small { display: block; font-size: .68rem; text-transform: uppercase; letter-spacing: .05em; opacity: .7; }
+.ed-item.a { border-color: var(--accent); }
+.ed-item.f { opacity: .6; }
+.ed-item.f .cresce { text-decoration: line-through; }
+.ed-n { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: .8rem; font-weight: 700; background: rgba(255,255,255,.1); }
+.ed-item.f .ed-n { background: #2C8A4B; color: #fff; }
+.ed-item.a .ed-n { background: var(--accent); color: #fff; }
+.ed-semana { display: flex; justify-content: space-between; gap: 2px; }
+.ed-semana span { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: .68rem; opacity: .55; padding: 4px 0; border-radius: 8px; }
+.ed-semana span i { font-style: normal; font-size: 1.05rem; }
+.ed-semana span.hoje { opacity: 1; font-weight: 700; background: rgba(255,255,255,.08); outline: 1px solid var(--accent); }
 /* árvore de cálculo */
 .kt-passos { display: flex; flex-direction: column; gap: 8px; }
-.kt-passos > div { display: flex; gap: 10px; align-items: flex-start; font-size: .92rem; }
-.kt-passos b:first-child { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: #fff; }
+.kt-passos > div { display: flex; gap: 10px; align-items: flex-start; font-size: .95rem; line-height: 1.4; }
+.kt-passos > div > span { flex: 1; min-width: 0; }
+.kt-passos > div > b { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: #fff; }
 .kt-lista { display: flex; flex-direction: column; gap: 6px; }
 .kt-galho { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px; background: var(--surface-2, rgba(255,255,255,.05)); min-height: 38px; }
 .kt-galho.atual { outline: 2px solid #2F6FB0; }
@@ -2424,12 +2446,41 @@ async function buscarLichess(nome) {
 const RITMO = { bullet: 'Bullet', blitz: 'Blitz', rapid: 'Rápida', classical: 'Clássica', daily: 'Por dia', correspondence: 'Por correspondência', ultraBullet: 'UltraBullet' };
 const RES = { v: ['ok', 'Vitória'], d: ['mal', 'Derrota'], e: ['', 'Empate'] };
 
-function analisarJogo(g, volta) {
+function montarJ(g, volta) {
   const jogo = parsePGN(g.pgn)[0];
-  if (!jogo) return;
+  if (!jogo) return null;
   const { ini, ucis } = paraUci(jogo);
-  K.analisar({ ini, lances: ucis, cor: g.cor, nivel: 0, origem: { id: g.id, plat: g.plat, adversario: g.adversario, data: g.data, resultado: g.resultado, ritmo: g.ritmo }, voltar: volta });
+  if (ucis.length < 6) return null;
+  return { ini, lances: ucis, cor: g.cor, nivel: 0, origem: { id: g.id, plat: g.plat, adversario: g.adversario, data: g.data, resultado: g.resultado, ritmo: g.ritmo }, voltar: volta };
 }
+function analisarJogo(g, volta) { const J = montarJ(g, volta); if (J) K.analisar(J); }
+/* analisa em fila todas as partidas ainda não analisadas, sem abrir a revisão de cada uma */
+async function analisarTodas(jogos, main, vivo) {
+  const imp = () => S().importadas || {};
+  const fila = jogos.filter(g => !imp()[g.id]);
+  const box = $('#st-todas', main), bt = $('#an-todas', main);
+  if (!fila.length) return;
+  bt.disabled = true;
+  let feitas = 0, novos = 0; const arms = [];
+  const t0 = Date.now();
+  for (const g of fila) {
+    if (!vivo()) return;
+    const J = montarJ(g, telaImportar); if (!J) continue;
+    const pinta = f => { if (!vivo()) return; box.innerHTML = `<div class="card" style="gap:8px"><b>Analisando ${feitas + 1} de ${fila.length}: vs ${esc(g.adversario)}</b><div class="progresso"><i style="width:${Math.round((feitas + f) / fila.length * 100)}%"></i></div><span class="muted" style="font-size:.82rem">Pode deixar o app aberto; cada partida leva alguns segundos. Se sair desta tela, o que já foi analisado fica salvo.</span></div>`; };
+    pinta(0);
+    const r = await K.silencioso(J, pinta);
+    feitas++; novos += r.novos || 0; if (r.ar && r.ar.tipo === 'caiu') arms.push(r.ar.a);
+  }
+  if (!vivo()) return;
+  const seg = Math.round((Date.now() - t0) / 1000);
+  box.innerHTML = `<div class="aviso ok pop"><strong>${feitas} partida${feitas > 1 ? 's analisadas' : ' analisada'} em ${seg} s.</strong><span>${novos ? `${novos} ${novos > 1 ? 'posições entraram' : 'posição entrou'} na Trilha de recuperação.` : 'Nenhuma posição nova para a Trilha.'}${arms.length ? ` Você caiu em: ${arms.map(a => esc(a.nome)).join(', ')}.` : ''}</span></div>
+    <div class="barra-btns"><button class="btn pri" id="td-trilha">Ver a Trilha</button><button class="btn" id="td-diag">Diagnóstico</button></div>`;
+  $('#td-trilha', main).onclick = () => K.trilha().tela(telaImportar);
+  $('#td-diag', main).onclick = telaDiagnostico;
+  K.salvar();
+  desenharListaExterna && desenharListaExterna();
+}
+let desenharListaExterna = null;
 
 function telaImportar() {
   K.setAba('jogar');
@@ -2446,7 +2497,7 @@ function telaImportar() {
         <button class="btn pri larg" id="buscar">Buscar minhas partidas</button>
         <div id="st-busca"></div></section>
       ${nImp ? `<button class="card click" id="ir-diag"><h3>Seu diagnóstico</h3><span class="muted" style="font-size:.85rem">${nImp} partida${nImp > 1 ? 's' : ''} analisada${nImp > 1 ? 's' : ''}: onde e como você perde pontos.</span></button>` : ''}
-      <section class="secao" id="sec-lista" ${lista.length ? '' : 'hidden'}><header><h2>Últimas partidas</h2></header><div class="pilha" id="lista-jogos"></div></section>
+      <section class="secao" id="sec-lista" ${lista.length ? '' : 'hidden'}><header><h2>Últimas partidas</h2></header><button class="btn pri larg" id="an-todas"></button><div id="st-todas"></div><div class="pilha" id="lista-jogos"></div></section>
       <section class="card"><h3>Ou cole um PGN</h3><p class="muted" style="font-size:.85rem">De qualquer site ou livro. No Chess.com: Partida → Compartilhar → PGN.</p>
         <textarea id="pgn-txt" class="campo" rows="5" placeholder="[Event &quot;...&quot;]&#10;1. e4 e5 2. Nf3 ..."></textarea>
         <div class="seg" id="cor-pgn"><button data-c="w" aria-pressed="true">Joguei de brancas</button><button data-c="b" aria-pressed="false">De pretas</button></div>
@@ -2460,7 +2511,13 @@ function telaImportar() {
       $('#lista-jogos', main).innerHTML = jogos.map((g, k) => `<div class="card" style="gap:6px"><div class="linha"><span class="casa-ico" style="width:30px;height:30px">${K.pecaSvg(g.cor, 'k').replace('class="pc"', 'style="width:24px;height:24px"')}</span><b class="cresce">vs ${esc(g.adversario)}${g.ratingAdv ? ` <span class="muted num" style="font-weight:700">(${g.ratingAdv})</span>` : ''}</b><span class="chip ${RES[g.resultado][0]}">${RES[g.resultado][1]}</span></div>
         <div class="linha"><span class="muted cresce" style="font-size:.82rem">${esc(g.plat)} · ${esc(RITMO[g.ritmo] || g.ritmo || '')} · ${g.data.split('-').reverse().join('/')}${imp[g.id] ? ` · precisão ${imp[g.id].prec}%` : ''}</span><button class="btn peq ${imp[g.id] ? '' : 'pri'}" data-k="${k}">${imp[g.id] ? 'Ver de novo' : 'Analisar'}</button></div></div>`).join('');
       $$('#lista-jogos [data-k]', main).forEach(b => b.onclick = () => analisarJogo(jogos[+b.dataset.k], telaImportar));
+      const pend = jogos.filter(g => !imp[g.id]).length, bt = $('#an-todas', main);
+      bt.hidden = !pend; bt.disabled = false; bt.textContent = `Analisar todas (${pend} pendente${pend > 1 ? 's' : ''})`;
+      bt.onclick = () => analisarTodas(jogos, main, () => aberta);
+      atual = jogos;
     };
+    let aberta = true, atual = lista;
+    desenharListaExterna = () => { if (aberta) desenharLista(atual); };
     desenharLista(lista);
     $('#buscar', main).onclick = async () => {
       const nome = $('#usuario', main).value.trim();
@@ -2490,6 +2547,7 @@ function telaImportar() {
       analisarJogo({ id, plat: 'PGN', cor: corPgn, adversario: (corPgn === 'w' ? h.Black : h.White) || 'adversário', resultado: res, ritmo: '', data: (h.Date || hoje()).replace(/\./g, '-').replace(/\?/g, '1'), pgn: $('#pgn-txt', main).value }, telaImportar);
     };
     const d = $('#ir-diag', main); if (d) d.onclick = telaDiagnostico;
+    return () => { aberta = false; desenharListaExterna = null; };
   }, { voltar: () => K.irAba('jogar') });
 }
 
@@ -3546,6 +3604,13 @@ function salvarResultado(J, L) {
   K.salvar();
   return novos;
 }
+/* análise sem tela, para "Analisar todas": grava igual à revisão normal */
+async function silencioso(J, progresso) {
+  const aval = fen => K.Motor.run(fen, { depth: PROF, multi: true, todas: true });
+  const L = await analisarLances(J.ini, J.lances, aval, progresso);
+  const novos = salvarResultado(J, L);
+  return { novos, prec: precisao(L, J.cor), ar: armadilha(J) };
+}
 function analisar(J) {
   K.setAba('jogar');
   K.tela('Revisão da partida', main => {
@@ -3726,7 +3791,7 @@ function refazer(main, J, L, erros, i) {
   prox.onclick = () => { obs.disconnect(); refazer(main, J, L, erros, i + 1); };
   fb.appendChild(prox); obs.observe(fb, { childList: true });
 }
-return { analisar, _t: { armadilha, analisarLances, precisao, contar, porFase, momentos, wp, precLance, sacrificio, CLS } };
+return { analisar, silencioso, _t: { armadilha, analisarLances, precisao, contar, porFase, momentos, wp, precLance, sacrificio, CLS } };
 };
 if (typeof module !== 'undefined') module.exports = raiz.RevisaoMod;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -3783,6 +3848,7 @@ function cartao() {
   return `<button class="card click resumo-card" id="ir-resumo"><div class="linha"><span class="eyebrow cresce">Resumo da semana</span><span class="chip acc">novo</span></div><div class="resumo-nums"><span><b class="num">${d.dias}</b> dia${d.dias === 1 ? '' : 's'}</span><span><b class="num">${d.puz}</b> puzzles</span><span><b class="num">${d.jogos}</b> partida${d.jogos === 1 ? '' : 's'}</span>${d.ratingDelta != null ? `<span><b class="num">${d.ratingDelta >= 0 ? '+' : ''}${d.ratingDelta}</b> rating</span>` : ''}</div><span class="muted" style="font-size:.85rem">Veja o que funcionou e os 3 passos para esta semana.</span></button>`;
 }
 function tela(volta) {
+  K.relatar && K.relatar({ tipo: 'resumo' });
   K.tela('Resumo da semana', main => {
     const d = dados(), pl = plano(d), b = d.balanca;
     const pct = (a, n) => n ? Math.round(a / n * 100) + '%' : '—';
@@ -3989,6 +4055,7 @@ function lista() {
   }, { voltar: () => K.irAba('aprender'), cat: 'treinar' });
 }
 function abrir(a) {
+  K.relatar && K.relatar({ tipo: 'armadilha', id: a.id });
   K.tela(a.nome, main => {
     const r = est(a.id), quem = a.vitima === 'w' ? 'brancas' : 'pretas', arma = a.vitima === 'w' ? 'pretas' : 'brancas';
     main.innerHTML = `<section class="card" style="gap:8px"><b>A ideia</b><span>${K.esc(a.ideia)}</span></section>
@@ -4232,7 +4299,7 @@ function rodada(p, fonte) {
     async function resultado(escolhida) {
       fase = 'fim'; bts.innerHTML = ''; fb.innerHTML = '<div class="aviso info pop"><strong>O motor está conferindo sua árvore…</strong></div>';
       const res = await conferir(fen, cands), a = avaliar(res, escolhida), s = st();
-      s.n++; if (a.achou) s.melhor++; s.resp += a.certas; s.respN += a.previstas; if (a.boa) s.escolha++;
+      K.relatar && K.relatar({ tipo: 'kotov', ok: a.boa }); s.n++; if (a.achou) s.melhor++; s.resp += a.certas; s.respN += a.previstas; if (a.boa) s.escolha++;
       s.vistos.push(p.id); if (s.vistos.length > 300) s.vistos = s.vistos.slice(-300);
       K.ganhaXP(5 + a.pontos * 5); K.salvar(); K.som(a.pontos >= 2 ? 'certo' : 'erro');
       const esc = res.galhos.find(g => g.u === escolhida);
@@ -4298,7 +4365,8 @@ function dia() { const k = hoje(); return S.dias[k] || (S.dias[k] = { puz: 0, ok
 function ganhaXP(n) { const d = dia(), antes = d.xp; S.xp += n; d.xp += n; if (Jornada) Jornada.verificarMeta(antes, d.xp); }
 /* as atividades avisam a Jornada quando terminam; ela decide se isso conclui o passo ativo */
 let Jornada = null;
-function relatar(ev) { try { if (Jornada) Jornada.relatar(ev); } catch (e) { console.error(e); } }
+/* todo evento de estudo passa por aqui: marca o que foi feito hoje (Estudo do dia) e avisa a Jornada */
+function relatar(ev) { try { const d = dia(); (d.fz || (d.fz = {}))[ev.tipo] = (d.fz[ev.tipo] || 0) + 1; } catch (e) { console.error(e); } try { if (Jornada) Jornada.relatar(ev); } catch (e) { console.error(e); } }
 function sequencia() {
   let n = 0; const d = new Date();
   if (!S.dias[fmt(d)] || !S.dias[fmt(d)].xp) d.setDate(d.getDate() - 1);
@@ -5054,44 +5122,94 @@ function acao(id, ico, cor, titulo, sub) {
 function telaInicio() {
   abaAtual = 'inicio';
   tela('Xadrez de Bolso', main => {
-    const d = S.dias[hoje()] || { puz: 0, lic: 0, jog: 0, abe: 0 };
-    const prox = proximaLicao();
-    const nt = Trilha.vencidos().length, nv = vencidos().length + abertVencidas().length + nt;
-    const total = TODAS().length, feitas = Object.keys(S.licoes).length;
+    const d = dia(), fz = d.fz || {};
+    const nt = Trilha.vencidos().length, nvp = vencidos().length + nt, nva = abertVencidas().length, nv = nvp + nva;
     const jd = Jogos.jogoDoDia();
-    const itens = [
-      (() => { const pj = Jornada.proximo(); return pj
-        ? { feito: (d.jor || 0) > 0, t: 'Jornada: ' + pj.info.titulo, s: pj.node.sec.titulo + ' · ' + pj.info.rotulo, ir: () => Jornada.abrirNo(pj.node) }
-        : { feito: true, t: 'Jornada completa!', s: 'Refaça passos para ganhar mais estrelas', ir: () => irAba('aprender') }; })(),
-      { feito: d.puz >= 10, t: `Resolver 10 puzzles`, s: `${Math.min(d.puz, 10)} de 10 hoje`, ir: () => treinoAdaptativo() },
-      { feito: nv === 0, t: nv ? `Revisões vencidas (${nv})` : 'Revisões em dia', s: nt ? `Inclui ${nt} da trilha de erros` : 'Puzzles errados e linhas de abertura voltam no dia certo', ir: () => nt ? Trilha.treinar(null, telaInicio) : vencidos().length ? revisaoPuzzles() : abertVencidas().length ? revisarAberturas() : irAba('taticas') },
-      { feito: d.jog > 0, t: 'Jogar uma partida', s: 'Contra o computador, com treinador', ir: () => irAba('jogar') },
-      { feito: (d.jogo || 0) > 0, t: 'Jogo de habilidade: ' + jd.nome, s: jd.habilidade, ir: () => Jogos.jogar(jd) },
+    const pj = Jornada.proximo();
+    const pend = (S.cacheJogos || []).filter(g => !(S.importadas || {})[g.id]).length;
+    /* o plano do dia é montado uma vez (na primeira visita do dia) e fica fixo até meia-noite */
+    let ed = d.ed;
+    if (!ed) {
+      const fr = Object.keys(S.temas || {}).filter(t => t !== 'meus-erros' && C.TEMAS[t] && S.temas[t].n >= 5).map(t => ({ t, pct: Math.round(S.temas[t].ok / S.temas[t].n * 100), n: S.temas[t].n })).sort((a, b) => a.pct - b.pct)[0];
+      const ids = [];
+      if (nv) ids.push('rev');
+      ids.push('tat', 'pilar');
+      if (pj) ids.push('jor');
+      ids.push(pend ? 'ana' : 'part');
+      ed = { ids, p0: d.puz || 0, nv0: nvp, nva0: nva, fraco: fr && fr.pct < 70 ? fr : null };
+      if (PZ.length) { d.ed = ed; salvar(); } // só fixa depois que os puzzles carregaram (senão as revisões saem contadas pela metade)
+    }
+    const fin = C.FINAIS.filter(f => S.finais[f.id] && S.finais[f.id].ok).length;
+    const kt = S.kotov || { n: 0 };
+    const nArm = Object.keys(S.armad || {}).length, domArm = Object.values(S.armad || {}).filter(r => r.evitou && r.armou).length;
+    const nMes = Object.keys(S.mestres || {}).length;
+    /* um pilar por dia da semana: assim cada recurso do app entra na rotina (Peres, "6 Pilares") */
+    const PILARES = [
+      { dia: 'Dom', ico: '📊', t: 'Resumo da semana', s: 'O que melhorou e o que travou nos últimos 7 dias', min: 5,
+        pq: 'Fechar a semana olhando os números mostra onde está o próximo salto.', feito: () => fz.resumo, ir: () => Resumo.tela(telaInicio) },
+      { dia: 'Seg', ico: '⚠️', t: 'Armadilhas de abertura', s: 'Caia, veja o castigo, ache a defesa; depois arme você', min: 10,
+        pq: nArm ? `${domArm} de ${Armadilhas.LISTA.length} armadilhas dominadas. Quem conhece a armadilha não perde a partida em 10 lances.` : `Você ainda não abriu nenhuma das ${Armadilhas.LISTA.length}. São partidas decididas antes do lance 15.`, feito: () => fz.armadilha, ir: () => Armadilhas.lista() },
+      { dia: 'Ter', ico: '🌳', t: 'Árvore de cálculo', s: 'Candidatos → resposta do adversário → escolha', min: 10,
+        pq: kt.n ? `${kt.n} árvore${kt.n > 1 ? 's' : ''} feita${kt.n > 1 ? 's' : ''}; o melhor lance estava entre seus candidatos em ${Math.round((kt.melhor || 0) / kt.n * 100)}%. Prever a resposta é o antídoto para peça pendurada.` : 'Seu erro mais comum é deixar peça pendurada. Prever a resposta do adversário antes de mover é o antídoto.', feito: () => fz.kotov, ir: () => Kotov.inicio() },
+      { dia: 'Qua', ico: '♚', t: 'Finais', s: 'Vença o computador dentro do limite de lances', min: 10,
+        pq: `${fin} de ${C.FINAIS.length} finais vencidos. Final é onde vantagem vira vitória — ou escapa.`, feito: () => fz.final, ir: () => telaFinais() },
+      { dia: 'Qui', ico: '🎯', t: 'Jogo de habilidade: ' + jd.nome, s: jd.habilidade, min: 5,
+        pq: 'Visão de tabuleiro: enxergar ataques e casas livres sem esforço sobra atenção para calcular.', feito: () => (d.jogo || 0) > 0, ir: () => Jogos.jogar(jd) },
+      { dia: 'Sex', ico: '👑', t: 'Partida de mestre', s: 'Adivinhe o lance de Morphy, Anderssen e outros', min: 15,
+        pq: nMes ? `${nMes} partida${nMes > 1 ? 's' : ''} já estudada${nMes > 1 ? 's' : ''}. Adivinhar o lance do mestre treina o plano, não só a tática.` : 'Você ainda não estudou nenhuma. Adivinhar o lance do mestre treina o plano, não só a tática.', feito: () => fz.mestre, ir: () => Estudo.telaMestres() },
+      { dia: 'Sáb', ico: '📖', t: 'Aberturas', s: nva ? `${nva} linha${nva > 1 ? 's' : ''} para revisar` : 'Repita uma linha do seu repertório', min: 10,
+        pq: 'Sair da abertura com uma posição que você conhece economiza tempo e evita armadilhas.', feito: () => fz.abertura, ir: () => nva ? revisarAberturas() : telaAberturas() },
     ];
-    const nivel = NIVEIS[S.cfg.nivel - 1];
-    const ICO_PLANO = [ICON.trilha, ICON.taticas, ICON.livro, ICON.jogar, ICON.jogos];
-    itens.length = Math.min(itens.length, S.cfg.planoTam || 5); // plano de 1, 2 ou 5 tarefas
+    const hojeDow = new Date().getDay(), pil = PILARES[hojeDow];
+    const fr = ed.fraco;
+    const metaPuz = ed.p0 + 10 + (ed.ids.includes('rev') ? ed.nv0 : 0);
+    const BLOCOS = {
+      rev: { etapa: 'Aquecer', ico: '🔁', t: `Revisões (${nv || 'em dia'})`, s: nt ? `Inclui ${nt} ${nt > 1 ? 'posições' : 'posição'} dos seus erros (Trilha)` : 'Puzzles errados e linhas de abertura no dia certo', min: Math.max(3, Math.min(15, Math.ceil((ed.nv0 + ed.nva0) * .7))),
+        pq: 'Revisar no dia em que ia esquecer fixa o padrão com o menor esforço. É o começo mais barato do dia.', feito: () => nv === 0,
+        ir: () => nt ? Trilha.treinar(null, telaInicio) : vencidos().length ? revisaoPuzzles() : nva ? revisarAberturas() : irAba('taticas') },
+      tat: fr
+        ? { etapa: 'Tática', ico: '⚡', t: 'Tema fraco: ' + (C.TEMAS[fr.t] || fr.t), s: `${Math.max(0, Math.min(10, (d.puz || 0) - metaPuz + 10))} de 10 puzzles hoje`, min: 10,
+          pq: `Seu tema mais fraco: ${fr.pct}% de acerto em ${fr.n} puzzles. Repetir o padrão até ele saltar aos olhos.`, feito: () => (d.puz || 0) >= metaPuz, ir: () => treinoTema(fr.t) }
+        : { etapa: 'Tática', ico: '⚡', t: 'Puzzles no seu nível', s: `${Math.max(0, Math.min(10, (d.puz || 0) - metaPuz + 10))} de 10 puzzles hoje`, min: 10,
+          pq: `Puzzles perto do seu rating (${S.rating}), misturando temas — como numa partida, sem saber o que procurar.`, feito: () => (d.puz || 0) >= metaPuz, ir: () => treinoAdaptativo() },
+      pilar: Object.assign({ etapa: 'Pilar de ' + ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'][hojeDow] }, pil),
+      jor: pj ? { etapa: 'Jornada', ico: '🧭', t: pj.info.titulo, s: pj.node.sec.titulo + ' · ' + pj.info.rotulo, min: 10,
+        pq: 'O próximo passo do currículo: conceito novo, na ordem certa.', feito: () => (d.jor || 0) > 0, ir: () => Jornada.abrirNo(pj.node) }
+        : { etapa: 'Jornada', ico: '🧭', t: 'Jornada completa!', s: 'Refaça passos para ganhar mais estrelas', min: 5, pq: 'Você terminou o currículo.', feito: () => true, ir: () => irAba('aprender') },
+      part: { etapa: 'Jogar', ico: '♟️', t: 'Jogar uma partida', s: 'Contra o computador; no fim, analise os erros', min: 15,
+        pq: 'Tudo o que você treinou só vira hábito numa partida. A análise no fim alimenta a Trilha de amanhã.', feito: () => d.jog > 0, ir: () => irAba('jogar') },
+      ana: { etapa: 'Analisar', ico: '🔍', t: `Analisar suas partidas (${pend})`, s: 'Lichess/Chess.com: botão “Analisar todas”', min: 5,
+        pq: 'Cada erro seu vira posição da Trilha e da Árvore de cálculo. Treinar os próprios erros rende mais do que puzzles alheios.', feito: () => fz.importar || !pend, ir: () => Estudo.telaImportar() },
+    };
+    const itens = ed.ids.map(id => BLOCOS[id]);
+    itens.length = Math.min(itens.length, S.cfg.planoTam || 5); // plano de 1, 2 ou completo
     const desenhar = () => {
       const pd = puzzleDoDia();
       const cl = classe(S.rating);
-      const feitosHoje = itens.filter(i => i.feito).length;
-      const ki = itens.findIndex(i => !i.feito);
+      const nivel = NIVEIS[S.cfg.nivel - 1];
+      itens.forEach(i => { i.ok = !!i.feito(); });
+      const feitosHoje = itens.filter(i => i.ok).length;
+      const ki = itens.findIndex(i => !i.ok);
       const prox1 = itens[ki];
+      const minTot = itens.filter(i => !i.ok).reduce((a, i) => a + i.min, 0);
       main.innerHTML = `
       <section class="perfil"><div class="avatar" title="Sua classe">${pecaSvg('w', cl.peca)}</div><div class="cresce" style="display:flex;flex-direction:column;gap:3px"><div class="linha" style="gap:8px"><b>Classe ${cl.nome}</b><span class="chip acc">${S.rating}</span></div>
         <div class="progresso" style="height:6px"><i style="width:${cl.pct}%"></i></div><span class="muted" style="font-size:.8rem">${cl.prox ? `Faltam ${cl.falta} pontos de rating para a classe ${cl.prox}` : 'Classe máxima. Parabéns!'}</span></div></section>
-      <section class="painel continuar">
-        ${prox1 ? `<span class="eyebrow">Próximo passo · ${feitosHoje + 1} de ${itens.length}</span><div class="linha" style="align-items:flex-start;gap:12px"><span class="ico-plano">${ICO_PLANO[ki]}</span><div class="cresce"><h2>${esc(prox1.t)}</h2><span class="muted" style="font-size:.9rem">${esc(prox1.s)}</span></div></div>
-          <button class="btn pri grande larg" id="continuar">Continuar</button>`
-        : `<span class="eyebrow">Plano de hoje</span><h2>Tudo feito hoje!</h2><span class="muted" style="font-size:.9rem">Volte amanhã para manter a sequência de ${sequencia()} dia${sequencia() === 1 ? '' : 's'}. Se quiser mais, jogue uma partida.</span>`}
-        <div class="pontos-plano" role="list">${itens.map((it, k) => `<button class="ponto-plano ${it.feito ? 'f' : k === ki ? 'a' : ''}" data-k="${k}" role="listitem" aria-label="${esc(it.t)}${it.feito ? ' (feito)' : ''}" title="${esc(it.t)}">${it.feito ? ICON.check : ICO_PLANO[k]}</button>`).join('<i class="trilho"></i>')}</div>
-        <div class="linha" style="justify-content:center;gap:8px;flex-wrap:wrap"><span class="muted" style="font-size:.8rem">Tarefas no plano de hoje:</span><div class="seg seg-mini" id="plano-mini">${[[1, '1'], [2, '2'], [5, 'Todas']].map(([v, n]) => `<button data-pt="${v}" aria-pressed="${(S.cfg.planoTam || 5) === v}" aria-label="${v === 5 ? 'Todas as 5 tarefas' : v + (v === 1 ? ' tarefa' : ' tarefas')}">${n}</button>`).join('')}</div></div>
+      <section class="painel continuar ed">
+        <div class="linha"><span class="eyebrow cresce">Estudo do dia · ${feitosHoje} de ${itens.length}</span>${minTot ? `<span class="chip">≈ ${minTot} min</span>` : ''}</div>
+        ${prox1 ? `<div class="ed-atual"><span class="ed-ico">${prox1.ico}</span><div class="cresce"><span class="ed-etapa">${esc(prox1.etapa)}</span><h2>${esc(prox1.t)}</h2><span class="muted" style="font-size:.88rem">${esc(prox1.s)}</span></div></div>
+          <p class="ed-pq"><b>Por quê:</b> ${esc(prox1.pq)}</p>
+          <button class="btn pri grande larg" id="continuar">Começar · ${prox1.min} min</button>`
+        : `<h2>Estudo do dia completo! 🎉</h2><span class="muted" style="font-size:.9rem">Volte amanhã para manter a sequência de ${sequencia()} dia${sequencia() === 1 ? '' : 's'}. Amanhã o pilar muda.</span>`}
+        <ol class="ed-lista">${itens.map((it, k) => `<li><button class="ed-item ${it.ok ? 'f' : k === ki ? 'a' : ''}" data-k="${k}"><span class="ed-n">${it.ok ? '✓' : k + 1}</span><span class="cresce"><small>${esc(it.etapa)}</small>${esc(it.t)}</span><span class="muted num">${it.min}′</span></button></li>`).join('')}</ol>
+        <div class="ed-semana" aria-label="Pilar de cada dia da semana">${[1, 2, 3, 4, 5, 6, 0].map(w => `<span class="${w === hojeDow ? 'hoje' : ''}" title="${esc(PILARES[w].dia + ': ' + PILARES[w].t)}"><i>${PILARES[w].ico}</i>${PILARES[w].dia}</span>`).join('')}</div>
+        <div class="linha" style="justify-content:center;gap:8px;flex-wrap:wrap"><span class="muted" style="font-size:.8rem">Tamanho do plano:</span><div class="seg seg-mini" id="plano-mini">${[[1, '1'], [2, '2'], [5, 'Completo']].map(([v, n]) => `<button data-pt="${v}" aria-pressed="${(S.cfg.planoTam || 5) === v}" aria-label="${v === 5 ? 'Plano completo' : v + (v === 1 ? ' tarefa' : ' tarefas')}">${n}</button>`).join('')}</div></div>
       </section>
       ${Resumo.cartao()}
       ${S.partida ? acao('cont-part', ICON.jogar, '#5b7a3a', 'Continuar partida', `${S.partida.lances.length} lances · nível ${S.partida.nivel}`) : ''}
       <button class="tile" id="jogar-tile">${miniTab(X.START, S.cfg.cor === 'b' ? 'b' : 'w')}<div class="lado"><span class="eyebrow">Jogar</span><b>Contra o computador</b><span class="muted" style="font-size:.85rem">Nível ${nivel.n} · ${esc(nivel.nome)} (${nivel.elo})</span><span class="btn pri peq">Jogar</span></div></button>
       ${pd ? `<button class="tile" id="pzdia">${miniTab(pd.fen, pd.fen.split(' ')[1])}<div class="lado"><span class="eyebrow">Puzzle do dia</span><b>${esc(descTema(pd))}</b><span class="muted" style="font-size:.85rem">${pd.fen.split(' ')[1] === 'w' ? 'Brancas' : 'Pretas'} jogam · ${pd.rating}</span><span class="btn peq">Resolver</span></div></button>` : ''}`;
-      $$('.ponto-plano', main).forEach(b => b.onclick = () => itens[+b.dataset.k].ir());
+      $$('.ed-item', main).forEach(b => b.onclick = () => itens[+b.dataset.k].ir());
       const ct = $('#continuar', main); if (ct) ct.onclick = () => prox1.ir();
       $$('#plano-mini [data-pt]', main).forEach(b => b.onclick = () => { S.cfg.planoTam = +b.dataset.pt; salvar(); telaInicio(); });
       $('#jogar-tile', main).onclick = () => irAba('jogar');
@@ -5100,7 +5218,7 @@ function telaInicio() {
       const pz = $('#pzdia', main); if (pz) pz.onclick = () => { let primeiro = true; abaAtual = 'taticas'; const vistos = new Set([pd.id]); sessaoPuzzles('Puzzle do dia', { rated: true, proximo: () => { if (primeiro) { primeiro = false; return pd; } const p = proximoAdaptativo(vistos); if (p) vistos.add(p.id); return p; } }); };
     };
     desenhar();
-    if (!PZ.length) pzCarregado.then(() => { if (abaAtual === 'inicio' && $('#comecar')) desenhar(); });
+    if (!PZ.length) pzCarregado.then(() => { if (abaAtual === 'inicio' && $('.ed')) telaInicio(); });
   }, { marca: true });
 }
 
@@ -6455,16 +6573,17 @@ const Jogos = window.JogosMod({
 });
 const Estudo = window.EstudoMod({
   X, C, Tabuleiro, tela, irAba, esc, pt, som, somLance, hoje, ganhaXP, Motor, pecaSvg, salvar, analisar, relatar,
+  silencioso: (J, f) => Revisao.silencioso(J, f), trilha: () => Trilha,
   S: () => S, setAba: k => { abaAtual = k; }, Jogos, FASE_NOME, TIPO_ERRO,
   treinoAdaptativo: () => treinoAdaptativo(), treinoTema: t => treinoTema(t), abrirLicao: id => abrirLicao(id),
   telaAberturas: () => telaAberturas(), telaFinais: () => telaFinais(),
 });
 const Revisao = window.RevisaoMod({ X, C, Motor, Tabuleiro, tela, esc, pt, S: () => S, salvar, hoje, emDias, explicar, botaoExplicar, faseDe, relatar, som, somLance, pecaSvg, setAba: k => { abaAtual = k; }, irAba, armadilhas: () => Armadilhas });
-const Armadilhas = window.ArmadilhasMod({ X, Tabuleiro, Motor, tela, irAba, esc, pt, som, somLance, salvar, ganhaXP, S: () => S, setAba: k => { abaAtual = k; } });
-const Kotov = window.KotovMod({ trilha: () => Trilha, X, Tabuleiro, Motor, tela, irAba, esc, pt, som, somLance, salvar, ganhaXP, pzCarregado, PZ: () => PZ, S: () => S, setAba: k => { abaAtual = k; } });
+const Armadilhas = window.ArmadilhasMod({ relatar, X, Tabuleiro, Motor, tela, irAba, esc, pt, som, somLance, salvar, ganhaXP, S: () => S, setAba: k => { abaAtual = k; } });
+const Kotov = window.KotovMod({ relatar, trilha: () => Trilha, X, Tabuleiro, Motor, tela, irAba, esc, pt, som, somLance, salvar, ganhaXP, pzCarregado, PZ: () => PZ, S: () => S, setAba: k => { abaAtual = k; } });
 const Trilha = window.TrilhaMod({ S: () => S, hoje, emDias, salvar, esc, tela, irAba, sessaoPuzzles: (t, o) => sessaoPuzzles(t, o) });
 Trilha.preparar();
-const Resumo = window.ResumoMod({ Trilha, S: () => S, fmt, emDias, salvar, esc, tela, irAba, Balanca, Misto, puzzle: id => puzzle(id), nomeTema: t => C.TEMAS[t] || t,
+const Resumo = window.ResumoMod({ relatar, Trilha, S: () => S, fmt, emDias, salvar, esc, tela, irAba, Balanca, Misto, puzzle: id => puzzle(id), nomeTema: t => C.TEMAS[t] || t,
   treinoTema: t => treinoTema(t), revisaoPuzzles: () => revisaoPuzzles(), telaCerteza: () => Certeza.tela(() => Resumo.tela(telaInicio)), telaDiario: () => telaDiario('notas', () => Resumo.tela(telaInicio)),
   analisarUltima: () => { const j = Balanca.ultimaPendente(); if (j) analisar({ ini: j.ini || X.START, lances: j.lances, cor: j.cor, nivel: j.nivel, voltar: () => Resumo.tela(telaInicio) }); } });
 const Exportar = window.ExportarMod({ baixarArquivo, X, C, tela, irAba, esc, hoje, veredito, avaliarDecisao, pzCarregado, Jogos, FASE_NOME, TIPO_ERRO, puzzle: id => puzzle(id), quieto: id => QT.find(q => q.id === id), S: () => S });
