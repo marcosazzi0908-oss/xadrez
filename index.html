@@ -480,6 +480,7 @@ nav.abas button[aria-current="page"]::before { content: ""; position: absolute; 
 .tr-pontos { display: flex; gap: 6px; } .tr-pontos i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--accent); }
 .tr-pontos i.ok { background: var(--accent); }
 .tr-leitura { margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--surface-3); font-size: .9rem; line-height: 1.35; }
+.arm-aviso { border-left: 4px solid #C2413A; } .arm-aviso.escapou, .arm-aviso.castigou { border-left-color: #2C8A4B; }
 .mini-barra { height: 5px; background: var(--sunken); border-radius: 999px; overflow: hidden; }
 .mini-barra i { display: block; height: 100%; background: var(--accent); }
 
@@ -3548,7 +3549,39 @@ function analisar(J) {
     return () => { vivo = false; };
   }, { voltar: J.voltar || (() => K.irAba('jogar')), cat: 'revisar' });
 }
+/* armadilhas: a partida seguiu a linha de uma armadilha do app até o lance do erro? */
+let UCI_ARM = null;
+function linhasArm() {
+  if (UCI_ARM) return UCI_ARM;
+  const A = (typeof window !== 'undefined' ? window : globalThis).ARMADILHAS || [];
+  UCI_ARM = A.map(a => { const c = new Chess(); return { a, u: a.l.split(' ').map(s => c.uci(c.play(s))) }; });
+  return UCI_ARM;
+}
+function armadilha(J) {
+  if (J.ini && J.ini.split(' ')[0] !== X.START.split(' ')[0]) return null;
+  const ls = J.lances || [], eu = J.cor;
+  let melhor = null;
+  for (const { a, u } of linhasArm()) {
+    let k = 0; while (k < u.length && k < ls.length && ls[k] === u[k]) k++;
+    let r = null;
+    if (k > a.erro) r = eu === a.vitima ? 'caiu' : ls[a.erro + 1] === u[a.erro + 1] ? 'castigou' : 'passou';
+    else if (k === a.erro && ls.length > a.erro && eu === a.vitima) r = 'escapou';
+    if (r && (!melhor || k > melhor.k)) melhor = { a, tipo: r, k };
+  }
+  return melhor;
+}
+function cartaoArm(ar) {
+  if (!ar) return '';
+  const n = K.esc(ar.a.nome), t = {
+    caiu: ['⚠️', 'Você caiu numa armadilha conhecida', `É o <b>${n}</b>. ${K.esc(ar.a.defesa)}`],
+    escapou: ['🛡️', 'Você escapou de uma armadilha', `A partida entrou no <b>${n}</b> e você não caiu. Boa!`],
+    castigou: ['🎯', 'O adversário caiu e você castigou', `Foi o <b>${n}</b>, e você achou o golpe.`],
+    passou: ['🎯', 'O adversário caiu numa armadilha', `Era o <b>${n}</b>, mas o golpe passou. ${K.esc(ar.a.ideia)}`],
+  }[ar.tipo];
+  return `<section class="card arm-aviso ${ar.tipo}" style="gap:8px"><div class="linha" style="gap:10px"><span style="font-size:1.5rem">${t[0]}</span><b class="cresce">${t[1]}</b></div><span style="font-size:.9rem">${t[2]}</span>${ar.tipo === 'castigou' || ar.tipo === 'escapou' ? '' : '<button class="btn larg" id="rv-arm">Treinar esta armadilha</button>'}</section>`;
+}
 function resumo(main, J, L, novos) {
+  const ar = armadilha(J);
   const eu = J.cor, ele = eu === 'w' ? 'b' : 'w';
   const ce = contar(L, eu), cl = contar(L, ele), pf = porFase(L, eu), mom = momentos(L);
   const nomeEle = J.origem ? J.origem.adversario || 'Adversário' : 'Computador' + (J.nivel ? ' ' + J.nivel : '');
@@ -3559,8 +3592,9 @@ function resumo(main, J, L, novos) {
       <span class="muted" style="font-size:.78rem">Branco = vantagem das brancas. Pontos = lances marcantes. Toque no gráfico para ir ao lance.</span></section>
     <section class="card rev-tabela">${ORDEM.filter(k => ce[k] || cl[k]).map(k => `<div class="linha"><span class="num rv-n">${ce[k]}</span>${selo(k, 22)}<span class="cresce">${CLS[k].n}</span><span class="num rv-n muted">${cl[k]}</span></div>`).join('')}<span class="muted" style="font-size:.78rem">À esquerda, você; à direita, o adversário.</span></section>
     <section class="numeros"><div class="numero">${fase('abertura')}<span>abertura</span></div><div class="numero">${fase('meio')}<span>meio-jogo</span></div><div class="numero">${fase('final')}<span>final</span></div></section>
+    ${cartaoArm(ar)}
     <button class="btn pri grande larg" id="rv-ir">Revisar lance a lance</button>
-    ${meusErros.length ? `<button class="btn larg" id="rv-refazer">Tentar de novo seus ${meusErros.length} erro${meusErros.length > 1 ? 's' : ''}</button>` : ''}
+    ${meusErros.length ? `<button class="btn larg" id="rv-refazer">${meusErros.length > 1 ? `Tentar de novo seus ${meusErros.length} erros` : "Tentar de novo seu erro"}</button>` : ''}
     ${mom.length ? `<section class="secao"><header><h2>Momentos-chave</h2></header>${mom.map(p => `<button class="card click" data-ply="${p.i}"><div class="linha" style="gap:10px">${selo(p.cls, 26)}<div class="cresce"><b>${p.num}${p.lado === 'w' ? '.' : '…'} ${K.esc(K.pt(p.san))}</b> <span class="muted">${p.lado === eu ? 'você' : 'adversário'}</span><br><span class="muted" style="font-size:.85rem">${CLS[p.cls].n}${p.bestSan ? ' · melhor era ' + K.esc(K.pt(p.bestSan)) : ''}</span></div></div></button>`).join('')}</section>` : ''}
     <p class="muted" style="font-size:.82rem">${novos ? `${novos} posição${novos > 1 ? 'ões viraram' : ' virou'} exercício na <b>Trilha de recuperação</b> (volta amanhã). ` : ''}Motor simples (3 lances de profundidade): use os números como estimativa.</p>
     ${J.depois ? '<button class="btn larg" id="an-depois">Começar a partida nova</button>' : ''}`;
@@ -3570,6 +3604,7 @@ function resumo(main, J, L, novos) {
   const g = main.querySelector('#rv-graf'); g.onclick = e => { const r = g.getBoundingClientRect(); passo(main, J, L, Math.round((e.clientX - r.left) / r.width * (L.length - 1))); };
   const rf = main.querySelector('#rv-refazer'); if (rf) rf.onclick = () => refazer(main, J, L, meusErros, 0);
   const dp = main.querySelector('#an-depois'); if (dp) dp.onclick = J.depois;
+  const am = main.querySelector('#rv-arm'); if (am) am.onclick = () => K.armadilhas().abrir(ar.a);
 }
 /* começa no primeiro lance seu fora da teoria */
 function primeiro(L, eu) { const p = L.find(x => x.cls && !x.livro); return p ? p.i + 1 : 1; }
@@ -3680,7 +3715,7 @@ function refazer(main, J, L, erros, i) {
   prox.onclick = () => { obs.disconnect(); refazer(main, J, L, erros, i + 1); };
   fb.appendChild(prox); obs.observe(fb, { childList: true });
 }
-return { analisar, _t: { analisarLances, precisao, contar, porFase, momentos, wp, precLance, sacrificio, CLS } };
+return { analisar, _t: { armadilha, analisarLances, precisao, contar, porFase, momentos, wp, precLance, sacrificio, CLS } };
 };
 if (typeof module !== 'undefined') module.exports = raiz.RevisaoMod;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -3946,7 +3981,7 @@ function abrir(a) {
   K.tela(a.nome, main => {
     const r = est(a.id), quem = a.vitima === 'w' ? 'brancas' : 'pretas', arma = a.vitima === 'w' ? 'pretas' : 'brancas';
     main.innerHTML = `<section class="card" style="gap:8px"><b>A ideia</b><span>${K.esc(a.ideia)}</span></section>
-      <button class="btn acao larg" id="ar-cair"><span class="ico" style="background:var(--surface-3);font-size:1.2rem">🪤</span><span class="cresce">Caia e escape<span class="sub">Você joga de ${quem}. Veja o castigo e depois ache o lance seguro.${r.evitou ? ' ✓' : ''}</span></span></button>
+      <button class="btn acao larg" id="ar-cair"><span class="ico" style="background:var(--surface-3);font-size:1.2rem">⚠️</span><span class="cresce">Caia e escape<span class="sub">Você joga de ${quem}. Veja o castigo e depois ache o lance seguro.${r.evitou ? ' ✓' : ''}</span></span></button>
       <button class="btn acao larg" id="ar-armar"><span class="ico" style="background:var(--surface-3);font-size:1.2rem">🎯</span><span class="cresce">Arme e castigue<span class="sub">Você joga de ${arma}. O computador cai; ache o golpe.${r.armou ? ' ✓' : ''}</span></span></button>`;
     main.querySelector('#ar-cair').onclick = () => cair(a);
     main.querySelector('#ar-armar').onclick = () => armar(a);
@@ -4912,7 +4947,7 @@ function telaTrilha() {
     main.innerHTML = `<div class="seg" id="ap-modo"><button data-j="1" aria-pressed="false">Jornada</button><button aria-pressed="true">Biblioteca</button></div>
       <div class="grade2">
         <button class="card click" id="ir-abert"><span class="selo" style="width:40px;height:40px;background:rgba(122,79,154,.25);color:#C9A6E6">${ICON.livro}</span><h3>Aberturas</h3><span class="muted" style="font-size:.8rem">${nva ? `${nva} linha${nva > 1 ? 's' : ''} para revisar` : '9 aberturas com notas'}</span></button>
-        <button class="card click" id="ir-armad"><span class="selo" style="width:40px;height:40px;background:rgba(194,65,58,.22);font-size:1.3rem">🪤</span><h3>Armadilhas</h3><span class="muted" style="font-size:.8rem">${Object.keys(S.armad || {}).length ? `${Object.values(S.armad).filter(r => r.evitou && r.armou).length} de ${Armadilhas.LISTA.length} dominadas` : `${Armadilhas.LISTA.length} armadilhas de abertura`}</span></button>
+        <button class="card click" id="ir-armad"><span class="selo" style="width:40px;height:40px;background:rgba(194,65,58,.22);font-size:1.3rem">⚠️</span><h3>Armadilhas</h3><span class="muted" style="font-size:.8rem">${Object.keys(S.armad || {}).length ? `${Object.values(S.armad).filter(r => r.evitou && r.armou).length} de ${Armadilhas.LISTA.length} dominadas` : `${Armadilhas.LISTA.length} armadilhas de abertura`}</span></button>
         <button class="card click" id="ir-finais"><span class="selo casa-ico" style="width:40px;height:40px">${pecaSvg('b', 'k')}</span><h3>Finais</h3><span class="muted" style="font-size:.8rem">${fin} de ${C.FINAIS.length} vencidos</span></button>
         <button class="card click" id="ir-mestres"><span class="selo casa-ico" style="width:40px;height:40px">${pecaSvg('w', 'q')}</span><h3>Partidas de mestres</h3><span class="muted" style="font-size:.8rem">Adivinhe o lance de Morphy, Anderssen e outros: ${C.MESTRES.length} partidas</span></button>
       </div>
@@ -6250,7 +6285,7 @@ const Estudo = window.EstudoMod({
   treinoAdaptativo: () => treinoAdaptativo(), treinoTema: t => treinoTema(t), abrirLicao: id => abrirLicao(id),
   telaAberturas: () => telaAberturas(), telaFinais: () => telaFinais(),
 });
-const Revisao = window.RevisaoMod({ X, C, Motor, Tabuleiro, tela, esc, pt, S: () => S, salvar, hoje, emDias, explicar, botaoExplicar, faseDe, relatar, som, somLance, pecaSvg, setAba: k => { abaAtual = k; }, irAba });
+const Revisao = window.RevisaoMod({ X, C, Motor, Tabuleiro, tela, esc, pt, S: () => S, salvar, hoje, emDias, explicar, botaoExplicar, faseDe, relatar, som, somLance, pecaSvg, setAba: k => { abaAtual = k; }, irAba, armadilhas: () => Armadilhas });
 const Armadilhas = window.ArmadilhasMod({ X, Tabuleiro, Motor, tela, irAba, esc, pt, som, somLance, salvar, ganhaXP, S: () => S, setAba: k => { abaAtual = k; } });
 const Trilha = window.TrilhaMod({ S: () => S, hoje, emDias, salvar, esc, tela, irAba, sessaoPuzzles: (t, o) => sessaoPuzzles(t, o) });
 Trilha.preparar();
