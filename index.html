@@ -527,6 +527,8 @@ nav.abas button[aria-current="page"]::before { content: ""; position: absolute; 
 .ed-semana span i { font-style: normal; font-size: 1.05rem; }
 .ed-semana span.feito { opacity: .9; }
 .ed-semana span.feito i { color: #2C8A4B; font-weight: 700; }
+.ed-tempo { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.ed-tempo .seg button { min-width: 0; padding-left: 8px; padding-right: 8px; }
 .ed-ciclo { display: flex; flex-direction: column; gap: 6px; padding-top: 4px; border-top: 1px solid var(--line, rgba(255,255,255,.1)); }
 .pil-esc { display: flex; flex-wrap: wrap; gap: 6px; }
 .pil-esc .btn[aria-pressed="true"] { outline: 2px solid var(--accent); background: rgba(255,255,255,.12); }
@@ -4504,7 +4506,22 @@ function checkin(id, sem) {
   c.prio = id; c.semana = sem;
   const k = ORDEM.indexOf(id); if (k >= 0) c.k = k;
 }
-return { ORDEM, NOME, ICO, GRUPO, st, ciclo, atual, concluir, feitosNoCiclo, planilha, sugerir, checkin };
+/* tempo do dia: com B minutos, entram as tarefas na ordem de importância enquanto o MÍNIMO de cada uma couber;
+   o que sobrar vai alongando as escolhidas (na mesma ordem) até o tamanho normal delas. B = 0: sem limite. */
+function repartir(ids, base, minimo, ordem, B) {
+  const alloc = {};
+  if (!B) { ids.forEach(id => { alloc[id] = base[id]; }); return { alloc, fora: [], total: ids.reduce((a, id) => a + base[id], 0) }; }
+  let usado = 0; const esc = [];
+  for (const id of ordem) {
+    if (!ids.includes(id)) continue;
+    const m = Math.min(minimo[id], base[id]);
+    if (usado + m <= B || !esc.length) { esc.push(id); alloc[id] = m; usado += m; }
+  }
+  let sobra = B - usado;
+  for (const id of esc) { const extra = Math.max(0, Math.min(base[id] - alloc[id], sobra)); alloc[id] += extra; sobra -= extra; }
+  return { alloc, fora: ids.filter(id => !(id in alloc)), total: esc.reduce((a, id) => a + alloc[id], 0) };
+}
+return { repartir, ORDEM, NOME, ICO, GRUPO, st, ciclo, atual, concluir, feitosNoCiclo, planilha, sugerir, checkin };
 };
 if (typeof module !== 'undefined') module.exports = raiz.PilaresMod;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -5429,8 +5446,18 @@ function telaInicio() {
       if (PZ.length) { d.ed = ed; salvar(); } // só fixa depois que os puzzles carregaram (senão as revisões saem contadas pela metade)
     }
     const fr = ed.fraco, pk = ed.pk;
-    const metaPuz = ed.p0 + 10 + (ed.ids.includes('rev') ? ed.nv0 : 0);
-    const puzHoje = () => Math.max(0, Math.min(10, (d.puz || 0) - metaPuz + 10));
+    /* tempo disponível hoje (escolhido no painel; vale o último usado) e quanto cada tarefa ganha dele */
+    const TEMPOS = [10, 20, 30, 45, 60, 0];
+    const tempo = d.tempo != null ? d.tempo : (S.cfg.tempo != null ? S.cfg.tempo : 30);
+    const BASE = { rev: Math.max(3, Math.min(15, Math.ceil((ed.nv0 + ed.nva0) * .7))), pilar: pk === 'estrategia' || pk === 'final' ? 15 : 10, tat: 10, jor: 10, part: 15, ana: 5, check: 3 };
+    const MINIMO = { rev: 3, pilar: 5, tat: 5, jor: 5, part: 15, ana: 3, check: 3 };
+    const IMPORTA = ['pilar', 'tat', 'part', 'check', 'rev', 'ana', 'jor'];
+    const rep = Pilares.repartir(ed.ids, BASE, MINIMO, IMPORTA, tempo);
+    const nTat = Math.max(3, rep.alloc.tat || 10); // ~1 puzzle por minuto
+    const revCap = rep.alloc.rev ? Math.max(1, Math.round(rep.alloc.rev / .7)) : 0, revTot = ed.nv0 + ed.nva0;
+    const revFeitas = () => Math.max(0, revTot - nv);
+    const metaPuz = ed.p0 + nTat + (rep.alloc.rev ? Math.min(ed.nv0, revCap) : 0);
+    const puzHoje = () => Math.max(0, Math.min(nTat, (d.puz || 0) - metaPuz + nTat));
     const lic = id => ({ t: 'Lição: ' + ((TODAS().find(l => l.id === id) || {}).titulo || id), s: 'Lição curta com exercícios', ir: () => abrirLicao(id), feito: () => !!S.licoes[id] });
     const falta = ids => ids.find(id => !S.licoes[id] && TODAS().some(l => l.id === id));
     const fin = C.FINAIS.filter(f => S.finais[f.id] && S.finais[f.id].ok).length;
@@ -5455,7 +5482,7 @@ function telaInicio() {
           return { t: 'Aprender uma linha de abertura', s: 'Repertório com notas', ir: telaAberturas, feito: () => fz.abertura };
         case 'tatica':
           if ((l = falta(['indefesa', 'garfo', 'cravada', 'espeto', 'descoberto', 'corredor', 'beijo', 'escada', 'pastor', 'mate2']))) return lic(l);
-          return fr ? { t: 'Estudar o tema: ' + (C.TEMAS[fr.t] || fr.t), s: `${puzHoje()} de 10 puzzles · ${fr.pct}% de acerto até agora`, ir: () => treinoTema(fr.t), feito: () => (d.puz || 0) >= metaPuz }
+          return fr ? { t: 'Estudar o tema: ' + (C.TEMAS[fr.t] || fr.t), s: `${puzHoje()} de ${nTat} puzzles · ${fr.pct}% de acerto até agora`, ir: () => treinoTema(fr.t), feito: () => (d.puz || 0) >= metaPuz }
             : { t: 'Treino misturado', s: 'Dez temas, sem saber qual', ir: () => Misto.iniciar(), feito: () => (d.puz || 0) >= metaPuz };
         case 'estrategia':
           if ((l = falta(['pensar', 'meiojogo']))) return lic(l);
@@ -5471,14 +5498,14 @@ function telaInicio() {
     }
     const cp = conteudo(pk);
     const BLOCOS = {
-      rev: { etapa: 'Aquecer', ico: '🔁', t: `Revisões (${nv || 'em dia'})`, s: nt ? `Inclui ${nt} ${nt > 1 ? 'posições' : 'posição'} dos seus erros (Trilha)` : 'Puzzles errados e linhas de abertura no dia certo', min: Math.max(3, Math.min(15, Math.ceil((ed.nv0 + ed.nva0) * .7))),
-        pq: 'Revisar no dia em que ia esquecer fixa o padrão com o menor esforço. É o começo mais barato do dia.', feito: () => nv === 0,
+      rev: { etapa: 'Aquecer', ico: '🔁', t: revCap && revCap < revTot ? `Revisões (${Math.min(revFeitas(), revCap)} de ${revCap} hoje)` : `Revisões (${nv || 'em dia'})`, s: nt ? `Inclui ${nt} ${nt > 1 ? 'posições' : 'posição'} dos seus erros (Trilha)` : 'Puzzles errados e linhas de abertura no dia certo', min: Math.max(3, Math.min(15, Math.ceil((ed.nv0 + ed.nva0) * .7))),
+        pq: 'Revisar no dia em que ia esquecer fixa o padrão com o menor esforço. É o começo mais barato do dia.' + (revCap && revCap < revTot ? ` Com o tempo de hoje, faça ${revCap}; as outras voltam amanhã.` : ''), feito: () => nv === 0 || (revCap > 0 && revFeitas() >= revCap),
         ir: () => nt ? Trilha.treinar(null, telaInicio) : vencidos().length ? revisaoPuzzles() : nva ? revisarAberturas() : irAba('taticas') },
       pilar: Object.assign({ etapa: `Pilar ${Pilares.NOME[pk]}${cic.prio === pk ? ' ⭐' : ''}`, ico: Pilares.ICO[pk], min: pk === 'estrategia' || pk === 'final' ? 15 : 10, pq: PQ[pk] + (cic.prio === pk ? ' É o seu pilar prioritário da semana.' : '') }, cp),
       tat: fr
-        ? { etapa: 'Tática diária', ico: '🧩', t: 'Tema fraco: ' + (C.TEMAS[fr.t] || fr.t), s: `${puzHoje()} de 10 puzzles hoje`, min: 10,
+        ? { etapa: 'Tática diária', ico: '🧩', t: 'Tema fraco: ' + (C.TEMAS[fr.t] || fr.t), s: `${puzHoje()} de ${nTat} puzzles hoje`, min: 10,
           pq: `Peres: exercícios de tática todos os dias, o treino diário do seu exército. Seu tema mais fraco está com ${fr.pct}% de acerto em ${fr.n} puzzles.`, feito: () => (d.puz || 0) >= metaPuz, ir: () => treinoTema(fr.t) }
-        : { etapa: 'Tática diária', ico: '🧩', t: 'Puzzles no seu nível', s: `${puzHoje()} de 10 puzzles hoje`, min: 10,
+        : { etapa: 'Tática diária', ico: '🧩', t: 'Puzzles no seu nível', s: `${puzHoje()} de ${nTat} puzzles hoje`, min: 10,
           pq: `Peres: exercícios de tática todos os dias, o treino diário do seu exército. Puzzles perto do seu rating (${S.rating}), misturando temas.`, feito: () => (d.puz || 0) >= metaPuz, ir: () => treinoAdaptativo() },
       jor: pj ? { etapa: 'Jornada', ico: '🧭', t: pj.info.titulo, s: pj.node.sec.titulo + ' · ' + pj.info.rotulo, min: 10,
         pq: 'O próximo passo do currículo, um livro por vez até o fim, como Peres recomenda.', feito: () => (d.jor || 0) > 0, ir: () => Jornada.abrirNo(pj.node) } : null,
@@ -5490,10 +5517,10 @@ function telaInicio() {
         pq: 'Peres: anote na planilha os pilares estudados, a prática e o rating, e decida qual pilar priorizar.', feito: () => Pilares.st().semana === Resumo.semana(), ir: () => Resumo.tela(telaInicio) },
     };
     /* plano curto (1 ou 2): fica o mais importante; a ordem de execução continua a do dia */
-    const IMPORTA = ['pilar', 'tat', 'part', 'check', 'rev', 'ana', 'jor'];
-    const tam = S.cfg.planoTam || 5;
-    const escolhidos = tam >= 5 ? ed.ids : IMPORTA.filter(id => ed.ids.includes(id)).slice(0, tam);
-    const itens = ed.ids.filter(id => escolhidos.includes(id) && BLOCOS[id]).map(id => BLOCOS[id]);
+    /* entram as que couberam no tempo (com o tempo que ganharam) e as que já foram feitas hoje */
+    Object.keys(rep.alloc).forEach(id => { if (BLOCOS[id]) BLOCOS[id].min = rep.alloc[id]; });
+    const itens = ed.ids.filter(id => BLOCOS[id] && (id in rep.alloc || BLOCOS[id].feito())).map(id => BLOCOS[id]);
+    const fora = rep.fora.filter(id => BLOCOS[id] && !BLOCOS[id].feito()).map(id => BLOCOS[id].etapa.replace(/ ⭐$/, ''));
     const desenhar = () => {
       const pd = puzzleDoDia();
       const cl = classe(S.rating);
@@ -5518,7 +5545,7 @@ function telaInicio() {
         <div class="ed-ciclo"><div class="linha"><b class="cresce" style="font-size:.85rem">Método dos 6 Pilares · ciclo ${cic.n}</b><span class="muted" style="font-size:.75rem">1 pilar por dia de treino</span></div>
           <div class="ed-semana" aria-label="Pilares do ciclo">${cicloV.map(p => { const f = feitosC.includes(p) || (p === pk && hojeFeito); return `<span class="${p === pk ? 'hoje' : ''} ${f ? 'feito' : ''}" title="${esc(Pilares.NOME[p])}${cic.prio === p ? ' (prioridade)' : ''}"><i>${f && p !== pk ? '✓' : Pilares.ICO[p]}</i>${esc(Pilares.NOME[p].split('/')[0])}${cic.prio === p ? '⭐' : ''}</span>`; }).join('')}</div>
           <span class="muted" style="font-size:.75rem">Dia sem treino não pula pilar: o ciclo espera por você.</span></div>
-        <div class="linha" style="justify-content:center;gap:8px;flex-wrap:wrap"><span class="muted" style="font-size:.8rem">Tamanho do plano:</span><div class="seg seg-mini" id="plano-mini">${[[1, '1'], [2, '2'], [5, 'Completo']].map(([v, n]) => `<button data-pt="${v}" aria-pressed="${(S.cfg.planoTam || 5) === v}" aria-label="${v === 5 ? 'Plano completo' : v + (v === 1 ? ' tarefa' : ' tarefas')}">${n}</button>`).join('')}</div></div>
+        <div class="ed-tempo"><span class="muted" style="font-size:.8rem">⏱️ Quanto tempo você tem hoje?</span><div class="seg seg-mini" id="plano-tempo">${TEMPOS.map(v => `<button data-tp="${v}" aria-pressed="${tempo === v}" aria-label="${v ? v + ' minutos' : 'Sem limite de tempo'}">${v ? v + '′' : 'Livre'}</button>`).join('')}</div>${fora.length ? `<span class="muted" style="font-size:.75rem">Ficou de fora hoje: ${esc(fora.join(', '))}.</span>` : ''}</div>
       </section>
       ${Natal.cartao()}
       ${Resumo.cartao()}
@@ -5528,7 +5555,7 @@ function telaInicio() {
       $$('.ed-item', main).forEach(b => b.onclick = () => itens[+b.dataset.k].ir());
       const ct = $('#continuar', main); if (ct) ct.onclick = () => prox1.ir();
       const nt = $('#ir-natal', main); if (nt) nt.onclick = () => Natal.tela(telaInicio);
-      $$('#plano-mini [data-pt]', main).forEach(b => b.onclick = () => { S.cfg.planoTam = +b.dataset.pt; salvar(); telaInicio(); });
+      $$('#plano-tempo [data-tp]', main).forEach(b => b.onclick = () => { d.tempo = S.cfg.tempo = +b.dataset.tp; salvar(); telaInicio(); });
       $('#jogar-tile', main).onclick = () => irAba('jogar');
       const cp = $('#cont-part', main); if (cp) cp.onclick = partida;
       const rs = $('#ir-resumo', main); if (rs) rs.onclick = () => Resumo.tela(telaInicio);
@@ -6812,8 +6839,8 @@ function telaAjustes(rolagem) {
           <div class="pilha" style="gap:6px"><span class="muted" style="font-size:.85rem">Na partida pensada, quais checagens fazer:</span>${segModoPensada(S.cfg.pensadaModo)}</div></section>`, 'c-part')}
       ${secao('Treino', ICON.taticas, `<section class="card"><b>Meta diária de XP</b><span class="muted" style="font-size:.85rem">Quanto você quer treinar por dia. Uma lição vale cerca de 30 XP; um puzzle, 10.</span>
           <div class="seg" id="meta">${[[20, 'Leve · 20'], [50, 'Regular · 50'], [100, 'Sério · 100'], [150, 'Intenso · 150']].map(([v, n]) => `<button data-m="${v}" aria-pressed="${(S.cfg.metaXP || 50) === v}">${n}</button>`).join('')}</div></section>
-        <section class="card"><b>Tamanho do plano do dia</b><span class="muted" style="font-size:.85rem">Quantas tarefas aparecem no plano da tela inicial.</span>
-          <div class="seg seg-cfg" id="plano-tam">${[[1, '1 tarefa'], [2, '2 tarefas'], [5, 'Completo (5)']].map(([v, n]) => `<button data-pt="${v}" aria-pressed="${(S.cfg.planoTam || 5) === v}">${n}</button>`).join('')}</div></section>
+        <section class="card"><b>Tempo padrão do estudo do dia</b><span class="muted" style="font-size:.85rem">Quanto tempo o plano da tela inicial ocupa. Dá para trocar a cada dia no próprio painel.</span>
+          <div class="seg seg-cfg" id="plano-tam">${[10, 20, 30, 45, 60, 0].map(v => `<button data-tp="${v}" aria-pressed="${(S.cfg.tempo != null ? S.cfg.tempo : 30) === v}">${v ? v + ' min' : 'Livre'}</button>`).join('')}</div></section>
         <section class="card"><b>Regras nas lições</b><span class="muted" style="font-size:.85rem">Quando um texto tem várias regras, quantas mostrar de cada vez.</span>
           <div class="seg seg-cfg" id="regras-cfg">${[[1, '1 por vez'], [2, '2 por vez'], ['todas', 'Todas']].map(([v, n]) => `<button data-rg="${v}" aria-pressed="${String(S.cfg.regras === 2 || S.cfg.regras === 'todas' ? S.cfg.regras : 1) === String(v)}">${n}</button>`).join('')}</div></section>
         <section class="card"><b>Certeza antes da resposta</b><span class="muted" style="font-size:.85rem">Depois do primeiro lance de um puzzle, marque certo, em dúvida ou chute antes de ver o resultado. O rating não muda.</span>${seg('certeza-q', 'ct', [['nunca', 'Nunca'], ['asvezes', 'Às vezes'], ['sempre', 'Sempre']], S.cfg.certeza || 'asvezes')}</section><section class="card"><b>Diga por quê</b><span class="muted" style="font-size:.85rem">Depois de acertar um puzzle de primeira, escolha entre três motivos. Só em puzzles com um motivo claro.</span>${seg('porque-q', 'pq', [['nunca', 'Nunca'], ['asvezes', 'Às vezes'], ['sempre', 'Sempre']], S.cfg.porque || 'asvezes')}</section><section class="card">${sw('refutePuzzle', 'Refute seu lance nos puzzles', 'No primeiro lance, você joga a resposta do adversário antes de confirmar. Não aparece no Relâmpago nem no Pica-pau.')}</section><section class="card">${sw('anotarErros', 'Anotar minha visão nos erros', 'Mostra o botão "Anotar minha visão" ao lado de "Explicar melhor". As notas ficam no Diário (Perfil).')}</section>`, 'c-tr')}
@@ -6844,7 +6871,7 @@ function telaAjustes(rolagem) {
     $$('#certeza-q [data-ct]', main).forEach(b => b.onclick = () => { S.cfg.certeza = b.dataset.ct; salvar(); $$('#certeza-q button', main).forEach(x => x.setAttribute('aria-pressed', x === b)); });
     $$('#porque-q [data-pq]', main).forEach(b => b.onclick = () => { S.cfg.porque = b.dataset.pq; salvar(); $$('#porque-q button', main).forEach(x => x.setAttribute('aria-pressed', x === b)); });
     $$('#refute-q [data-rq]', main).forEach(b => b.onclick = () => { S.cfg.refuteQuando = b.dataset.rq; salvar(); $$('#refute-q button', main).forEach(x => x.setAttribute('aria-pressed', x === b)); });
-    $$('#plano-tam [data-pt]', main).forEach(b => b.onclick = () => { S.cfg.planoTam = +b.dataset.pt; salvar(); $$('#plano-tam button', main).forEach(x => x.setAttribute('aria-pressed', x === b)); });
+    $$('#plano-tam [data-tp]', main).forEach(b => b.onclick = () => { S.cfg.tempo = +b.dataset.tp; salvar(); $$('#plano-tam button', main).forEach(x => x.setAttribute('aria-pressed', x === b)); });
     $$('#regras-cfg [data-rg]', main).forEach(b => b.onclick = () => { S.cfg.regras = b.dataset.rg === 'todas' ? 'todas' : +b.dataset.rg; salvar(); $$('#regras-cfg button', main).forEach(x => x.setAttribute('aria-pressed', x === b)); });
     $('#cfg-padrao', main).onclick = () => { Object.assign(S.cfg, { tema: 'clube', tabuleiro: 'verde', pecas: 'classico', fonte: 'm', tabGrande: false, menosMov: false }); salvar(); aplicarTabuleiro(); redesenhar(); };
     $('#ir-exp', main).onclick = () => Exportar.telaExportar(() => telaAjustes());
