@@ -14,7 +14,7 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&family=JetBrains+Mono:wght@500;700&family=Archivo+Black&family=Permanent+Marker&family=IM+Fell+English:ital@0;1&family=EB+Garamond:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&family=JetBrains+Mono:wght@500;700&family=Archivo+Black&family=Permanent+Marker&family=Mountains+of+Christmas:wght@700&family=IM+Fell+English:ital@0;1&family=EB+Garamond:wght@400;500;600;700;800&display=swap">
 <style>
 /* Layout: app de uma tela — cabeçalho, conteúdo rolável, abas embaixo; o tabuleiro manda na largura.
    Quatro temas trocam só as variáveis abaixo (+ alguns enfeites próprios no fim do arquivo):
@@ -93,6 +93,7 @@
 :root[data-tab="marrom"] { --sq-light: #EDD6B0; --sq-dark: #B88762; --coord-l: #7A5233; }
 :root[data-tab="poster"] { --sq-light: #F6EBD3; --sq-dark: #2E3560; --coord-l: #2E3560; --coord-d: #F6EBD3; }
 :root[data-tab="rabisco"] { --sq-light: #FFFFFF; --sq-dark: #161616; --coord-l: #161616; --coord-d: #FFFFFF; --coord-sombra: none; }
+:root[data-tab="natal"] { --sq-light: #F6EEDC; --sq-dark: #3F7D56; --coord-l: #3F7D56; --coord-d: #F6EEDC; }
 :root[data-tab="caderno"] { --sq-light: #F1E8D2; --sq-dark: #C2A97E; --coord-l: #5E4728; --coord-d: #2A2216; --coord-sombra: none; }
 
 /* ---------- Tema Pôster: laranja e vermelho sobre azul-marinho ---------- */
@@ -141,6 +142,29 @@
   --sq-sel: rgba(226, 87, 46, .45); --sq-last: rgba(226, 87, 46, .3);
   --font-display: 'Permanent Marker', 'Comic Sans MS', 'Segoe Print', cursive; --peso-titulo: 400;
   color-scheme: light;
+}
+/* ---------- Tema Natal: pinheiro, veludo vermelho, dourado e neve ---------- */
+:root[data-tema="natal"] {
+  --bg: #0E2A20;
+  --body-bg: radial-gradient(70% 45% at 50% -5%, rgba(232, 184, 74, .22), transparent 70%) fixed, radial-gradient(60% 40% at 110% 105%, rgba(184, 35, 47, .25), transparent 70%) fixed, #0E2A20;
+  --surface: #163A2C; --surface-2: #1F4B39; --surface-3: #2E6450;
+  --ink: #FFF6E6; --strong: #FFFFFF; --muted: #B9CDBF; --line: #24503E;
+  --accent: #E8B84A; --accent-soft: rgba(232, 184, 74, .18);
+  --btn: #B8232F; --btn-press: #6E1219; --btn-ink: #FFFFFF; --press: #08190F;
+  --gold: #F2C55C; --gold-soft: rgba(242, 197, 92, .17);
+  --good: #7FD68E; --good-soft: rgba(127, 214, 142, .16); --bad: #FF7A6B; --bad-soft: rgba(255, 122, 107, .17);
+  --topbar: rgba(6, 20, 14, .55); --nav-bg: #0A2018; --nav-line: #05130D; --nav-ink: #93AE9E;
+  --card-border: rgba(255, 255, 255, .05); --card-shadow: 0 4px 0 #07170F;
+  --click-bg: #1A4232; --click-hover: #20503C; --painel-bg: rgba(22, 58, 44, .95);
+  --continuar-bg: linear-gradient(160deg, #5A1A22 0%, #3A1418 55%, #163A2C 100%);
+  --sunken: #0A2018; --sunken-soft: rgba(0, 0, 0, .28); --trilho: rgba(255, 246, 230, .16); --ponto-borda: rgba(255, 246, 230, .3);
+  --sel-bg: #4A2A2C; --unid-head: rgba(0, 0, 0, .18);
+  --aviso-ok: #1F4A33; --aviso-mal: #55242A; --aviso-ouro: #4A3D22; --opcao-certa: #2B5E3A; --opcao-errada: #7A2228;
+  --rosto: #B8232F; --rosto-ok: #2F7A3A; --rosto-mal: #8F1E1E;
+  --seta-g: #4FD07A; --seta-r: #FF4B4B; --seta-a: #FFD24A; --seta-b: #8FC3FF;
+  --sq-sel: rgba(232, 184, 74, .55); --sq-last: rgba(232, 184, 74, .38);
+  --font-display: 'Mountains of Christmas', Georgia, serif; --peso-titulo: 700;
+  --r: 14px;
 }
 /* ---------- Tema Caderno: esboço sépia em pergaminho ---------- */
 :root[data-tema="caderno"] {
@@ -670,6 +694,31 @@ textarea.campo { font: 500 .85rem/1.45 var(--font-mono); resize: vertical; }
 
 @media (prefers-reduced-motion: reduce) { .shake, .pop, .selo-festa, .no.atual, .bau-aberto { animation: none; } .festa { display: none; } .progresso > i, .interruptor::after, .btn { transition: none; } }
 @media (min-width: 560px) { .temas { grid-template-columns: repeat(3, minmax(0, 1fr)); } .niveis { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+
+/* ---------- Enfeites do tema Natal ---------- */
+:root[data-tema="natal"] .marca-app { position: relative; }
+:root[data-tema="natal"] .marca-app::before { content: ""; position: absolute; left: -8px; top: -12px; width: 28px; height: 22px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 32'%3E%3Cpath d='M4 24 C9 11 19 3 32 6 C30 12 31 17 33 23 Z' fill='%23C8202C'/%3E%3Crect x='1' y='21' width='33' height='9' rx='4.5' fill='%23FFF6E6'/%3E%3Ccircle cx='33' cy='6' r='5' fill='%23FFF6E6'/%3E%3C/svg%3E") center / contain no-repeat; transform: rotate(-22deg); pointer-events: none; z-index: 1; }
+:root[data-tema="natal"] .marca-app svg rect { fill: #B8232F; }
+:root[data-tema="natal"] .marca-app span em { color: #F2C55C; }
+:root[data-tema="natal"] .eyebrow { color: #F2C55C; }
+:root[data-tema="natal"] h1, :root[data-tema="natal"] h2 { letter-spacing: .01em; }
+:root[data-tema="natal"] .painel.continuar { position: relative; overflow: hidden; padding-top: 30px; border-color: rgba(242, 197, 92, .25); }
+:root[data-tema="natal"] .painel.continuar::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 20px; pointer-events: none;
+  background: radial-gradient(circle at 12px 11px, #FF4B4B 0 4.5px, rgba(255, 75, 75, .35) 5px, transparent 9px) 0 0 / 72px 20px repeat-x,
+    radial-gradient(circle at 36px 13px, #FFD24A 0 4.5px, rgba(255, 210, 74, .35) 5px, transparent 9px) 0 0 / 72px 20px repeat-x,
+    radial-gradient(circle at 60px 11px, #58D07A 0 4.5px, rgba(88, 208, 122, .35) 5px, transparent 9px) 0 0 / 72px 20px repeat-x,
+    linear-gradient(#1b120c, #1b120c) 0 6px / 100% 2px no-repeat; }
+:root[data-tema="natal"] .painel.continuar::before { animation: pisca 2.4s steps(2) infinite; }
+@keyframes pisca { 50% { filter: brightness(.65) saturate(.8); } }
+:root[data-tema="natal"] .board { border-radius: 6px; box-shadow: 0 0 0 4px #F2C55C, 0 0 0 9px #B8232F, 0 10px 24px rgba(0, 0, 0, .5); }
+:root[data-tema="natal"] .btn.pri { box-shadow: 0 4px 0 #6E1219; }
+/* neve caindo atrás do conteúdo (os cartões ficam por cima) */
+html[data-tema="natal"]::after { content: ""; position: fixed; inset: -220px 0 0 0; z-index: -1; pointer-events: none; opacity: .5;
+  background-image: radial-gradient(2px 2px at 22px 34px, rgba(255,255,255,.9), transparent), radial-gradient(1.6px 1.6px at 88px 120px, rgba(255,255,255,.9), transparent), radial-gradient(2.4px 2.4px at 150px 60px, rgba(255,255,255,.9), transparent), radial-gradient(1.4px 1.4px at 40px 170px, rgba(255,255,255,.9), transparent), radial-gradient(2px 2px at 120px 200px, rgba(255,255,255,.9), transparent), radial-gradient(1.6px 1.6px at 190px 150px, rgba(255,255,255,.9), transparent), radial-gradient(1.2px 1.2px at 70px 90px, rgba(255,255,255,.9), transparent), radial-gradient(1.8px 1.8px at 170px 10px, rgba(255,255,255,.9), transparent);
+  background-size: 220px 220px; animation: neve 16s linear infinite; }
+@keyframes neve { to { transform: translateY(220px); } }
+html[data-tema="natal"][data-movimento="reduzido"]::after, html[data-tema="natal"][data-movimento="reduzido"] .painel.continuar::before { animation: none; }
+@media (prefers-reduced-motion: reduce) { html[data-tema="natal"]::after, html[data-tema="natal"] .painel.continuar::before { animation: none; } }
 
 </style>
 <div id="app"></div>
@@ -4601,8 +4650,20 @@ const TEMAS_VISUAIS = {
   clube: { nome: 'Clube', desc: 'Escuro, verde e confortável', tab: 'verde', pecas: 'classico', amostra: { bg: '#262421', painel: '#302e2b', ink: '#F4F1EC', btn: '#46801E', l: '#EBECD0', d: '#739552', fonte: 'Nunito' } },
   poster: { nome: 'Pôster', desc: 'Laranja e vermelho no azul-marinho', tab: 'poster', pecas: 'pop', amostra: { bg: '#1C2140', painel: '#272D52', ink: '#FFF4E2', btn: '#C2391A', l: '#F6EBD3', d: '#2E3560', fonte: 'Archivo Black' } },
   rabisco: { nome: 'Rabisco', desc: 'Nanquim com setas de giz laranja', tab: 'rabisco', pecas: 'tinta', amostra: { bg: '#F3F0E8', painel: '#FFFFFF', ink: '#141414', btn: '#141414', l: '#FFFFFF', d: '#161616', fonte: 'Permanent Marker' } },
+  natal: { nome: 'Natal', desc: 'Pinheiro, veludo vermelho e neve', tab: 'natal', pecas: 'classico', amostra: { bg: '#0E2A20', painel: '#163A2C', ink: '#FFF6E6', btn: '#B8232F', l: '#F6EEDC', d: '#3F7D56', fonte: 'Mountains of Christmas' } },
   caderno: { nome: 'Caderno', desc: 'Esboço sépia em pergaminho', tab: 'caderno', pecas: 'gravura', amostra: { bg: '#E9E0CA', painel: '#F4EEDE', ink: '#2A2216', btn: '#8E3B23', l: '#F1E8D2', d: '#C2A97E', fonte: 'IM Fell English' } },
 };
+/* Natal: de 1/12 a 6/1 o tema troca sozinho uma vez por temporada (guarda o anterior) e depois de 6/1 volta.
+   Se ele escolher outro tema no meio da temporada, fica o que ele escolheu. */
+function temporadaNatal() {
+  const d = new Date(), m = d.getMonth(), dentro = m === 11 || (m === 0 && d.getDate() <= 6);
+  const ano = m === 0 ? d.getFullYear() - 1 : d.getFullYear();
+  if (dentro && S.cfg.natalAno !== ano) {
+    S.cfg.natalAno = ano;
+    if (S.cfg.tema !== 'natal') { S.cfg.temaAntesNatal = { tema: S.cfg.tema || 'clube', tabuleiro: S.cfg.tabuleiro || 'verde', pecas: S.cfg.pecas || 'classico' }; Object.assign(S.cfg, { tema: 'natal', tabuleiro: 'natal', pecas: 'classico' }); }
+    salvar();
+  } else if (!dentro && S.cfg.tema === 'natal' && S.cfg.temaAntesNatal) { Object.assign(S.cfg, S.cfg.temaAntesNatal); delete S.cfg.temaAntesNatal; salvar(); }
+}
 function aplicarTabuleiro() {
   try {
     const r = document.documentElement;
@@ -6599,7 +6660,7 @@ function telaAjustes(rolagem) {
     const conjNome = (CONJUNTOS.find(c => c[0] === (S.cfg.pecas || 'classico')) || [])[1];
     const PREVIA = 'r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 6 5';
     const secao = (titulo, ico, corpo, id) => `<section class="secao cfg-secao" id="${id}"><header><h2 class="linha" style="gap:8px"><span class="ico-cfg">${ico}</span>${titulo}</h2></header>${corpo}</section>`;
-    const tabs = [['verde', 'Verde'], ['madeira', 'Madeira'], ['marrom', 'Marrom'], ['azul', 'Azul'], ['poster', 'Pôster'], ['rabisco', 'Nanquim'], ['caderno', 'Pergaminho']];
+    const tabs = [['verde', 'Verde'], ['madeira', 'Madeira'], ['marrom', 'Marrom'], ['azul', 'Azul'], ['poster', 'Pôster'], ['rabisco', 'Nanquim'], ['caderno', 'Pergaminho'], ['natal', 'Natal']];
     const atual = S.cfg.pecas || 'classico';
     const temaAt = S.cfg.tema || 'clube';
     const amostraTema = (k, T) => { const a = T.amostra; return `<span class="amostra-tema" style="background:${a.bg}"><span class="t-tab">${[['w', 'k', a.l], ['b', 'q', a.d], ['b', 'n', a.d], ['w', 'p', a.l]].map(([c, t, f]) => `<i style="background:${f}">${pecaSvg(c, t, T.pecas)}</i>`).join('')}</span><span class="t-lado" style="color:${a.ink}"><b style="font-family:'${a.fonte}',sans-serif;font-weight:${a.fonte === 'Nunito' ? 900 : 400}">Aa</b><span style="background:${a.painel}"></span><span style="background:${a.btn}"></span></span></span>`; };
@@ -6690,7 +6751,7 @@ function telaAjustes(rolagem) {
       $('#bk-sim', main).onclick = () => { delete obj.app; delete obj.versao; delete obj.exportado; const d = padrao(); S = Object.assign(d, obj, { cfg: Object.assign(d.cfg, obj.cfg) }); salvar(); aplicarTabuleiro(); telaInicio(); };
     };
     if (rolagem) setTimeout(() => { main.scrollTop = rolagem; }, 0);
-    const CORES = { verde: ['#EBECD0', '#739552'], madeira: ['#F0D9B5', '#B58863'], marrom: ['#EDD6B0', '#B88762'], azul: ['#DEE3E6', '#8CA2AD'], poster: ['#F6EBD3', '#2E3560'], rabisco: ['#FFFFFF', '#161616'], caderno: ['#F1E8D2', '#C2A97E'] };
+    const CORES = { verde: ['#EBECD0', '#739552'], madeira: ['#F0D9B5', '#B58863'], marrom: ['#EDD6B0', '#B88762'], azul: ['#DEE3E6', '#8CA2AD'], poster: ['#F6EBD3', '#2E3560'], rabisco: ['#FFFFFF', '#161616'], caderno: ['#F1E8D2', '#C2A97E'], natal: ['#F6EEDC', '#3F7D56'] };
     $$('[data-tema]', main).forEach(b => b.onclick = () => { const T = TEMAS_VISUAIS[b.dataset.tema]; S.cfg.tema = b.dataset.tema; S.cfg.tabuleiro = T.tab; S.cfg.pecas = T.pecas; salvar(); aplicarTabuleiro(); redesenhar(); });
     $$('[data-amostra]', main).forEach(s => { const [l, d] = CORES[s.dataset.amostra]; s.innerHTML = `<svg viewBox="0 0 4 4" style="width:44px;height:44px;border-radius:5px;display:block"><rect width="4" height="4" fill="${l}"/>${[[1, 0], [3, 0], [0, 1], [2, 1], [1, 2], [3, 2], [0, 3], [2, 3]].map(([x, y]) => `<rect x="${x}" y="${y}" width="1" height="1" fill="${d}"/>`).join('')}</svg>`; });
     $$('[data-t]', main).forEach(b => b.onclick = () => { S.cfg.tabuleiro = b.dataset.t; salvar(); aplicarTabuleiro(); redesenhar(); });
@@ -6751,6 +6812,7 @@ Jornada = window.JornadaMod({
   iniciarPartida, vencidos, abertVencidas, revisaoPuzzles: () => revisaoPuzzles(), revisarAberturas: () => revisarAberturas(),
   treinoTema: t => treinoTema(t), telaBiblioteca: () => telaTrilha(),
 });
+try { temporadaNatal(); } catch (e) { console.error(e); }
 aplicarTabuleiro();
 irAba('inicio');
 })();
