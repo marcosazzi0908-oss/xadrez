@@ -695,6 +695,23 @@ textarea.campo { font: 500 .85rem/1.45 var(--font-mono); resize: vertical; }
 @media (prefers-reduced-motion: reduce) { .shake, .pop, .selo-festa, .no.atual, .bau-aberto { animation: none; } .festa { display: none; } .progresso > i, .interruptor::after, .btn { transition: none; } }
 @media (min-width: 560px) { .temas { grid-template-columns: repeat(3, minmax(0, 1fr)); } .niveis { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 
+/* ---------- Desafio de Natal (vale em qualquer tema) ---------- */
+.natal-card { display: flex; align-items: center; gap: 12px; text-align: left; flex-direction: row; }
+.natal-card .cresce { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.natal-ico { font-size: 2rem; flex: none; }
+.natal-grade { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.presente { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 4px; border-radius: var(--r); border: 1px solid var(--card-border); background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; box-shadow: var(--card-shadow); }
+.presente .pr-ico { font-size: 1.8rem; line-height: 1.2; }
+.presente b { font-size: .95rem; }
+.presente span:last-child { font-size: .72rem; color: var(--muted); }
+.presente.aberto { border-color: var(--accent); background: var(--accent-soft); animation: chama 1.6s ease-in-out infinite; }
+.presente.fechado { opacity: .5; }
+.presente.estrela { border-color: var(--gold); background: var(--gold-soft); }
+.presente.feito { background: var(--sunken); }
+@keyframes chama { 50% { transform: translateY(-3px); } }
+:root[data-movimento="reduzido"] .presente.aberto { animation: none; }
+@media (prefers-reduced-motion: reduce) { .presente.aberto { animation: none; } }
+.natal-toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); z-index: 200; background: var(--surface-3); color: var(--ink); padding: 10px 16px; border-radius: 999px; font-size: .9rem; box-shadow: 0 6px 20px rgba(0, 0, 0, .35); max-width: 90vw; text-align: center; }
 /* ---------- Enfeites do tema Natal ---------- */
 :root[data-tema="natal"] .marca-app { position: relative; }
 :root[data-tema="natal"] .marca-app::before { content: ""; position: absolute; left: -8px; top: -12px; width: 28px; height: 22px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 32'%3E%3Cpath d='M4 24 C9 11 19 3 32 6 C30 12 31 17 33 23 Z' fill='%23C8202C'/%3E%3Crect x='1' y='21' width='33' height='9' rx='4.5' fill='%23FFF6E6'/%3E%3Ccircle cx='33' cy='6' r='5' fill='%23FFF6E6'/%3E%3C/svg%3E") center / contain no-repeat; transform: rotate(-22deg); pointer-events: none; z-index: 1; }
@@ -4492,6 +4509,103 @@ return { ORDEM, NOME, ICO, GRUPO, st, ciclo, atual, concluir, feitosNoCiclo, pla
 if (typeof module !== 'undefined') module.exports = raiz.PilaresMod;
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* Desafio de Natal: 12 presentes, um por dia de 25/12 a 5/1 (os 12 dias de Natal, até a véspera de Reis).
+   Cada presente é um puzzle que abre no seu dia e fica aberto depois (dá para pôr em dia os atrasados).
+   A dificuldade sobe: do rating - 150 no dia 1 até rating + 250 no dia 12.
+   Acertou de primeira = ⭐; errou = ✓ (o presente foi aberto). Os 12 abertos = Estrela de Belém (+200 XP). */
+(function (raiz) {
+raiz.NatalMod = function (K) {
+'use strict';
+const S = () => K.S();
+const N = 12;
+/* ano da temporada: em janeiro, a temporada é a do ano anterior */
+function temporada(hoje) { const [y, m] = hoje.split('-').map(Number); return m === 1 ? y - 1 : y; }
+function visivel(hoje) { const md = hoje.slice(5); return md >= '12-01' || md <= '01-06'; }
+function dias(ano) { return Array.from({ length: N }, (_, i) => K.fmt(new Date(ano, 11, 25 + i))); }
+function st(ano) { const s = S(); s.natal = s.natal || {}; return s.natal[ano] || (s.natal[ano] = {}); }
+function estado(hoje) {
+  const ano = temporada(hoje), e = st(ano);
+  return dias(ano).map((data, i) => ({ i, data, aberto: data <= hoje, feito: !!e[i], estrela: e[i] === '⭐' }));
+}
+const hash = s => { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+const alvo = (rating, i) => Math.max(400, Math.round(rating - 150 + i * 400 / (N - 1)));
+/* o puzzle de cada presente é sorteado uma vez e guardado: o presente não muda se ele sair e voltar */
+function escolher(PZ, rating, ano, i) {
+  const e = st(ano);
+  if (e['p' + i]) return e['p' + i];
+  const a = alvo(rating, i), vistos = S().puz || {}, usados = new Set(Object.keys(e).filter(k => k[0] === 'p').map(k => e[k]));
+  const base = PZ.filter(p => !usados.has(p.id) && !p.themes.includes('meus-erros'));
+  let cand = base.filter(p => !vistos[p.id] && Math.abs(p.rating - a) <= 80);
+  if (!cand.length) cand = base.filter(p => Math.abs(p.rating - a) <= 150);
+  if (!cand.length) cand = base.slice().sort((x, y) => Math.abs(x.rating - a) - Math.abs(y.rating - a)).slice(0, 10);
+  if (!cand.length) return null;
+  const p = cand.sort((x, y) => hash(x.id + ano + i) - hash(y.id + ano + i))[0];
+  e['p' + i] = p.id;
+  return p.id;
+}
+/* grava o resultado da primeira tentativa; devolve se completou os 12 agora */
+function registrar(hoje, i, ok) {
+  const e = st(temporada(hoje));
+  if (e[i]) return false;
+  e[i] = ok ? '⭐' : '✓';
+  const feitos = Array.from({ length: N }, (_, k) => e[k]).filter(Boolean).length;
+  if (feitos === N && !e.fim) { e.fim = true; return true; }
+  return false;
+}
+function resumo(hoje) {
+  const L = estado(hoje);
+  return { feitos: L.filter(x => x.feito).length, estrelas: L.filter(x => x.estrela).length, abertos: L.filter(x => x.aberto && !x.feito).length, faltam: Math.round((new Date(L[0].data + 'T12:00') - new Date(hoje + 'T12:00')) / 864e5), fim: !!st(temporada(hoje)).fim };
+}
+function cartao() {
+  const hoje = K.hoje();
+  if (!visivel(hoje)) return '';
+  const r = resumo(hoje);
+  const sub = r.faltam > 0 ? `O primeiro presente abre em ${r.faltam} dia${r.faltam > 1 ? 's' : ''}, no dia 25. Um por dia até 5 de janeiro.`
+    : r.fim ? `Estrela de Belém conquistada: ${r.estrelas} de ${N} de primeira.`
+    : r.abertos ? `${r.abertos} presente${r.abertos > 1 ? 's' : ''} esperando por você · ${r.feitos} de ${N} abertos.` : `${r.feitos} de ${N} abertos · o próximo chega amanhã.`;
+  return `<button class="card click natal-card" id="ir-natal"><span class="natal-ico">${r.fim ? '🌟' : '🎁'}</span><span class="cresce"><span class="eyebrow">Desafio de Natal</span><b>12 presentes, 12 puzzles</b><span class="muted" style="font-size:.85rem">${sub}</span></span>${r.abertos ? `<span class="chip acc">${r.abertos}</span>` : ''}</button>`;
+}
+function aviso(msg) { const t = document.createElement('div'); t.className = 'natal-toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2800); }
+const DM = d => `${d.slice(8)}/${d.slice(5, 7)}`;
+function tela(volta) {
+  K.setAba && K.setAba('inicio');
+  K.tela('Desafio de Natal', main => {
+    const hoje = K.hoje(), L = estado(hoje), r = resumo(hoje), ano = temporada(hoje);
+    main.innerHTML = `<section class="card" style="gap:6px"><b>Os 12 dias de Natal</b><span class="muted" style="font-size:.88rem">Um presente por dia, de 25 de dezembro a 5 de janeiro. Cada um é um puzzle, mais difícil que o anterior. Acertou de primeira, ganha ⭐. Abra os 12 para ganhar a <b>Estrela de Belém</b>. Presente que ficou para trás continua esperando.</span>
+        <div class="linha" style="gap:8px"><span class="chip">${r.feitos}/${N} abertos</span><span class="chip acc">⭐ ${r.estrelas}</span>${r.fim ? '<span class="chip ok">🌟 Estrela de Belém</span>' : ''}</div></section>
+      <div class="natal-grade">${L.map(x => `<button class="presente ${x.feito ? (x.estrela ? 'estrela' : 'feito') : x.aberto ? 'aberto' : 'fechado'}" data-i="${x.i}" ${!x.aberto || x.feito ? 'aria-disabled="true"' : ''}>
+        <span class="pr-ico">${x.feito ? (x.estrela ? '⭐' : '✓') : x.aberto ? '🎁' : '🔒'}</span><b>${DM(x.data)}</b><span>Dia ${x.i + 1}</span></button>`).join('')}</div>
+      <p class="muted" style="font-size:.8rem">Dificuldade de cerca de ${alvo(S().rating, 0)} no primeiro presente a ${alvo(S().rating, N - 1)} no último (seu rating hoje: ${S().rating}).</p>`;
+    main.querySelectorAll('.presente').forEach(b => b.onclick = () => {
+      const x = L[+b.dataset.i];
+      if (x.feito) { aviso(x.estrela ? 'Presente aberto de primeira ⭐' : 'Presente já aberto'); return; }
+      if (!x.aberto) { aviso(`Este presente abre em ${DM(x.data)}`); return; }
+      abrir(x.i, ano, volta);
+    });
+  }, { voltar: volta });
+}
+function abrir(i, ano, volta) {
+  K.pzCarregado.then(() => {
+    const id = escolher(K.PZ(), S().rating, ano, i); K.salvar();
+    const p = id && K.puzzle(id); if (!p) return;
+    let dado = false;
+    K.sessaoPuzzles(`🎁 Presente ${i + 1} de ${N}`, {
+      rated: true, voltar: () => tela(volta),
+      proximo: () => { if (dado) return null; dado = true; return p; },
+      aoResultado: ok => {
+        const fim = registrar(K.hoje(), i, ok); K.salvar();
+        if (fim) { K.ganhaXP(200); K.salvar(); if (K.festa) { const w = document.createElement('div'); w.innerHTML = K.festa(); document.body.appendChild(w); setTimeout(() => w.remove(), 4000); } aviso('🌟 Estrela de Belém! Os 12 presentes abertos. +200 XP'); }
+        else aviso(ok ? '⭐ De primeira!' : 'Presente aberto. Veja a solução com calma.');
+      },
+      aoAcabar: () => tela(volta),
+    });
+  });
+}
+return { N, temporada, visivel, dias, estado, alvo, escolher, registrar, resumo, cartao, tela };
+};
+if (typeof module !== 'undefined') module.exports = raiz.NatalMod;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* Xadrez de Bolso — interface. Depende de window.Xadrez (motor) e window.Conteudo. */
 (function () {
 'use strict';
@@ -5406,12 +5520,14 @@ function telaInicio() {
           <span class="muted" style="font-size:.75rem">Dia sem treino não pula pilar: o ciclo espera por você.</span></div>
         <div class="linha" style="justify-content:center;gap:8px;flex-wrap:wrap"><span class="muted" style="font-size:.8rem">Tamanho do plano:</span><div class="seg seg-mini" id="plano-mini">${[[1, '1'], [2, '2'], [5, 'Completo']].map(([v, n]) => `<button data-pt="${v}" aria-pressed="${(S.cfg.planoTam || 5) === v}" aria-label="${v === 5 ? 'Plano completo' : v + (v === 1 ? ' tarefa' : ' tarefas')}">${n}</button>`).join('')}</div></div>
       </section>
+      ${Natal.cartao()}
       ${Resumo.cartao()}
       ${S.partida ? acao('cont-part', ICON.jogar, '#5b7a3a', 'Continuar partida', `${S.partida.lances.length} lances · nível ${S.partida.nivel}`) : ''}
       <button class="tile" id="jogar-tile">${miniTab(X.START, S.cfg.cor === 'b' ? 'b' : 'w')}<div class="lado"><span class="eyebrow">Jogar</span><b>Contra o computador</b><span class="muted" style="font-size:.85rem">Nível ${nivel.n} · ${esc(nivel.nome)} (${nivel.elo})</span><span class="btn pri peq">Jogar</span></div></button>
       ${pd ? `<button class="tile" id="pzdia">${miniTab(pd.fen, pd.fen.split(' ')[1])}<div class="lado"><span class="eyebrow">Puzzle do dia</span><b>${esc(descTema(pd))}</b><span class="muted" style="font-size:.85rem">${pd.fen.split(' ')[1] === 'w' ? 'Brancas' : 'Pretas'} jogam · ${pd.rating}</span><span class="btn peq">Resolver</span></div></button>` : ''}`;
       $$('.ed-item', main).forEach(b => b.onclick = () => itens[+b.dataset.k].ir());
       const ct = $('#continuar', main); if (ct) ct.onclick = () => prox1.ir();
+      const nt = $('#ir-natal', main); if (nt) nt.onclick = () => Natal.tela(telaInicio);
       $$('#plano-mini [data-pt]', main).forEach(b => b.onclick = () => { S.cfg.planoTam = +b.dataset.pt; salvar(); telaInicio(); });
       $('#jogar-tile', main).onclick = () => irAba('jogar');
       const cp = $('#cont-part', main); if (cp) cp.onclick = partida;
@@ -6792,6 +6908,7 @@ function taticaDominada() {
   const fr = temaFraco();
   return lic.every(id => S.licoes[id]) && !(fr && fr.pct < 70);
 }
+const Natal = window.NatalMod({ S: () => S, PZ: () => PZ, fmt, hoje, tela, salvar, ganhaXP, festa, pzCarregado, puzzle: id => puzzle(id), sessaoPuzzles: (t, o) => sessaoPuzzles(t, o), setAba: k => { abaAtual = k; } });
 const Pilares = window.PilaresMod({ S: () => S, taticaDominada, temaFraco });
 const Trilha = window.TrilhaMod({ S: () => S, hoje, emDias, salvar, esc, tela, irAba, sessaoPuzzles: (t, o) => sessaoPuzzles(t, o) });
 Trilha.preparar();
