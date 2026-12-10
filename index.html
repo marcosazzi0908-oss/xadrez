@@ -2538,10 +2538,11 @@ async function analisarTodas(jogos, main, vivo) {
   const imp = () => S().importadas || {};
   const fila = jogos.filter(g => !imp()[g.id]);
   const box = $('#st-todas', main), bt = $('#an-todas', main);
-  if (!fila.length) return;
-  bt.disabled = true;
+  if (!fila.length || analisando) return;
+  analisando = true; bt.disabled = true;
   let feitas = 0, novos = 0; const arms = [];
   const t0 = Date.now();
+  try {
   for (const g of fila) {
     if (!vivo()) return;
     const J = montarJ(g, telaImportar); if (!J) continue;
@@ -2550,6 +2551,7 @@ async function analisarTodas(jogos, main, vivo) {
     const r = await K.silencioso(J, pinta);
     feitas++; novos += r.novos || 0; if (r.ar && r.ar.tipo === 'caiu') arms.push(r.ar.a);
   }
+  } finally { analisando = false; }
   if (!vivo()) return;
   const seg = Math.round((Date.now() - t0) / 1000);
   box.innerHTML = `<div class="aviso ok pop"><strong>${feitas} partida${feitas > 1 ? 's analisadas' : ' analisada'} em ${seg} s.</strong><span>${novos ? `${novos} ${novos > 1 ? 'posições entraram' : 'posição entrou'} na Trilha de recuperação.` : 'Nenhuma posição nova para a Trilha.'}${arms.length ? ` Você caiu em: ${arms.map(a => esc(a.nome)).join(', ')}.` : ''}</span></div>
@@ -2559,7 +2561,7 @@ async function analisarTodas(jogos, main, vivo) {
   K.salvar();
   desenharListaExterna && desenharListaExterna();
 }
-let desenharListaExterna = null;
+let desenharListaExterna = null, analisando = false;
 
 function telaImportar() {
   K.setAba('jogar');
@@ -2598,6 +2600,9 @@ function telaImportar() {
     let aberta = true, atual = lista;
     desenharListaExterna = () => { if (aberta) desenharLista(atual); };
     desenharLista(lista);
+    /* partidas pendentes se analisam sozinhas, sem precisar tocar em "Analisar todas" */
+    const auto = jogos => { if (jogos.some(g => !(S().importadas || {})[g.id])) setTimeout(() => aberta && analisarTodas(jogos, main, () => aberta), 400); };
+    auto(lista);
     $('#buscar', main).onclick = async () => {
       const nome = $('#usuario', main).value.trim();
       const st = $('#st-busca', main);
@@ -2609,6 +2614,7 @@ function telaImportar() {
         S().cacheJogos = jogos; K.salvar();
         st.innerHTML = jogos.length ? `<div class="aviso ok pop"><strong>${jogos.length} partidas encontradas.</strong><span>Comece pelas derrotas: é onde há mais a aprender.</span></div>` : '<div class="aviso info">Nenhuma partida recente encontrada.</div>';
         desenharLista(jogos);
+        auto(jogos);
       } catch (e) {
         const rede = e instanceof TypeError;
         st.innerHTML = `<div class="aviso mal"><strong>${rede ? 'Não consegui acessar o site.' : esc(e.message)}</strong><span>${rede ? 'Verifique a internet. Se abriu o app pelo Claude, use o app instalado (link do GitHub) ou cole o PGN abaixo.' : ''}</span></div>`;
@@ -5797,7 +5803,7 @@ function telaInicio() {
         pq: 'O próximo passo do currículo, um livro por vez até o fim, como Peres recomenda.', feito: () => (d.jor || 0) > 0, ir: () => Jornada.abrirNo(pj.node) } : null,
       part: { etapa: 'Prática', ico: '♟️', t: 'Jogar uma partida', s: 'Contra o computador; no fim, analise os erros', min: 15,
         pq: 'Metade do treino é prática: estudar primeiro e jogar em seguida (Peres). A análise no fim alimenta a Trilha de amanhã.', feito: () => d.jog > 0, ir: () => irAba('jogar') },
-      ana: { etapa: 'Análise', ico: '🔍', t: `Analisar suas partidas (${pend})`, s: 'Lichess/Chess.com: botão “Analisar todas”', min: 5,
+      ana: { etapa: 'Análise', ico: '🔍', t: `Analisar suas partidas (${pend})`, s: 'Abra a tela: o app analisa sozinho', min: 5,
         pq: 'Peres: jogar e analisar todas as partidas. Cada erro seu vira posição da Trilha e da Árvore de cálculo.', feito: () => fz.importar || !pend, ir: () => Estudo.telaImportar() },
       check: { etapa: 'Planilha', ico: '📋', t: 'Check-in da semana', s: 'Sua planilha de treino e o pilar prioritário', min: 3,
         pq: 'Peres: anote na planilha os pilares estudados, a prática e o rating, e decida qual pilar priorizar.', feito: () => Pilares.st().semana === Resumo.semana(), ir: () => Resumo.tela(telaInicio) },
