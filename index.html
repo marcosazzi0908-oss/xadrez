@@ -713,6 +713,8 @@ textarea.campo { font: 500 .85rem/1.45 var(--font-mono); resize: vertical; }
 @keyframes chama { 50% { transform: translateY(-3px); } }
 :root[data-movimento="reduzido"] .presente.aberto { animation: none; }
 @media (prefers-reduced-motion: reduce) { .presente.aberto { animation: none; } }
+.toast { position: fixed; left: 50%; bottom: 88px; transform: translateX(-50%); z-index: 210; background: var(--surface-3); color: var(--ink); padding: 12px 18px; border-radius: 16px; border: 1px solid var(--gold); font-size: .92rem; box-shadow: 0 8px 26px rgba(0, 0, 0, .4); width: max-content; max-width: min(92vw, 420px); display: flex; flex-direction: column; gap: 2px; text-align: center; cursor: pointer; }
+.toast span { color: var(--muted); font-size: .85rem; }
 .natal-toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); z-index: 200; background: var(--surface-3); color: var(--ink); padding: 10px 16px; border-radius: 999px; font-size: .9rem; box-shadow: 0 6px 20px rgba(0, 0, 0, .35); max-width: 90vw; text-align: center; }
 /* ---------- Enfeites do tema Natal ---------- */
 :root[data-tema="natal"] .marca-app { position: relative; }
@@ -4438,6 +4440,258 @@ return { inicio, cartao, _t: { conferir, avaliar, TOL } };
 if (typeof module !== 'undefined') module.exports = raiz.KotovMod;
 })(typeof window !== 'undefined' ? window : globalThis);
 
+/* Preparar o plano: o treino do momento ANTES do golpe.
+   Modo "golpe": a tática ainda não funciona — ache o alvo e o lance calmo que a prepara (puzzles quietMove do Lichess, CC0).
+   Modo "calmo": não há nada pronto — escolha a peça a melhorar, o alvo dele e um lance seguro que sirva ao plano. */
+(function (raiz) {
+raiz.PlanoMod = function (K) {
+'use strict';
+const X = K.X, sq = X.sqName;
+const S = () => K.S();
+const st = () => { const s = S().plano || (S().plano = {}); return Object.assign(s, { a: s.a || { n: 0, alvo: 0, prep: 0, golpe: 0 }, b: s.b || { n: 0, peca: 0, alvo: 0, seguro: 0, junto: 0 }, vistos: s.vistos || [] }); };
+const NOMES = { p: 'peão', n: 'cavalo', b: 'bispo', r: 'torre', q: 'dama', k: 'rei' }, ART = { p: 'o', n: 'o', b: 'o', r: 'a', q: 'a', k: 'o' };
+const corDe = ch => ch.turn === X.WHITE ? 'w' : 'b';
+const uciDe = mv => mv.from + mv.to + (mv.promo || '');
+const sanDe = (fen, u) => { const c = new X.Chess(fen), m = c.find(u); return m ? K.pt(c.san(m)) : u; };
+/* "a dama de e8", "o cavalo de c3" (já com o artigo) */
+const nomeEm = (ch, s) => { const p = ch.get(s); return p ? `${ART[p.type]} ${NOMES[p.type]} de ${s}` : `a casa ${s}`; };
+/* a ameaça que um lance cria: o melhor lance seu se o adversário pudesse passar a vez */
+async function ameacaDe(fen, u) {
+  const c = new X.Chess(fen); c.play(u);
+  const f = c.fen().split(' '); f[1] = f[1] === 'w' ? 'b' : 'w'; f[3] = '-';
+  let c2; try { c2 = new X.Chess(f.join(' ')); } catch (e) { return null; }
+  if (c2.inCheck(c2.turn ^ 8)) return null;
+  const r = await K.Motor.run(c2.fen(), { depth: 2 });
+  return r && r.best ? K.pt(c2.san(c2.find(r.best))) : null;
+}
+
+/* ---------- heurísticas (puras, testadas em tools/testar_plano.js) ---------- */
+function mobilidade(ch, s) { const i = X.sqIndex(s); return ch.moves().filter(m => m.from === i).length; }
+/* suas peças (sem rei e peões), da menos ativa para a mais ativa */
+function pecasPorAtividade(ch) {
+  const eu = corDe(ch), r = [];
+  for (let f = 0; f < 8; f++) for (let n = 1; n <= 8; n++) {
+    const s = 'abcdefgh'[f] + n, p = ch.get(s);
+    if (p && p.color === eu && 'nbrq'.includes(p.type)) r.push({ s, t: p.type, mob: mobilidade(ch, s) });
+  }
+  return r.sort((a, b) => a.mob - b.mob || 'nbrq'.indexOf(a.t) - 'nbrq'.indexOf(b.t));
+}
+/* fraquezas do adversário que o app enxerga: peão isolado e peça/peão sem defensor */
+function fraquezas(ch) {
+  const ele = corDe(ch) === 'w' ? 'b' : 'w', corEle = ele === 'w' ? X.WHITE : X.BLACK, r = [];
+  const colPeoes = new Set();
+  for (let f = 0; f < 8; f++) for (let n = 1; n <= 8; n++) { const p = ch.get('abcdefgh'[f] + n); if (p && p.color === ele && p.type === 'p') colPeoes.add(f); }
+  for (let f = 0; f < 8; f++) for (let n = 1; n <= 8; n++) {
+    const s = 'abcdefgh'[f] + n, p = ch.get(s);
+    if (!p || p.color !== ele || p.type === 'k') continue;
+    if (p.type === 'p' && !colPeoes.has(f - 1) && !colPeoes.has(f + 1)) r.push({ s, por: 'peão isolado' });
+    else if (!ch.attacked(X.sqIndex(s), corEle)) r.push({ s, por: p.type === 'p' ? 'peão sem defensor' : `${NOMES[p.type]} sem defensor` });
+  }
+  return r;
+}
+/* o lance mira a casa? (depois dele, a peça que se moveu ataca a casa) */
+function mira(fen, u, alvo) {
+  const c = new X.Chess(fen), m = c.find(u); if (!m) return false;
+  c.make(m);
+  const para = X.sqIndex(u.slice(2, 4)), corEu = c.turn === X.WHITE ? X.BLACK : X.WHITE;
+  return c.attackers(X.sqIndex(alvo), corEu).includes(para);
+}
+/* o que o lance calmo fez pelo golpe: trouxe a peça, abriu caminho, ou pôs mais um atacante no alvo */
+function porquePreparou(p) {
+  const [prep, , golpe] = p.line, de0 = prep.slice(0, 2), para0 = prep.slice(2, 4), deG = golpe.slice(0, 2), paraG = golpe.slice(2, 4);
+  if (deG === para0) return 'trouxe a peça que dá o golpe';
+  const f = s => s.charCodeAt(0) - 97, n = s => +s[1] - 1, df = Math.sign(f(paraG) - f(deG)), dn = Math.sign(n(paraG) - n(deG));
+  const reta = f(paraG) === f(deG) || n(paraG) === n(deG) || Math.abs(f(paraG) - f(deG)) === Math.abs(n(paraG) - n(deG));
+  if (reta) for (let x = f(deG) + df, y = n(deG) + dn; x !== f(paraG) || y !== n(paraG); x += df, y += dn) if ('abcdefgh'[x] + (y + 1) === de0) return 'abriu o caminho da peça que dá o golpe';
+  if (p.alvo.some(a => mira(p.fen, prep, a))) return 'pôs mais uma peça mirando o alvo';
+  return 'criou uma ameaça que ele não consegue parar';
+}
+
+/* ---------- dados ---------- */
+let PR = null, prP = null;
+const carregar = () => prP || (prP = fetch('preparar.json').then(r => r.json()).then(a => (PR = a)).catch(() => { prP = null; return []; }));
+function sortear(lista, vistosArr) {
+  const vistos = new Set(vistosArr), r = S().rating;
+  const novos = lista.filter(p => !vistos.has(p.id)), base = novos.length ? novos : lista;
+  const perto = base.map(p => [Math.abs(p.rating - r) + Math.random() * 200, p]).sort((a, b) => a[0] - b[0]);
+  return perto.length ? perto[Math.floor(Math.random() * Math.min(8, perto.length))][1] : null;
+}
+function marcarVisto(id) { const s = st(); s.vistos.push(id); if (s.vistos.length > 400) s.vistos = s.vistos.slice(-400); }
+
+/* ---------- telas ---------- */
+function inicio(volta) {
+  K.setAba('taticas');
+  const voltar = volta || (() => K.irAba('taticas'));
+  K.tela('Preparar o plano', main => {
+    const s = st();
+    main.innerHTML = `<section class="card" style="gap:10px"><h2>Quando ainda não há nada pronto</h2>
+      <p class="muted" style="font-size:.92rem;margin:0">Ver o golpe pronto é uma habilidade. Preparar o golpe é outra. Aqui você treina o momento antes.</p>
+      <div class="kt-passos"><div><b>1</b><span><b>Alvo:</b> o que você quer ganhar ou atacar?</span></div><div><b>2</b><span><b>O que falta:</b> que peça ainda não ajuda? Que defensor atrapalha?</span></div><div><b>3</b><span><b>O lance:</b> um lance calmo que resolva o que falta.</span></div></div>
+      <button class="btn pri larg" id="pl-golpe">🎯 Preparar o golpe</button>
+      <span class="muted" style="font-size:.84rem;margin-top:-4px">O golpe existe, mas ainda não funciona. Ache o lance que o prepara.${s.a.n ? ` · ${s.a.n} feitas, ${s.a.prep} preparações certas` : ''}</span>
+      <button class="btn larg" id="pl-calmo">🌿 Sem nada pronto</button>
+      <span class="muted" style="font-size:.84rem;margin-top:-4px">Posição calma. Escolha a peça a melhorar, o alvo e um lance seguro.${s.b.n ? ` · ${s.b.n} feitas, ${s.b.junto} com plano e lance juntos` : ''}</span></section>`;
+    main.querySelector('#pl-golpe').onclick = async () => { main.innerHTML = '<p class="muted">Carregando posições…</p>'; const l = await carregar(); if (!l.length) return falhou(main); golpe(sortear(l, st().vistos), voltar); };
+    main.querySelector('#pl-calmo').onclick = async () => { main.innerHTML = '<p class="muted">Carregando posições…</p>'; const l = await K.carregarQuietos(); if (!l.length) return falhou(main); calmo(sortear(l, st().vistos), voltar); };
+  }, { voltar, cat: 'treinar' });
+}
+function falhou(main) { main.innerHTML = '<div class="aviso mal"><strong>As posições não carregaram.</strong><span>Abra o app com internet uma vez e tente de novo.</span></div>'; }
+function cabecalho(main, ch, chip) {
+  main.innerHTML = `<div class="status"><i class="vez ${corDe(ch)}"></i><b class="cresce pl-tit"></b><span class="chip mono">${chip}</span></div><div class="tb"></div><div class="fb" aria-live="polite"></div><div class="barra-btns pl-bts"></div>`;
+  return { tit: main.querySelector('.pl-tit'), fb: main.querySelector('.fb'), bts: main.querySelector('.pl-bts') };
+}
+const aviso = (cls, t, s) => `<div class="aviso ${cls} pop"><strong>${t}</strong>${s ? `<span>${s}</span>` : ''}</div>`;
+
+/* Modo 1: preparar o golpe */
+function golpe(p, voltar) {
+  K.tela('Preparar o golpe', main => {
+    const ch = new X.Chess(p.fen), eu = corDe(ch), ele = eu === 'w' ? 'b' : 'w';
+    const { tit, fb, bts } = cabecalho(main, ch, p.rating);
+    const r = { alvo: false, prep: 0, golpe: true }; let fase = 'alvo', i = 0, erros = 0;
+    const tb = new K.Tabuleiro(main.querySelector('.tb'), { orient: eu, pode: c => fase === 'lance' && c === eu, aoMover: mv => lance(uciDe(mv)) });
+    tb.posicao(ch, null);
+    const seta = (u, c) => [u.slice(0, 2), u.slice(2, 4), c];
+    function pedirAlvo() {
+      tit.textContent = '1. Qual é o alvo?';
+      fb.innerHTML = aviso('info', 'Toque no alvo.', 'A peça dele que você quer ganhar, ou o rei, se for mate. O golpe ainda não funciona: por enquanto, só aponte.');
+      bts.innerHTML = '<button class="btn larg" id="pl-nsei">Não sei</button>';
+      bts.querySelector('#pl-nsei').onclick = () => respAlvo(null);
+      tb.o.aoTocar = s => { const pc = ch.get(s); if (pc && pc.color === ele) respAlvo(s); };
+    }
+    function respAlvo(s) {
+      delete tb.o.aoTocar; r.alvo = !!s && p.alvo.includes(s);
+      tb.flash = {}; p.alvo.forEach(a => tb.flash[a] = 'ok-flash'); if (s && !r.alvo) tb.flash[s] = 'erro-flash'; tb.marcas = p.alvo.slice(); tb.render();
+      K.som(r.alvo ? 'certo' : 'erro');
+      fb.innerHTML = aviso(r.alvo ? 'ok' : 'mal', r.alvo ? 'Isso: esse é o alvo.' : `O alvo é ${p.mate ? 'o rei' : nomeEm(ch, p.alvo[0])} (marcado).`, 'Agora a pergunta que importa: por que o golpe ainda não funciona? O que falta?');
+      bts.innerHTML = '<button class="btn pri larg" id="pl-seg">Achar o lance que prepara</button>';
+      bts.querySelector('#pl-seg').onclick = () => { fase = 'lance'; tb.flash = {}; tit.textContent = '2. O lance que prepara'; fb.innerHTML = aviso('info', 'Jogue o lance calmo.', 'Sem captura e sem xeque. Ele deixa o golpe pronto para o lance seguinte.'); bts.innerHTML = ''; };
+    }
+    function lance(u) {
+      const esperado = p.line[i];
+      let ok = u === esperado;
+      if (!ok && i > 0) { const c = ch.clone(), m = c.find(u); if (m) { c.make(m); ok = c.isCheckmate(); } }
+      if (!ok) {
+        erros++; K.som('erro');
+        if (i === 0) {
+          if (erros === 1) { fb.innerHTML = aviso('mal', 'Esse ainda não prepara.', 'Pergunte: que peça sua não participa? Que peça dele defende o alvo? Que casa ou linha está fechada?'); return; }
+          r.prep = 0; tb.setas = [seta(esperado, 'g')]; tb.render();
+          fb.innerHTML = aviso('mal', `O lance que prepara é ${K.esc(sanDe(ch.fen(), esperado))} (seta verde).`, 'Jogue-o para ver o golpe.'); return;
+        }
+        r.golpe = false; tb.setas = [seta(esperado, 'g')]; tb.render();
+        fb.innerHTML = aviso('mal', 'Não é esse.', 'O lance certo está na seta verde.'); return;
+      }
+      if (i === 0) r.prep = erros === 0 ? 2 : erros === 1 ? 1 : 0;
+      erros = 0; const m = ch.play(u); K.somLance(m); tb.setas = []; tb.posicao(ch, [u.slice(0, 2), u.slice(2, 4)]); i++;
+      if (i >= p.line.length || ch.isCheckmate()) return fim();
+      fase = 'espera';
+      fb.innerHTML = i === 1 ? aviso('ok', r.prep === 2 ? 'Preparou!' : 'Isso.', 'Veja a resposta dele…') : '';
+      setTimeout(() => {
+        const ur = p.line[i], mr = ch.play(ur); K.somLance(mr); tb.posicao(ch, [ur.slice(0, 2), ur.slice(2, 4)]); i++;
+        if (i >= p.line.length) return fim();
+        fase = 'lance'; tit.textContent = '3. Agora o golpe';
+        fb.innerHTML = aviso('info', i === 2 ? 'O golpe está pronto. Jogue!' : 'Continue.', '');
+      }, 650);
+    }
+    async function fim() {
+      fase = 'fim'; const s = st();
+      s.a.n++; if (r.alvo) s.a.alvo++; if (r.prep === 2) s.a.prep++; if (r.golpe) s.a.golpe++;
+      marcarVisto(p.id); K.relatar && K.relatar({ tipo: 'plano', ok: r.prep === 2 });
+      K.ganhaXP(5 + (r.alvo ? 5 : 0) + r.prep * 5 + (r.golpe ? 5 : 0)); K.salvar(); K.som(r.prep === 2 ? 'certo' : 'fim');
+      const sPrep = sanDe(p.fen, p.line[0]), c1 = new X.Chess(p.fen); c1.play(p.line[0]); const sResp = K.pt(c1.san(c1.find(p.line[1]))); c1.play(p.line[1]); const sGolpe = K.pt(c1.san(c1.find(p.line[2])));
+      bts.innerHTML = ''; fb.innerHTML = aviso('info', 'Conferindo o que o lance preparou…', '');
+      let amea = null; try { amea = await ameacaDe(p.fen, p.line[0]); } catch (e) { amea = null; }
+      const pq = porquePreparou(p), pqTxt = pq === 'criou uma ameaça que ele não consegue parar' && amea ? `ameaçou ${K.esc(amea)}` : K.esc(pq);
+      tit.textContent = r.alvo && r.prep === 2 && r.golpe ? 'Plano perfeito!' : 'Posição conferida';
+      fb.innerHTML = `<div class="kt-check">
+        <div>${r.alvo ? '✅' : '❌'} Alvo: ${p.mate ? 'o rei' : nomeEm(new X.Chess(p.fen), p.alvo[0])}.</div>
+        <div>${r.prep === 2 ? '✅' : r.prep === 1 ? '🟡' : '❌'} Preparação: <b>${K.esc(sPrep)}</b> ${pqTxt}${r.prep === 1 ? ' (na 2ª tentativa)' : ''}.</div>
+        <div>${r.golpe ? '✅' : '❌'} Golpe: depois de ${K.esc(sResp)}, veio <b>${K.esc(sGolpe)}</b>.</div>
+        ${p.cedo ? `<div>💡 Jogar ${K.esc(K.pt(p.cedo.san))} logo de cara não funcionava. Faltava ${K.esc(sPrep)}.</div>` : ''}
+        <span class="muted" style="font-size:.8rem">Na próxima: ache o alvo, pergunte "o que falta?" e só então procure o lance.</span></div>`;
+      bts.innerHTML = '<button class="btn pri larg" id="pl-prox">Próxima posição</button><button class="btn larg" id="pl-sair">Sair</button>';
+      bts.querySelector('#pl-prox').onclick = () => golpe(sortear(PR, st().vistos), voltar);
+      bts.querySelector('#pl-sair').onclick = () => inicio(voltar);
+    }
+    pedirAlvo();
+  }, { voltar: () => inicio(voltar), cat: 'treinar' });
+}
+
+/* Modo 2: sem nada pronto */
+function calmo(p, voltar) {
+  K.tela('Sem nada pronto', main => {
+    const ch = new X.Chess(p.fen), eu = corDe(ch), ele = eu === 'w' ? 'b' : 'w';
+    const { tit, fb, bts } = cabecalho(main, ch, p.rating);
+    const pecas = pecasPorAtividade(ch), fr = fraquezas(ch), esc = { peca: null, alvo: null };
+    let fase = 'peca';
+    const tb = new K.Tabuleiro(main.querySelector('.tb'), { orient: eu, pode: c => fase === 'lance' && c === eu, aoMover: mv => lance(uciDe(mv)) });
+    tb.posicao(ch, null);
+    function passo() {
+      tb.marcas = [esc.peca, esc.alvo].filter(Boolean); tb.render();
+      if (fase === 'peca') {
+        tit.textContent = '1. Sua peça menos ativa';
+        fb.innerHTML = aviso('info', 'Toque na sua peça que menos trabalha.', 'Cavalo, bispo, torre ou dama. A que tem menos casas, ou que não ajuda em nada.');
+        bts.innerHTML = '<button class="btn larg" id="pl-pula">Pular</button>';
+        bts.querySelector('#pl-pula').onclick = () => { fase = 'alvo'; passo(); };
+        tb.o.aoTocar = s => { const pc = ch.get(s); if (pc && pc.color === eu && 'nbrq'.includes(pc.type)) { esc.peca = s; fase = 'alvo'; passo(); } };
+      } else if (fase === 'alvo') {
+        tit.textContent = '2. O alvo dele';
+        fb.innerHTML = aviso('info', 'Toque numa fraqueza dele.', 'Um peão isolado ou atrasado, uma peça sem defensor, uma casa boa para você.');
+        bts.innerHTML = '<button class="btn larg" id="pl-pula">Pular</button>';
+        bts.querySelector('#pl-pula').onclick = () => { fase = 'lance'; passo(); };
+        tb.o.aoTocar = s => { const pc = ch.get(s); if (!pc || pc.color === ele) { esc.alvo = s; fase = 'lance'; passo(); } };
+      } else {
+        delete tb.o.aoTocar;
+        tit.textContent = '3. Seu lance';
+        fb.innerHTML = aviso('info', 'Jogue um lance seguro que sirva ao plano.', `Melhore ${esc.peca ? nomeEm(ch, esc.peca) : 'uma peça'} ou mire ${esc.alvo ? nomeEm(ch, esc.alvo) : 'o alvo'}. Não há golpe: cuidado com a captura tentadora.`);
+        bts.innerHTML = '';
+      }
+    }
+    async function lance(u) {
+      if (!ch.find(u)) return;
+      fase = 'fim'; fb.innerHTML = aviso('info', 'O motor está conferindo…', '');
+      let seguro = p.ok.includes(u);
+      if (!seguro && u !== p.ruim) { const r = await K.Motor.run(p.fen, { depth: 3, multi: true, todas: true }); const x = (r.scores || []).find(y => y.u === u); seguro = !!x && x.s >= r.bestScore - 60; }
+      const mob = s => (pecas.find(q => q.s === s) || {}).mob;
+      const minMob = pecas.length ? pecas[0].mob : 0;
+      const pecaOk = !!esc.peca && mob(esc.peca) <= minMob + 1;
+      const alvoOk = !!esc.alvo && fr.some(f => f.s === esc.alvo);
+      const usouPeca = !!esc.peca && u.slice(0, 2) === esc.peca, mirou = !!esc.alvo && mira(p.fen, u, esc.alvo);
+      const junto = seguro && (usouPeca || mirou);
+      const s = st(); s.b.n++; if (pecaOk) s.b.peca++; if (alvoOk) s.b.alvo++; if (seguro) s.b.seguro++; if (junto) s.b.junto++;
+      marcarVisto(p.id); K.relatar && K.relatar({ tipo: 'plano', ok: seguro });
+      K.ganhaXP(5 + (seguro ? 5 : 0) + (junto ? 5 : 0)); K.salvar(); K.som(seguro ? 'certo' : 'erro');
+      /* o lance do motor: que peça ele mexeu e quanto ela ganhou de atividade */
+      const mel = p.melhor, cm = new X.Chess(p.fen), antes = mobilidade(cm, mel.slice(0, 2));
+      const c3 = new X.Chess(p.fen); c3.make(c3.find(mel)); const fenMel = c3.fen().split(' '); fenMel[1] = eu; fenMel[3] = '-';
+      let depoisMel = null; if ('nbrq'.includes((ch.get(mel.slice(0, 2)) || {}).type)) try { depoisMel = mobilidade(new X.Chess(fenMel.join(' ')), mel.slice(2, 4)); } catch (e) { depoisMel = null; }
+      const melMira = fr.filter(f => mira(p.fen, mel, f.s));
+      tb.setas = [[u.slice(0, 2), u.slice(2, 4), seguro ? 'g' : 'r']]; if (mel !== u) tb.setas.push([mel.slice(0, 2), mel.slice(2, 4), 'b']);
+      tb.flash = {}; fr.forEach(f => tb.flash[f.s] = 'ok-flash'); tb.marcas = pecas.filter(q => q.mob <= minMob + 1).map(q => q.s); tb.render();
+      tit.textContent = junto ? 'Plano e lance juntos!' : seguro ? 'Lance seguro' : 'Esse lance perde algo';
+      const fraqTxt = fr.length ? fr.slice(0, 4).map(f => `${f.s} (${f.por})`).join(', ') : 'nenhuma fraqueza óbvia — aí o plano é melhorar as peças';
+      fb.innerHTML = `<div class="kt-check">
+        <div>${seguro ? '✅' : '❌'} Lance: <b>${K.esc(sanDe(p.fen, u))}</b> ${seguro ? 'é seguro.' : u === p.ruim ? `era a tentação. Na partida real veio ${K.esc(sanDe(new X.Chess(p.fen).fen(), p.ruim))} e a resposta ${K.esc((() => { const c = new X.Chess(p.fen); c.play(p.ruim); return sanDe(c.fen(), p.castigo); })())}.` : 'perde para os melhores lances.'}</div>
+        <div>${!esc.peca ? '➖ Peça: você pulou.' : pecaOk ? `✅ Peça: ${K.esc(nomeEm(ch, esc.peca))} tem só ${mob(esc.peca)} casa${mob(esc.peca) === 1 ? '' : 's'}.` : `💡 Peça: ${K.esc(nomeEm(ch, esc.peca))} tem ${mob(esc.peca)} casas; ${K.esc(nomeEm(ch, pecas[0].s))} tem só ${minMob}.`}</div>
+        <div>${!esc.alvo ? '➖ Alvo: você pulou.' : alvoOk ? `✅ Alvo: ${esc.alvo} é mesmo uma fraqueza.` : '💡 Alvo: o app não vê fraqueza ali.'} Fraquezas dele (em verde): ${K.esc(fraqTxt)}.</div>
+        <div>${junto ? '✅ Seu lance serviu ao plano.' : seguro ? `🟡 Seguro, mas ${esc.peca || esc.alvo ? 'não usou a peça nem mirou o alvo que você escolheu' : 'sem plano declarado'}.` : '➖ Plano: primeiro, não perder nada.'}</div>
+        <div>🤖 O motor prefere <b>${K.esc(sanDe(p.fen, mel))}</b> (seta azul)${depoisMel != null ? `: ${K.esc(nomeEm(ch, mel.slice(0, 2)))} vai de ${antes} para ${depoisMel} casa${depoisMel === 1 ? '' : 's'}` : ''}${melMira.length ? `, mirando ${melMira.map(f => f.s).join(', ')}` : ''}.</div>
+        <span class="muted" style="font-size:.8rem">Peça menos ativa e fraquezas são pistas do app (contagem de casas e defensores), não verdade absoluta.</span></div>`;
+      bts.innerHTML = '<button class="btn pri larg" id="pl-prox">Próxima posição</button><button class="btn larg" id="pl-sair">Sair</button>';
+      bts.querySelector('#pl-prox').onclick = async () => calmo(sortear(await K.carregarQuietos(), st().vistos), voltar);
+      bts.querySelector('#pl-sair').onclick = () => inicio(voltar);
+    }
+    passo();
+  }, { voltar: () => inicio(voltar), cat: 'treinar' });
+}
+function cartao() {
+  const s = S().plano, n = s ? (s.a ? s.a.n : 0) + (s.b ? s.b.n : 0) : 0;
+  return `<button class="card click" data-m="plano"><div class="linha"><div class="cresce"><h3>Preparar o plano</h3><span class="muted" style="font-size:.88rem">Quando o golpe ainda não está pronto: alvo, o que falta, o lance calmo.</span></div><span class="chip">${n || 'novo'}</span></div></button>`;
+}
+return { inicio, cartao, carregar, _t: { mobilidade, pecasPorAtividade, fraquezas, mira, porquePreparou } };
+};
+if (typeof module !== 'undefined') module.exports = raiz.PlanoMod;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 /* Método dos 6 Pilares (MN Gérson Peres, "Organização do Treinamento"):
    - os 6 pilares, na ordem dos capítulos do livro: Abertura, Tática, Estratégia, Meio-jogo, Final, Análise/Cálculo
      (essenciais: Abertura e Tática; lapidação: Estratégia e Final; complementares: Meio-jogo e Análise/Cálculo);
@@ -5486,6 +5740,8 @@ function telaInicio() {
             : { t: 'Treino misturado', s: 'Dez temas, sem saber qual', ir: () => Misto.iniciar(), feito: () => (d.puz || 0) >= metaPuz };
         case 'estrategia':
           if ((l = falta(['pensar', 'meiojogo']))) return lic(l);
+          /* alterna a cada ciclo: preparar o plano (posições) e partida de mestre (o plano em ação) */
+          if (cic.n % 2) return { t: 'Preparar o plano', s: 'Alvo, o que falta e o lance calmo', ir: () => Plano.inicio(telaInicio), feito: () => fz.plano };
           return { t: 'Partida de mestre', s: 'Adivinhe o plano de Morphy, Anderssen e outros', ir: () => Estudo.telaMestres(), feito: () => fz.mestre };
         case 'final':
           if ((l = falta(['oposicao', 'quadrado', 'matesbasicos']))) return lic(l);
@@ -5536,7 +5792,7 @@ function telaInicio() {
       <section class="perfil"><div class="avatar" title="Sua classe">${pecaSvg('w', cl.peca)}</div><div class="cresce" style="display:flex;flex-direction:column;gap:3px"><div class="linha" style="gap:8px"><b>Classe ${cl.nome}</b><span class="chip acc">${S.rating}</span></div>
         <div class="progresso" style="height:6px"><i style="width:${cl.pct}%"></i></div><span class="muted" style="font-size:.8rem">${cl.prox ? `Faltam ${cl.falta} pontos de rating para a classe ${cl.prox}` : 'Classe máxima. Parabéns!'}</span></div></section>
       <section class="painel continuar ed">
-        <div class="linha"><span class="eyebrow cresce">Estudo do dia · ${feitosHoje} de ${itens.length}</span>${minTot ? `<span class="chip">≈ ${minTot} min</span>` : ''}</div>
+        <div class="linha"><span class="eyebrow cresce">Estudo do dia · ${feitosHoje} de ${itens.length}</span>${d.estudo && tempo ? `<span class="chip ${(d.seg || 0) >= tempo * 60 ? 'acc' : ''}" title="Tempo com o app na tela desde o primeiro Começar">⏱️ ${Math.min(tempo, Math.floor((d.seg || 0) / 60))} de ${tempo} min</span>` : minTot ? `<span class="chip">≈ ${minTot} min</span>` : ''}</div>
         ${prox1 ? `<div class="ed-atual"><span class="ed-ico">${prox1.ico}</span><div class="cresce"><span class="ed-etapa">${esc(prox1.etapa)}</span><h2>${esc(prox1.t)}</h2><span class="muted" style="font-size:.88rem">${esc(prox1.s)}</span></div></div>
           <p class="ed-pq"><b>Por quê:</b> ${esc(prox1.pq)}</p>
           <button class="btn pri grande larg" id="continuar">Começar · ${prox1.min} min</button>`
@@ -5552,10 +5808,11 @@ function telaInicio() {
       ${S.partida ? acao('cont-part', ICON.jogar, '#5b7a3a', 'Continuar partida', `${S.partida.lances.length} lances · nível ${S.partida.nivel}`) : ''}
       <button class="tile" id="jogar-tile">${miniTab(X.START, S.cfg.cor === 'b' ? 'b' : 'w')}<div class="lado"><span class="eyebrow">Jogar</span><b>Contra o computador</b><span class="muted" style="font-size:.85rem">Nível ${nivel.n} · ${esc(nivel.nome)} (${nivel.elo})</span><span class="btn pri peq">Jogar</span></div></button>
       ${pd ? `<button class="tile" id="pzdia">${miniTab(pd.fen, pd.fen.split(' ')[1])}<div class="lado"><span class="eyebrow">Puzzle do dia</span><b>${esc(descTema(pd))}</b><span class="muted" style="font-size:.85rem">${pd.fen.split(' ')[1] === 'w' ? 'Brancas' : 'Pretas'} jogam · ${pd.rating}</span><span class="btn peq">Resolver</span></div></button>` : ''}`;
-      $$('.ed-item', main).forEach(b => b.onclick = () => itens[+b.dataset.k].ir());
-      const ct = $('#continuar', main); if (ct) ct.onclick = () => prox1.ir();
+      const comecar = () => { if (!d.estudo) { d.estudo = true; salvar(); } };
+      $$('.ed-item', main).forEach(b => b.onclick = () => { comecar(); itens[+b.dataset.k].ir(); });
+      const ct = $('#continuar', main); if (ct) ct.onclick = () => { comecar(); prox1.ir(); };
       const nt = $('#ir-natal', main); if (nt) nt.onclick = () => Natal.tela(telaInicio);
-      $$('#plano-tempo [data-tp]', main).forEach(b => b.onclick = () => { d.tempo = S.cfg.tempo = +b.dataset.tp; salvar(); telaInicio(); });
+      $$('#plano-tempo [data-tp]', main).forEach(b => b.onclick = () => { d.tempo = S.cfg.tempo = +b.dataset.tp; if (!d.tempo || d.tempo * 60 > (d.seg || 0)) d.av = d.tempo && d.tempo * 60 - 120 <= (d.seg || 0) ? 1 : 0; salvar(); telaInicio(); });
       $('#jogar-tile', main).onclick = () => irAba('jogar');
       const cp = $('#cont-part', main); if (cp) cp.onclick = partida;
       const rs = $('#ir-resumo', main); if (rs) rs.onclick = () => Resumo.tela(telaInicio);
@@ -5806,9 +6063,10 @@ function telaTaticas() {
           <button class="card click" data-m="motivo"><div class="linha"><div class="cresce"><h3>Motivo tático</h3><span class="muted" style="font-size:.88rem">Diga o nome do golpe e depois jogue. O tabuleiro cresce de 4×4 a 8×8.</span></div><span class="chip acc">novo</span></div></button>
           ${Trilha.cartao()}
           ${Kotov.cartao()}
+          ${Plano.cartao()}
         </section>
         <section class="secao"><header><h2>Por tema</h2></header><div class="temas">${temas.map(x => `<button class="tema-btn" data-t="${x.t}"><b>${esc(C.TEMAS[x.t])}</b><span>${x.n} puzzles${x.s ? ` · ${Math.round(x.s.ok / x.s.n * 100)}% certos` : ''}</span><div class="mini-barra"><i style="width:${x.s ? Math.round(x.s.ok / x.s.n * 100) : 0}%"></i></div></button>`).join('')}</div></section>`;
-      $$('[data-m]', main).forEach(b => b.onclick = () => ({ adapt: treinoAdaptativo, misto: Misto.iniciar, rev: revisaoPuzzles, rush: relampago, pica: picaPau, golpe: golpeOuNao, meus: () => treinoTema('meus-erros'), trilha: () => Trilha.tela(), kotov: () => Kotov.inicio(), motivo: () => Jogos.jogar(Jogos.JOGOS.find(j => j.id === 'motivo')) })[b.dataset.m]());
+      $$('[data-m]', main).forEach(b => b.onclick = () => ({ adapt: treinoAdaptativo, misto: Misto.iniciar, rev: revisaoPuzzles, rush: relampago, pica: picaPau, golpe: golpeOuNao, meus: () => treinoTema('meus-erros'), trilha: () => Trilha.tela(), kotov: () => Kotov.inicio(), plano: () => Plano.inicio(), motivo: () => Jogos.jogar(Jogos.JOGOS.find(j => j.id === 'motivo')) })[b.dataset.m]());
       $$('[data-t]', main).forEach(b => b.onclick = () => treinoTema(b.dataset.t));
     };
     desenhar();
@@ -6924,6 +7182,7 @@ const Estudo = window.EstudoMod({
 });
 const Revisao = window.RevisaoMod({ X, C, Motor, Tabuleiro, tela, esc, pt, S: () => S, salvar, hoje, emDias, explicar, botaoExplicar, faseDe, relatar, som, somLance, pecaSvg, setAba: k => { abaAtual = k; }, irAba, armadilhas: () => Armadilhas });
 const Armadilhas = window.ArmadilhasMod({ relatar, X, Tabuleiro, Motor, tela, irAba, esc, pt, som, somLance, salvar, ganhaXP, S: () => S, setAba: k => { abaAtual = k; } });
+const Plano = window.PlanoMod({ relatar, X, Tabuleiro, Motor, tela, irAba, esc, pt, som, somLance, salvar, ganhaXP, carregarQuietos: () => carregarQuietos(), S: () => S, setAba: k => { abaAtual = k; } });
 const Kotov = window.KotovMod({ relatar, trilha: () => Trilha, X, Tabuleiro, Motor, tela, irAba, esc, pt, som, somLance, salvar, ganhaXP, pzCarregado, PZ: () => PZ, S: () => S, setAba: k => { abaAtual = k; } });
 /* tática "estudada" (Peres: aí o pilar Tática sai do ciclo): lições de mates e táticas feitas e nenhum tema abaixo de 70% */
 function temaFraco() {
@@ -6956,6 +7215,29 @@ Jornada = window.JornadaMod({
   iniciarPartida, vencidos, abertVencidas, revisaoPuzzles: () => revisaoPuzzles(), revisarAberturas: () => revisarAberturas(),
   treinoTema: t => treinoTema(t), telaBiblioteca: () => telaTrilha(),
 });
+/* relógio do Estudo do dia: conta só o tempo com o app na tela, a partir do primeiro "Começar";
+   avisa quando faltam 2 minutos e quando o tempo escolhido acaba */
+function toast(msg, ms) {
+  $$('.toast').forEach(t => t.remove());
+  const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.innerHTML = msg;
+  t.onclick = () => t.remove(); document.body.appendChild(t); setTimeout(() => t.remove(), ms || 7000);
+}
+function tempoDoDia(d) { return d.tempo != null ? d.tempo : (S.cfg.tempo != null ? S.cfg.tempo : 30); }
+let tickAnt = Date.now();
+setInterval(() => {
+  const agora = Date.now(), dt = Math.min(30, (agora - tickAnt) / 1000); tickAnt = agora;
+  const d = dia(); if (!d.estudo || document.visibilityState !== 'visible') return;
+  d.seg = (d.seg || 0) + dt;
+  const lim = tempoDoDia(d) * 60; if (!lim) return;
+  if (d.seg >= lim && d.av !== 2) {
+    d.av = 2; salvar(); som('certo');
+    toast(`<b>⏱️ Seus ${lim / 60} minutos acabaram.</b><span>Ótimo treino! Pode parar aqui: o que faltou fica para amanhã.</span>`, 12000);
+    if (abaAtual === 'inicio' && $('.ed')) telaInicio();
+  } else if (lim >= 600 && d.seg >= lim - 120 && !d.av) {
+    d.av = 1; salvar();
+    toast('<b>⏱️ Faltam 2 minutos.</b><span>Termine o exercício em que está.</span>');
+  }
+}, 5000);
 try { temporadaNatal(); } catch (e) { console.error(e); }
 aplicarTabuleiro();
 irAba('inicio');
