@@ -3667,7 +3667,7 @@ function salvarResultado(J, L) {
   L.filter(p => p.lado === eu && ['erro', 'capi', 'perdeu'].includes(p.cls) && p.best && wp(p.bestScore) > 30).forEach(p => {
     if (S.meus.some(x => x.fen === p.fen)) return;
     const alts = p.scores.filter(x => wp(x.s) >= wp(p.bestScore) - 2).map(x => x.u);
-    S.meus.push({ id: 'm' + Date.now().toString(36) + p.i, fen: p.fen, line: [p.best], alts, themes: ['meus-erros'], rating: S.rating, origem: K.hoje(), tipo: p.tipo, fase: p.fase, jogou: K.pt(p.san), tr: { e: 0, due: K.emDias(1), erros: 0 } }); novos++;
+    S.meus.push({ id: 'm' + Date.now().toString(36) + p.i, fen: p.fen, line: [p.best], alts, themes: ['meus-erros'], rating: S.rating, origem: K.hoje(), tipo: p.tipo, fase: p.fase, jogou: K.pt(p.san), u: p.u, castigo: (L[p.i + 1] || {}).best || null, tr: { e: 0, due: K.emDias(1), erros: 0 } }); novos++;
   });
   if (S.meus.length > 300) S.meus = S.meus.slice(-300);
   const resumo = { prec, precAdv: precisao(L, eu === 'w' ? 'b' : 'w'), cont: contar(L, eu) };
@@ -3751,7 +3751,7 @@ function resumo(main, J, L, novos) {
     <button class="btn pri grande larg" id="rv-ir">Revisar lance a lance</button>
     ${meusErros.length ? `<button class="btn larg" id="rv-refazer">${meusErros.length > 1 ? `Tentar de novo seus ${meusErros.length} erros` : "Tentar de novo seu erro"}</button>` : ''}
     ${mom.length ? `<section class="secao"><header><h2>Momentos-chave</h2></header>${mom.map(p => `<button class="card click" data-ply="${p.i}"><div class="linha" style="gap:10px">${selo(p.cls, 26)}<div class="cresce"><b>${p.num}${p.lado === 'w' ? '.' : '…'} ${K.esc(K.pt(p.san))}</b> <span class="muted">${p.lado === eu ? 'você' : 'adversário'}</span><br><span class="muted" style="font-size:.85rem">${CLS[p.cls].n}${p.bestSan ? ' · melhor era ' + K.esc(K.pt(p.bestSan)) : ''}</span></div></div></button>`).join('')}</section>` : ''}
-    <p class="muted" style="font-size:.82rem">${novos ? `${novos} posição${novos > 1 ? 'ões viraram' : ' virou'} exercício na <b>Trilha de recuperação</b> (volta amanhã). ` : ''}Motor simples (3 lances de profundidade): use os números como estimativa.</p>
+    <p class="muted" style="font-size:.82rem">${novos ? `${novos} posição${novos > 1 ? 'ões viraram' : ' virou'} exercício na <b>Trilha de recuperação</b> (volta amanhã). ` : ''}${(() => { const n = L.filter(p => p.lado === J.cor && ['erro', 'capi', 'perdeu'].includes(p.cls) && p.tipo === 'posicional').length; return n ? `🌿 ${n} ${n > 1 ? 'erros foram' : 'erro foi'} em posição sem tática: ${n > 1 ? 'eles entram' : 'ele entra'} em <b>Preparar o plano → Sem nada pronto</b>. ` : ''; })()}Motor simples (3 lances de profundidade): use os números como estimativa.</p>
     ${J.depois ? '<button class="btn larg" id="an-depois">Começar a partida nova</button>' : ''}`;
   main.scrollTop = 0;
   main.querySelector('#rv-ir').onclick = () => passo(main, J, L, primeiro(L, eu));
@@ -4516,6 +4516,27 @@ function sortear(lista, vistosArr) {
   const perto = base.map(p => [Math.abs(p.rating - r) + Math.random() * 200, p]).sort((a, b) => a[0] - b[0]);
   return perto.length ? perto[Math.floor(Math.random() * Math.min(8, perto.length))][1] : null;
 }
+/* seus erros em posição sem tática (a análise classifica como "posicional"), no formato das posições calmas */
+function meusCalmos() {
+  const r = [], fens = new Set();
+  const por = (fen, melhor, ruim, jogou, extra) => {
+    if (!fen || !melhor || fens.has(fen)) return; fens.add(fen);
+    if (!ruim && jogou) { try { const c = new X.Chess(fen), m = c.moves().find(x => K.pt(c.san(x)) === jogou); if (m) ruim = c.uci(m); } catch (e) { return; } }
+    r.push(Object.assign({ fen, ok: [melhor], melhor, ruim: ruim || null, castigo: null, rating: S().rating, meu: true, jogou }, extra));
+  };
+  /* 1) os erros que já viraram exercício (Trilha) */
+  (S().meus || []).forEach(p => { if (p.tipo === 'posicional' && p.line) por(p.fen, p.line[0], p.u, p.jogou, { id: p.id, ok: [...new Set([p.line[0], ...(p.alts || [])])], castigo: p.castigo || null, rating: p.rating || S().rating }); });
+  /* 2) a lista de erros de cada partida analisada (jogadas no app e importadas) */
+  const listas = (S().jogos || []).map(j => j.erros).concat(Object.values(S().importadas || {}).map(j => j.erros));
+  listas.forEach(l => (l || []).forEach(e => { if (e.tipo === 'posicional') por(e.fen, e.b, e.u, e.san, { id: 'e' + (e.fen || '').replace(/[^a-z0-9]/gi, '').slice(0, 40) }); }));
+  return r;
+}
+/* o modo calmo puxa uma posição das suas partidas a cada 2, se houver alguma ainda não vista */
+async function proximaCalma() {
+  const meus = meusCalmos(), vistos = new Set(st().vistos), novos = meus.filter(p => !vistos.has(p.id));
+  if (novos.length && Math.random() < .5) return novos[Math.floor(Math.random() * novos.length)];
+  return sortear(await K.carregarQuietos(), st().vistos);
+}
 function marcarVisto(id) { const s = st(); s.vistos.push(id); if (s.vistos.length > 400) s.vistos = s.vistos.slice(-400); }
 
 /* ---------- telas ---------- */
@@ -4523,16 +4544,18 @@ function inicio(volta) {
   K.setAba('taticas');
   const voltar = volta || (() => K.irAba('taticas'));
   K.tela('Preparar o plano', main => {
-    const s = st();
+    const s = st(), nMeus = meusCalmos().length;
     main.innerHTML = `<section class="card" style="gap:10px"><h2>Quando ainda não há nada pronto</h2>
       <p class="muted" style="font-size:.92rem;margin:0">Ver o golpe pronto é uma habilidade. Preparar o golpe é outra. Aqui você treina o momento antes.</p>
       <div class="kt-passos"><div><b>1</b><span><b>Alvo:</b> o que você quer ganhar ou atacar?</span></div><div><b>2</b><span><b>O que falta:</b> que peça ainda não ajuda? Que defensor atrapalha?</span></div><div><b>3</b><span><b>O lance:</b> um lance calmo que resolva o que falta.</span></div></div>
       <button class="btn pri larg" id="pl-golpe">🎯 Preparar o golpe</button>
       <span class="muted" style="font-size:.84rem;margin-top:-4px">O golpe existe, mas ainda não funciona. Ache o lance que o prepara.${s.a.n ? ` · ${s.a.n} feitas, ${s.a.prep} preparações certas` : ''}</span>
       <button class="btn larg" id="pl-calmo">🌿 Sem nada pronto</button>
-      <span class="muted" style="font-size:.84rem;margin-top:-4px">Posição calma. Escolha a peça a melhorar, o alvo e um lance seguro.${s.b.n ? ` · ${s.b.n} feitas, ${s.b.junto} com plano e lance juntos` : ''}</span></section>`;
+      <span class="muted" style="font-size:.84rem;margin-top:-4px">Posição calma. Escolha a peça a melhorar, o alvo e um lance seguro.${s.b.n ? ` · ${s.b.n} feitas, ${s.b.junto} com plano e lance juntos` : ''}${nMeus ? ` Metade vem das suas partidas.` : ''}</span>
+      ${nMeus ? `<button class="btn larg" id="pl-meus">♟️ Só das suas partidas (${nMeus})</button><span class="muted" style="font-size:.84rem;margin-top:-4px">Os momentos sem tática em que você errou, tirados da Análise.</span>` : '<span class="muted" style="font-size:.8rem">Analise suas partidas: os erros em posição sem tática viram treino aqui.</span>'}</section>`;
     main.querySelector('#pl-golpe').onclick = async () => { main.innerHTML = '<p class="muted">Carregando posições…</p>'; const l = await carregar(); if (!l.length) return falhou(main); golpe(sortear(l, st().vistos), voltar); };
-    main.querySelector('#pl-calmo').onclick = async () => { main.innerHTML = '<p class="muted">Carregando posições…</p>'; const l = await K.carregarQuietos(); if (!l.length) return falhou(main); calmo(sortear(l, st().vistos), voltar); };
+    main.querySelector('#pl-calmo').onclick = async () => { main.innerHTML = '<p class="muted">Carregando posições…</p>'; const l = await K.carregarQuietos(); if (!l.length && !meusCalmos().length) return falhou(main); calmo(await proximaCalma(), voltar); };
+    const bm = main.querySelector('#pl-meus'); if (bm) bm.onclick = () => calmo(sortear(meusCalmos(), st().vistos), voltar, true);
   }, { voltar, cat: 'treinar' });
 }
 function falhou(main) { main.innerHTML = '<div class="aviso mal"><strong>As posições não carregaram.</strong><span>Abra o app com internet uma vez e tente de novo.</span></div>'; }
@@ -4617,10 +4640,10 @@ function golpe(p, voltar) {
 }
 
 /* Modo 2: sem nada pronto */
-function calmo(p, voltar) {
+function calmo(p, voltar, soMeus) {
   K.tela('Sem nada pronto', main => {
     const ch = new X.Chess(p.fen), eu = corDe(ch), ele = eu === 'w' ? 'b' : 'w';
-    const { tit, fb, bts } = cabecalho(main, ch, p.rating);
+    const { tit, fb, bts } = cabecalho(main, ch, p.meu ? 'sua partida' : p.rating);
     const pecas = pecasPorAtividade(ch), fr = fraquezas(ch), esc = { peca: null, alvo: null };
     let fase = 'peca';
     const tb = new K.Tabuleiro(main.querySelector('.tb'), { orient: eu, pode: c => fase === 'lance' && c === eu, aoMover: mv => lance(uciDe(mv)) });
@@ -4650,7 +4673,7 @@ function calmo(p, voltar) {
       if (!ch.find(u)) return;
       fase = 'fim'; fb.innerHTML = aviso('info', 'O motor está conferindo…', '');
       let seguro = p.ok.includes(u);
-      if (!seguro && u !== p.ruim) { const r = await K.Motor.run(p.fen, { depth: 3, multi: true, todas: true }); const x = (r.scores || []).find(y => y.u === u); seguro = !!x && x.s >= r.bestScore - 60; }
+      if (!seguro && (p.meu || u !== p.ruim)) { const r = await K.Motor.run(p.fen, { depth: 3, multi: true, todas: true }); const x = (r.scores || []).find(y => y.u === u); seguro = !!x && x.s >= r.bestScore - 60; }
       const mob = s => (pecas.find(q => q.s === s) || {}).mob;
       const minMob = pecas.length ? pecas[0].mob : 0;
       const pecaOk = !!esc.peca && mob(esc.peca) <= minMob + 1;
@@ -4670,14 +4693,15 @@ function calmo(p, voltar) {
       tit.textContent = junto ? 'Plano e lance juntos!' : seguro ? 'Lance seguro' : 'Esse lance perde algo';
       const fraqTxt = fr.length ? fr.slice(0, 4).map(f => `${f.s} (${f.por})`).join(', ') : 'nenhuma fraqueza óbvia — aí o plano é melhorar as peças';
       fb.innerHTML = `<div class="kt-check">
-        <div>${seguro ? '✅' : '❌'} Lance: <b>${K.esc(sanDe(p.fen, u))}</b> ${seguro ? 'é seguro.' : u === p.ruim ? `era a tentação. Na partida real veio ${K.esc(sanDe(new X.Chess(p.fen).fen(), p.ruim))} e a resposta ${K.esc((() => { const c = new X.Chess(p.fen); c.play(p.ruim); return sanDe(c.fen(), p.castigo); })())}.` : 'perde para os melhores lances.'}</div>
+        <div>${seguro ? '✅' : '❌'} Lance: <b>${K.esc(sanDe(p.fen, u))}</b> ${seguro ? 'é seguro.' : !p.meu && u === p.ruim ? `era a tentação. Na partida real veio ${K.esc(sanDe(new X.Chess(p.fen).fen(), p.ruim))} e a resposta ${K.esc((() => { const c = new X.Chess(p.fen); c.play(p.ruim); return sanDe(c.fen(), p.castigo); })())}.` : 'perde para os melhores lances.'}</div>
+        ${p.meu && p.jogou ? `<div>📌 ${u === p.ruim ? `Você repetiu o lance da partida (<b>${K.esc(p.jogou)}</b>)` : `Na partida você jogou <b>${K.esc(p.jogou)}</b>`}${p.castigo ? `; contra ele, a melhor resposta é ${K.esc((() => { try { const c = new X.Chess(p.fen); c.play(p.ruim); return sanDe(c.fen(), p.castigo); } catch (e) { return '?'; } })())}` : ''}.${u === p.ruim ? ' Vale olhar o lance do motor com calma.' : seguro ? ' Desta vez, com plano, saiu melhor.' : ''}</div>` : ''}
         <div>${!esc.peca ? '➖ Peça: você pulou.' : pecaOk ? `✅ Peça: ${K.esc(nomeEm(ch, esc.peca))} tem só ${mob(esc.peca)} casa${mob(esc.peca) === 1 ? '' : 's'}.` : `💡 Peça: ${K.esc(nomeEm(ch, esc.peca))} tem ${mob(esc.peca)} casas; ${K.esc(nomeEm(ch, pecas[0].s))} tem só ${minMob}.`}</div>
         <div>${!esc.alvo ? '➖ Alvo: você pulou.' : alvoOk ? `✅ Alvo: ${esc.alvo} é mesmo uma fraqueza.` : '💡 Alvo: o app não vê fraqueza ali.'} Fraquezas dele (em verde): ${K.esc(fraqTxt)}.</div>
         <div>${junto ? '✅ Seu lance serviu ao plano.' : seguro ? `🟡 Seguro, mas ${esc.peca || esc.alvo ? 'não usou a peça nem mirou o alvo que você escolheu' : 'sem plano declarado'}.` : '➖ Plano: primeiro, não perder nada.'}</div>
         <div>🤖 O motor prefere <b>${K.esc(sanDe(p.fen, mel))}</b> (seta azul)${depoisMel != null ? `: ${K.esc(nomeEm(ch, mel.slice(0, 2)))} vai de ${antes} para ${depoisMel} casa${depoisMel === 1 ? '' : 's'}` : ''}${melMira.length ? `, mirando ${melMira.map(f => f.s).join(', ')}` : ''}.</div>
         <span class="muted" style="font-size:.8rem">Peça menos ativa e fraquezas são pistas do app (contagem de casas e defensores), não verdade absoluta.</span></div>`;
       bts.innerHTML = '<button class="btn pri larg" id="pl-prox">Próxima posição</button><button class="btn larg" id="pl-sair">Sair</button>';
-      bts.querySelector('#pl-prox').onclick = async () => calmo(sortear(await K.carregarQuietos(), st().vistos), voltar);
+      bts.querySelector('#pl-prox').onclick = async () => calmo(soMeus ? sortear(meusCalmos(), st().vistos) : await proximaCalma(), voltar, soMeus);
       bts.querySelector('#pl-sair').onclick = () => inicio(voltar);
     }
     passo();
@@ -4687,7 +4711,7 @@ function cartao() {
   const s = S().plano, n = s ? (s.a ? s.a.n : 0) + (s.b ? s.b.n : 0) : 0;
   return `<button class="card click" data-m="plano"><div class="linha"><div class="cresce"><h3>Preparar o plano</h3><span class="muted" style="font-size:.88rem">Quando o golpe ainda não está pronto: alvo, o que falta, o lance calmo.</span></div><span class="chip">${n || 'novo'}</span></div></button>`;
 }
-return { inicio, cartao, carregar, _t: { mobilidade, pecasPorAtividade, fraquezas, mira, porquePreparou } };
+return { inicio, cartao, carregar, _t: { mobilidade, pecasPorAtividade, fraquezas, mira, porquePreparou, meusCalmos } };
 };
 if (typeof module !== 'undefined') module.exports = raiz.PlanoMod;
 })(typeof window !== 'undefined' ? window : globalThis);
