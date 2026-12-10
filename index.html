@@ -2634,11 +2634,14 @@ function telaImportar() {
 function telaDiagnostico() {
   tela('Seu diagnóstico', main => {
     const imp = Object.values(S().importadas || {});
-    if (!imp.length) { main.innerHTML = '<div class="vazio"><h3>Nenhuma partida analisada ainda</h3><p>Importe suas partidas para ver o diagnóstico.</p></div>'; return; }
+    const doApp = (S().jogos || []).filter(j => Array.isArray(j.erros));
+    const todas = imp.concat(doApp);
+    if (!todas.length) { main.innerHTML = '<div class="vazio"><h3>Nenhuma partida analisada ainda</h3><p>Importe suas partidas para ver o diagnóstico.</p></div>'; return; }
     const lances = { abertura: 0, meio: 0, final: 0 }, errosF = { abertura: 0, meio: 0, final: 0 }, tipos = {};
     let somaPrec = 0, totErros = 0;
-    imp.forEach(g => { somaPrec += g.prec; Object.keys(lances).forEach(f => lances[f] += (g.porFase || {})[f] || 0); g.erros.forEach(e => { errosF[e.fase]++; tipos[e.tipo] = (tipos[e.tipo] || 0) + 1; totErros++; }); });
-    const prec = Math.round(somaPrec / imp.length);
+    let nPrec = 0;
+    todas.forEach(g => { if (g.prec != null) { somaPrec += g.prec; nPrec++; } Object.keys(lances).forEach(f => lances[f] += (g.porFase || {})[f] || 0); (g.erros || []).forEach(e => { if (g.porFase) errosF[e.fase]++; if (e.tipo) { tipos[e.tipo] = (tipos[e.tipo] || 0) + 1; totErros++; } }); });
+    const prec = nPrec ? Math.round(somaPrec / nPrec) : 0;
     const taxa = f => lances[f] ? errosF[f] / lances[f] * 10 : 0;
     const fases = ['abertura', 'meio', 'final'];
     const maxT = Math.max(.5, ...fases.map(taxa));
@@ -2650,23 +2653,24 @@ function telaDiagnostico() {
       'tatica-perdida': ['Você deixa passar táticas que ganham material.', 'Jogar "Motivo tático"', () => K.Jogos.jogar(K.Jogos.JOGOS.find(j => j.id === 'motivo')), 'Treinar táticas', () => K.treinoAdaptativo()],
       'mate-perdido': ['Você não enxergou mates que estavam lá.', 'Mates em 2', () => K.treinoTema('mate2'), 'Mates em 1', () => K.treinoTema('mate1')],
       'permitiu-mate': ['Seu rei ficou exposto a mates.', 'Mate do corredor', () => K.treinoTema('corredor'), 'Partida pensada', () => { S().cfg.pensada = true; K.salvar(); K.irAba('jogar'); }],
-      'posicional': ['Seus erros são de plano, não de tática.', 'Adivinhe o lance do mestre', () => telaMestres(), 'Plano no meio-jogo', () => K.abrirLicao('meiojogo')],
+      'posicional': ['Seus erros são de plano, não de tática.', 'Preparar o plano', () => K.plano().inicio(telaDiagnostico), 'Adivinhe o lance do mestre', () => telaMestres()],
     };
     const RECO_FASE = { abertura: ['Treinar aberturas', () => K.telaAberturas()], meio: ['Treinar táticas', () => K.treinoAdaptativo()], final: ['Treinar finais', () => K.telaFinais()] };
     const r = RECO[piorTipo];
     main.innerHTML = `
-      <section class="numeros"><div class="numero"><b>${imp.length}</b><span>partidas analisadas</span></div><div class="numero"><b>${prec}%</b><span>precisão média</span></div><div class="numero"><b>${(totErros / imp.length).toFixed(1).replace('.', ',')}</b><span>erros graves por partida</span></div></section>
+      <section class="numeros"><div class="numero"><b>${todas.length}</b><span>partidas analisadas</span></div><div class="numero"><b>${prec}%</b><span>precisão média</span></div><div class="numero"><b>${(totErros / todas.length).toFixed(1).replace('.', ',')}</b><span>erros graves por partida</span></div></section>
       ${r ? `<section class="painel continuar"><span class="eyebrow">O que treinar agora</span><h2>${esc(r[0])}</h2>
         <div class="barra-btns"><button class="btn pri" id="reco1">${esc(r[1])}</button><button class="btn" id="reco2">${esc(r[3])}</button></div></section>` : ''}
-      <section class="card"><h3>Onde você erra</h3><span class="muted" style="font-size:.82rem">Erros graves a cada 10 lances seus, por fase da partida.</span>
+      ${imp.length ? `<section class="card"><h3>Onde você erra</h3><span class="muted" style="font-size:.82rem">Erros graves a cada 10 lances seus, por fase da partida.</span>
         ${fases.map(f => `<div class="pilha" style="gap:4px"><div class="linha"><span class="cresce">${K.FASE_NOME[f]}</span><span class="num muted" style="font-size:.85rem">${taxa(f).toFixed(1).replace('.', ',')} · ${lances[f]} lances</span></div><div class="mini-barra" style="height:8px"><i style="width:${Math.round(taxa(f) / maxT * 100)}%;background:${f === piorFase ? 'var(--bad)' : 'var(--accent)'}"></i></div></div>`).join('')}
-        <button class="btn peq" id="reco-fase">${esc(RECO_FASE[piorFase][0])}</button></section>
-      <section class="card"><h3>Que tipo de erro</h3>
-        ${tiposOrd.length ? tiposOrd.map(([t, n]) => `<div class="pilha" style="gap:4px"><div class="linha"><span class="cresce">${K.TIPO_ERRO[t]}</span><span class="num muted" style="font-size:.85rem">${n} · ${Math.round(n / totErros * 100)}%</span></div><div class="mini-barra" style="height:8px"><i style="width:${Math.round(n / tiposOrd[0][1] * 100)}%"></i></div></div>`).join('') : '<p class="muted">Nenhum erro grave. Ótimo sinal!</p>'}</section>
+        <button class="btn peq" id="reco-fase">${esc(RECO_FASE[piorFase][0])}</button></section>` : ''}
+      <section class="card"><h3>Que tipo de erro</h3><span class="muted" style="font-size:.82rem">Erros graves de ${todas.length} partida${todas.length > 1 ? 's' : ''}${doApp.length && imp.length ? ' (importadas e jogadas aqui)' : ''}. Cada tipo tem seu treino.</span>
+        ${tiposOrd.length ? tiposOrd.map(([t, n]) => `<div class="pilha dg-tipo" style="gap:4px"><div class="linha"><span class="cresce">${esc(K.TIPO_ERRO[t] || t)}</span><span class="num muted" style="font-size:.85rem">${n} · ${Math.round(n / totErros * 100)}%</span>${RECO[t] ? `<button class="btn peq" data-treino="${t}" title="${esc(RECO[t][1])}">Treinar</button>` : ''}</div><div class="mini-barra" style="height:8px"><i style="width:${Math.round(n / tiposOrd[0][1] * 100)}%${t === piorTipo ? ';background:var(--bad)' : ''}"></i></div>${RECO[t] ? `<span class="muted" style="font-size:.78rem">${esc(RECO[t][1])}</span>` : ''}</div>`).join('') : '<p class="muted">Nenhum erro grave. Ótimo sinal!</p>'}</section>
       <button class="card click" id="ir-meus"><h3>Meus erros</h3><span class="muted" style="font-size:.85rem">${(S().meus || []).length} posições das suas partidas viraram exercício.</span></button>
-      <section class="secao"><header><h2>Partidas analisadas</h2></header><div class="card" style="gap:0">${imp.sort((a, b) => (b.data || '').localeCompare(a.data || '')).map(g => `<div class="linha" style="padding:8px 0;border-bottom:1px solid var(--line)"><span class="cresce">vs ${esc(g.adversario)} <span class="muted" style="font-size:.8rem">· ${esc(g.plat)}</span></span><span class="chip ${RES[g.resultado || 'e'][0]}">${RES[g.resultado || 'e'][1]}</span><span class="num" style="font-size:.85rem;min-width:3.2em;text-align:right">${g.prec}%</span></div>`).join('')}</div></section>`;
+      ${imp.length ? `<section class="secao"><header><h2>Partidas importadas</h2></header><div class="card" style="gap:0">${imp.sort((a, b) => (b.data || '').localeCompare(a.data || '')).map(g => `<div class="linha" style="padding:8px 0;border-bottom:1px solid var(--line)"><span class="cresce">vs ${esc(g.adversario)} <span class="muted" style="font-size:.8rem">· ${esc(g.plat)}</span></span><span class="chip ${RES[g.resultado || 'e'][0]}">${RES[g.resultado || 'e'][1]}</span><span class="num" style="font-size:.85rem;min-width:3.2em;text-align:right">${g.prec}%</span></div>`).join('')}</div></section>` : ''}`;
     if (r) { $('#reco1', main).onclick = r[2]; $('#reco2', main).onclick = r[4]; }
-    $('#reco-fase', main).onclick = RECO_FASE[piorFase][1];
+    const rf = $('#reco-fase', main); if (rf) rf.onclick = RECO_FASE[piorFase][1];
+    $$('[data-treino]', main).forEach(b => b.onclick = () => RECO[b.dataset.treino][2]());
     $('#ir-meus', main).onclick = () => K.treinoTema('meus-erros');
   }, { voltar: telaImportar });
 }
@@ -3751,6 +3755,7 @@ function resumo(main, J, L, novos) {
     <button class="btn pri grande larg" id="rv-ir">Revisar lance a lance</button>
     ${meusErros.length ? `<button class="btn larg" id="rv-refazer">${meusErros.length > 1 ? `Tentar de novo seus ${meusErros.length} erros` : "Tentar de novo seu erro"}</button>` : ''}
     ${mom.length ? `<section class="secao"><header><h2>Momentos-chave</h2></header>${mom.map(p => `<button class="card click" data-ply="${p.i}"><div class="linha" style="gap:10px">${selo(p.cls, 26)}<div class="cresce"><b>${p.num}${p.lado === 'w' ? '.' : '…'} ${K.esc(K.pt(p.san))}</b> <span class="muted">${p.lado === eu ? 'você' : 'adversário'}</span><br><span class="muted" style="font-size:.85rem">${CLS[p.cls].n}${p.bestSan ? ' · melhor era ' + K.esc(K.pt(p.bestSan)) : ''}</span></div></div></button>`).join('')}</section>` : ''}
+    ${(() => { const t = {}; meusErros.forEach(p => { if (p.tipo) t[p.tipo] = (t[p.tipo] || 0) + 1; }); const l = Object.entries(t).sort((a, b) => b[1] - a[1]); return l.length && K.tipoErro ? `<section class="card" style="gap:6px"><h3>Que tipo de erro</h3>${l.map(([k, n]) => `<div class="linha"><span class="num rv-n">${n}</span><span class="cresce">${K.esc(K.tipoErro[k] || k)}</span></div>`).join('')}${K.diagnostico ? '<button class="btn peq" id="rv-diag">Ver todas as partidas e o treino de cada tipo</button>' : ''}</section>` : ''; })()}
     <p class="muted" style="font-size:.82rem">${novos ? `${novos} posição${novos > 1 ? 'ões viraram' : ' virou'} exercício na <b>Trilha de recuperação</b> (volta amanhã). ` : ''}${(() => { const n = L.filter(p => p.lado === J.cor && ['erro', 'capi', 'perdeu'].includes(p.cls) && p.tipo === 'posicional').length; return n ? `🌿 ${n} ${n > 1 ? 'erros foram' : 'erro foi'} em posição sem tática: ${n > 1 ? 'eles entram' : 'ele entra'} em <b>Preparar o plano → Sem nada pronto</b>. ` : ''; })()}Motor simples (3 lances de profundidade): use os números como estimativa.</p>
     ${J.depois ? '<button class="btn larg" id="an-depois">Começar a partida nova</button>' : ''}`;
   main.scrollTop = 0;
@@ -3760,6 +3765,7 @@ function resumo(main, J, L, novos) {
   const rf = main.querySelector('#rv-refazer'); if (rf) rf.onclick = () => refazer(main, J, L, meusErros, 0);
   const dp = main.querySelector('#an-depois'); if (dp) dp.onclick = J.depois;
   const am = main.querySelector('#rv-arm'); if (am) am.onclick = () => K.armadilhas().abrir(ar.a);
+  const dg = main.querySelector('#rv-diag'); if (dg) dg.onclick = () => K.diagnostico();
 }
 /* começa no primeiro lance seu fora da teoria */
 function primeiro(L, eu) { const p = L.find(x => x.cls && !x.livro); return p ? p.i + 1 : 1; }
@@ -6308,7 +6314,7 @@ function telaJogar() {
       <button class="card click" id="ir-diario"><div class="linha"><span class="ico-cfg">${ICON.lapis}</span><div class="cresce"><h3>Diário de erros e decisões</h3><span class="muted" style="font-size:.85rem">${(S.decisoes || []).length} trocas de lance · ${(S.notas || []).length} anotações. Veja se voltar atrás costuma ajudar você.</span></div></div></button>
       <section class="secao"><header><h2>Suas partidas online</h2></header>
         <button class="card click" id="ir-import"><h3>Importar do Chess.com ou Lichess</h3><span class="muted" style="font-size:.85rem">Analise suas partidas de verdade. Seus erros viram exercícios.</span></button>
-        ${Object.keys(S.importadas || {}).length ? `<button class="card click" id="ir-diag"><h3>Seu diagnóstico</h3><span class="muted" style="font-size:.85rem">Onde e como você perde pontos.</span></button>` : ''}</section>`;
+        ${Object.keys(S.importadas || {}).length || (S.jogos || []).some(j => Array.isArray(j.erros)) ? `<button class="card click" id="ir-diag"><h3>Seu diagnóstico</h3><span class="muted" style="font-size:.85rem">Onde e como você perde pontos.</span></button>` : ''}</section>`;
     $('#refute-j', main).onclick = e => { cfg.refuteJogo = !cfgOn('refuteJogo'); salvar(); e.currentTarget.setAttribute('aria-pressed', cfg.refuteJogo); };
     $('#pensada', main).onclick = e => { cfg.pensada = !cfg.pensada; salvar(); e.currentTarget.setAttribute('aria-pressed', cfg.pensada); $('#pensada-modo', main).hidden = !cfg.pensada; };
     ligarModoPensada(main);
@@ -6842,7 +6848,7 @@ function explicar(fenAntes, u, a, b) {
 /* ---------- análise pós-partida ---------- */
 /* a revisão da partida mora em revisao.js */
 function analisar(J) { return Revisao.analisar(J); }
-const TIPO_ERRO = { 'peca-solta': 'Deixou peça solta', 'tatica-perdida': 'Não viu uma tática', 'mate-perdido': 'Não viu um mate', 'permitiu-mate': 'Permitiu mate', 'posicional': 'Lance posicional ruim' };
+const TIPO_ERRO = { 'peca-solta': 'Deixou peça solta', 'tatica-perdida': 'Não viu uma tática', 'mate-perdido': 'Não viu um mate', 'permitiu-mate': 'Permitiu mate', 'posicional': 'Sem tática: lance sem plano' };
 const FASE_NOME = { abertura: 'Abertura', meio: 'Meio-jogo', final: 'Final' };
 function faseDe(ch, ply) {
   if (ply < 20) return 'abertura';
@@ -7202,9 +7208,9 @@ const Estudo = window.EstudoMod({
   silencioso: (J, f) => Revisao.silencioso(J, f), trilha: () => Trilha,
   S: () => S, setAba: k => { abaAtual = k; }, Jogos, FASE_NOME, TIPO_ERRO,
   treinoAdaptativo: () => treinoAdaptativo(), treinoTema: t => treinoTema(t), abrirLicao: id => abrirLicao(id),
-  telaAberturas: () => telaAberturas(), telaFinais: () => telaFinais(),
+  telaAberturas: () => telaAberturas(), telaFinais: () => telaFinais(), plano: () => Plano,
 });
-const Revisao = window.RevisaoMod({ X, C, Motor, Tabuleiro, tela, esc, pt, S: () => S, salvar, hoje, emDias, explicar, botaoExplicar, faseDe, relatar, som, somLance, pecaSvg, setAba: k => { abaAtual = k; }, irAba, armadilhas: () => Armadilhas });
+const Revisao = window.RevisaoMod({ X, C, Motor, Tabuleiro, tela, esc, pt, S: () => S, salvar, hoje, emDias, explicar, botaoExplicar, faseDe, relatar, som, somLance, pecaSvg, setAba: k => { abaAtual = k; }, irAba, armadilhas: () => Armadilhas, tipoErro: TIPO_ERRO, diagnostico: () => Estudo.telaDiagnostico() });
 const Armadilhas = window.ArmadilhasMod({ relatar, X, Tabuleiro, Motor, tela, irAba, esc, pt, som, somLance, salvar, ganhaXP, S: () => S, setAba: k => { abaAtual = k; } });
 const Plano = window.PlanoMod({ relatar, X, Tabuleiro, Motor, tela, irAba, esc, pt, som, somLance, salvar, ganhaXP, carregarQuietos: () => carregarQuietos(), S: () => S, setAba: k => { abaAtual = k; } });
 const Kotov = window.KotovMod({ relatar, trilha: () => Trilha, X, Tabuleiro, Motor, tela, irAba, esc, pt, som, somLance, salvar, ganhaXP, pzCarregado, PZ: () => PZ, S: () => S, setAba: k => { abaAtual = k; } });
