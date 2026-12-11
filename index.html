@@ -1616,6 +1616,95 @@ else root.Conteudo = DADOS;
 
 </script>
 <script>
+/* ================= Motores fortes: Stockfish + Maia (lc0) via zerofish, do Lichess =================
+   Só no app instalado (dist/fortes). Precisa de crossOriginIsolated (o sw.js injeta COOP/COEP).
+   Sem isso (artifact, iOS, 1ª abertura) tudo cai no motor próprio: quem chama testa Fortes.ok().
+   Licenças: Stockfish e lc0 GPL-3, Maia GPL-3 (CSSLab), zerofish AGPL/GPL (Lichess). */
+window.Fortes = (() => {
+  const NIVEIS = [1100, 1200, 1300, 1400, 1500, 1600, 1700, 1800, 1900];
+  const base = () => new URL('fortes/', location.href).href;
+  let zf = null, iniciando = null, falhou = false, fila = Promise.resolve();
+  const redes = new Map();
+
+  const suportado = () => location.protocol !== 'file:' && typeof SharedArrayBuffer !== 'undefined' && self.crossOriginIsolated === true && 'DecompressionStream' in self && typeof WebAssembly === 'object';
+  const ok = () => suportado() && !falhou;
+
+  /* 1ª abertura depois de instalar o sw: a página ainda não está isolada. Recarrega uma vez. */
+  function garantirIsolamento() {
+    if (self.crossOriginIsolated || !('serviceWorker' in navigator) || location.protocol === 'file:') return;
+    try { if (sessionStorage.getItem('xb-coi')) return; } catch (e) { return; }
+    const tentar = () => { sessionStorage.setItem('xb-coi', '1'); location.reload(); };
+    /* sw novo (com os cabeçalhos) assumiu a página: recarrega para ela nascer isolada */
+    navigator.serviceWorker.addEventListener('controllerchange', tentar, { once: true });
+    /* sw já controla mas a página não está isolada (aberta antes dele): recarrega uma vez */
+    if (navigator.serviceWorker.controller) navigator.serviceWorker.ready.then(() => setTimeout(() => { if (!self.crossOriginIsolated && !sessionStorage.getItem('xb-coi')) tentar(); }, 1500));
+  }
+
+  async function motor() {
+    if (zf) return zf;
+    if (!suportado()) throw new Error('sem isolamento');
+    if (!iniciando) iniciando = (async () => {
+      const m = await import(base() + 'zerofish.js');
+      zf = await m.default({ locator: f => base() + f });
+      /* o zerofish liga o Chess960 (roque escrito "rei toma torre", e1h1); o app usa o roque clássico, e1g1 */
+      try { zf.all('setoption name UCI_Chess960 value false'); } catch (e) { /* normalizar() cobre */ }
+      return zf;
+    })().catch(e => { falhou = true; iniciando = null; throw e; });
+    return iniciando;
+  }
+
+  async function baixarRede(nivel) {
+    const r = await fetch(base() + 'maia-' + nivel + '.maia');
+    if (!r.ok) throw new Error('rede ' + nivel + ' indisponível');
+    const bruto = r.body.pipeThrough(new DecompressionStream('gzip'));
+    return new Uint8Array(await new Response(bruto).arrayBuffer());
+  }
+  const rede = nivel => {
+    nivel = NIVEIS.reduce((a, b) => Math.abs(b - nivel) < Math.abs(a - nivel) ? b : a);
+    return { key: 'maia-' + nivel, fetch: () => { if (!redes.has(nivel)) redes.set(nivel, baixarRede(nivel)); return redes.get(nivel); } };
+  };
+
+  /* uma busca por vez: o worker do zerofish não aceita duas */
+  const emFila = f => { const p = fila.then(f, f); fila = p.catch(() => {}); return p; };
+
+  /* garantia: roque "rei toma torre" (Chess960) vira o clássico. Lê a casa no FEN */
+  function pecaEm(fen, sq) {
+    const linhas = fen.split(' ')[0].split('/'), lin = linhas[8 - +sq[1]], col = sq.charCodeAt(0) - 97;
+    let c = 0; for (const ch of lin) { if (/\d/.test(ch)) { c += +ch; if (c > col) return null; } else { if (c === col) return ch; c++; } }
+    return null;
+  }
+  function normalizar(fen, u) {
+    if (!u || u.length < 4) return u;
+    const a = pecaEm(fen, u.slice(0, 2)), b = pecaEm(fen, u.slice(2, 4));
+    if (a && b && a.toLowerCase() === 'k' && b.toLowerCase() === 'r' && (a === 'K') === (b === 'R')) return u.slice(0, 2) + (u[2] > u[0] ? 'g' : 'c') + u[1];
+    return u;
+  }
+  const ultima = r => { const L = r.lines || []; return L.length ? L[L.length - 1].filter(Boolean) : []; };
+
+  /* lance que um humano daquele rating jogaria (política da rede, 1 nó, como o Maia foi feito para usar) */
+  function maia(fen, nivel, multipv = 1) {
+    return emFila(async () => {
+      const z = await motor();
+      const r = await z.goZero({ fen }, { multipv, net: rede(nivel), nodes: 1 });
+      return { best: normalizar(fen, r.bestmove), linhas: ultima(r).map(l => ({ u: normalizar(fen, l.moves[0]), s: l.score })) };
+    });
+  }
+  /* Stockfish: score em centipeões do ponto de vista de quem joga */
+  function stockfish(fen, { depth = 14, multi = 1, ms = 0 } = {}) {
+    return emFila(async () => {
+      const z = await motor();
+      const r = await z.goFish({ fen }, { multipv: multi, by: ms ? { movetime: ms } : { depth } });
+      const ls = ultima(r).map(l => ({ u: normalizar(fen, l.moves[0]), s: l.score, pv: l.moves }));
+      return { best: normalizar(fen, r.bestmove), bestScore: ls.length ? ls[0].s : 0, scores: ls };
+    });
+  }
+  /* pré-carrega em segundo plano (o wasm tem ~800 KB, cada rede Maia ~1,3 MB) */
+  function aquecer(nivel) { if (!suportado()) return; motor().then(() => nivel && rede(nivel).fetch()).catch(() => {}); }
+
+  garantirIsolamento();
+  return { ok, suportado, maia, stockfish, aquecer, NIVEIS, nivelPerto: n => NIVEIS.reduce((a, b) => Math.abs(b - n) < Math.abs(a - n) ? b : a) };
+})();
+
 /* Jogos de habilidade do Xadrez de Bolso: cada um treina UMA habilidade que o estudo normal pressupõe.
    Base: visão do tabuleiro (Heisman), chunks e memória de posição (de Groot; Chase & Simon), visualização às cegas,
    lances forçantes (xeques/capturas/ameaças), troca estática, labirintos (Albertson, "Chess Mazes"). */
@@ -2548,7 +2637,8 @@ async function analisarTodas(jogos, main, vivo) {
     const J = montarJ(g, telaImportar); if (!J) continue;
     const pinta = f => { if (!vivo()) return; box.innerHTML = `<div class="card" style="gap:8px"><b>Analisando ${feitas + 1} de ${fila.length}: vs ${esc(g.adversario)}</b><div class="progresso"><i style="width:${Math.round((feitas + f) / fila.length * 100)}%"></i></div><span class="muted" style="font-size:.82rem">Pode deixar o app aberto; cada partida leva alguns segundos. Se sair desta tela, o que já foi analisado fica salvo.</span></div>`; };
     pinta(0);
-    const r = await K.silencioso(J, pinta);
+    let r = {};
+    try { r = await K.silencioso(J, pinta); } catch (e) { console.error(e); feitas++; continue; }
     feitas++; novos += r.novos || 0; if (r.ar && r.ar.tipo === 'caiu') arms.push(r.ar.a);
   }
   } finally { analisando = false; }
@@ -2672,12 +2762,14 @@ function telaDiagnostico() {
         <button class="btn peq" id="reco-fase">${esc(RECO_FASE[piorFase][0])}</button></section>` : ''}
       <section class="card"><h3>Que tipo de erro</h3><span class="muted" style="font-size:.82rem">Erros graves de ${todas.length} partida${todas.length > 1 ? 's' : ''}${doApp.length && imp.length ? ' (importadas e jogadas aqui)' : ''}. Cada tipo tem seu treino.</span>
         ${tiposOrd.length ? tiposOrd.map(([t, n]) => `<div class="pilha dg-tipo" style="gap:4px"><div class="linha"><span class="cresce">${esc(K.TIPO_ERRO[t] || t)}</span><span class="num muted" style="font-size:.85rem">${n} · ${Math.round(n / totErros * 100)}%</span>${RECO[t] ? `<button class="btn peq" data-treino="${t}" title="${esc(RECO[t][1])}">Treinar</button>` : ''}</div><div class="mini-barra" style="height:8px"><i style="width:${Math.round(n / tiposOrd[0][1] * 100)}%${t === piorTipo ? ';background:var(--bad)' : ''}"></i></div>${RECO[t] ? `<span class="muted" style="font-size:.78rem">${esc(RECO[t][1])}</span>` : ''}</div>`).join('') : '<p class="muted">Nenhum erro grave. Ótimo sinal!</p>'}</section>
+      ${K.pratica ? K.pratica().cartaoTutor() : ''}
       <button class="card click" id="ir-meus"><h3>Meus erros</h3><span class="muted" style="font-size:.85rem">${(S().meus || []).length} posições das suas partidas viraram exercício.</span></button>
       ${imp.length ? `<section class="secao"><header><h2>Partidas importadas</h2></header><div class="card" style="gap:0">${imp.sort((a, b) => (b.data || '').localeCompare(a.data || '')).map(g => `<div class="linha" style="padding:8px 0;border-bottom:1px solid var(--line)"><span class="cresce">vs ${esc(g.adversario)} <span class="muted" style="font-size:.8rem">· ${esc(g.plat)}</span></span><span class="chip ${RES[g.resultado || 'e'][0]}">${RES[g.resultado || 'e'][1]}</span><span class="num" style="font-size:.85rem;min-width:3.2em;text-align:right">${g.prec}%</span></div>`).join('')}</div></section>` : ''}`;
     if (r) { $('#reco1', main).onclick = r[2]; $('#reco2', main).onclick = r[4]; }
     const rf = $('#reco-fase', main); if (rf) rf.onclick = RECO_FASE[piorFase][1];
     $$('[data-treino]', main).forEach(b => b.onclick = () => RECO[b.dataset.treino][2]());
     $('#ir-meus', main).onclick = () => K.treinoTema('meus-erros');
+    if (K.pratica) K.pratica().ligar(main, telaDiagnostico);
   }, { voltar: telaImportar });
 }
 
@@ -3623,11 +3715,11 @@ async function analisarLances(ini, lances, aval, progresso) {
     const p = L[i], prox = L[i + 1];
     /* nota do lance jogado, do ponto de vista de quem jogou: a avaliação da posição seguinte, invertida */
     const me = p.scores.find(x => x.u === p.u);
-    const jog = p.u === p.best ? p.bestScore : me ? me.s : -prox.bestScore;
+    const jog = p.u === p.best ? p.bestScore : me ? me.s : Math.min(p.bestScore, -prox.bestScore + (aval.folga || 0));
     const sc = p.scores.slice().sort((x, y) => y.s - x.s);
     p.perda = Math.max(0, wp(p.bestScore) - wp(jog));
     p.prec = precLance(p.perda);
-    p.bestSan = p.best ? new Chess(p.fen).san(new Chess(p.fen).find(p.best)) : '';
+    p.bestSan = p.best ? (() => { const c2 = new Chess(p.fen), bm = c2.find(p.best); return bm ? c2.san(bm) : ''; })() : '';
     const unico = sc.length > 1 && wp(sc[0].s) - wp(sc[1].s) >= 15 && wp(p.bestScore) > 15 && wp(p.bestScore) < 97;
     const antErro = i > 0 && ['erro', 'capi'].includes(L[i - 1].cls);
     let k;
@@ -3655,6 +3747,36 @@ function precisao(L, lado) {
 }
 function contar(L, lado) { const r = {}; ORDEM.forEach(k => r[k] = 0); L.forEach(p => { if (p.cls && p.lado === lado) r[p.cls]++; }); return r; }
 function porFase(L, lado) { const r = {}; ['abertura', 'meio', 'final'].forEach(f => { const x = L.filter(p => p.cls && p.lado === lado && p.fase === f); r[f] = x.length ? precisao(x, lado) : null; }); return r; }
+/* Stockfish (zerofish do Lichess) quando o app instalado permite; senão o motor próprio */
+const FORTE_PROF = 13, FORTE_MULTI = 5, FOLGA = 25;
+const forte = () => typeof Fortes !== 'undefined' && Fortes.ok();
+const mateDe = s => s >= 10000 ? X.MATE - 10 : s <= -10000 ? -(X.MATE - 10) : s;
+function avaliador() {
+  if (!forte()) return fen => K.Motor.run(fen, { depth: PROF, multi: true, todas: true });
+  const f = async fen => {
+    try {
+      const r = await Fortes.stockfish(fen, { depth: FORTE_PROF, multi: FORTE_MULTI });
+      return { best: r.best, bestScore: mateDe(r.bestScore), scores: r.scores.map(x => ({ u: x.u, s: mateDe(x.s) })) };
+    } catch (e) { return K.Motor.run(fen, { depth: PROF, multi: true, todas: true }); }
+  };
+  /* lance fora das 5 linhas: compara com a posição seguinte (outra busca, com ruído): dá 25 cp de folga */
+  f.folga = FOLGA;
+  return f;
+}
+/* Maia: o lance que um jogador do seu rating costuma jogar. Erro igual ao do Maia = hábito do nível */
+function nivelMaia() { return typeof Fortes !== 'undefined' ? Fortes.nivelPerto(Math.max(1100, K.S().rating || 0)) : 1100; }
+async function habitos(L, eu) {
+  if (!forte()) return null;
+  const nivel = nivelMaia();
+  try {
+    for (const p of L) {
+      if (p.lado !== eu || !['erro', 'capi', 'perdeu'].includes(p.cls)) continue;
+      const m = await Fortes.maia(p.fen, nivel, 2);
+      p.maia = m.best; p.habito = m.linhas.slice(0, 2).some(l => l.u === p.u);
+    }
+    return nivel;
+  } catch (e) { return null; }
+}
 function momentos(L) { return L.filter(p => p.cls && p.perda >= 10).sort((a, b) => b.perda - a.perda).slice(0, 4).sort((a, b) => a.i - b.i); }
 
 /* ---------- interface ---------- */
@@ -3672,7 +3794,13 @@ function salvarResultado(J, L) {
   const S = K.S(), eu = J.cor;
   const prec = precisao(L, eu);
   const sit = p => { const w = wp(p.bestScore); return w >= 70 ? 'ganhando' : w <= 30 ? 'perdendo' : 'igual'; };
-  const erros = L.filter(p => p.lado === eu && ['erro', 'capi', 'perdeu'].includes(p.cls)).map(p => ({ fase: p.fase, tipo: p.tipo, sit: sit(p), seq: p.i >= 2 && ['erro', 'capi', 'perdeu'].includes(L[p.i - 2].cls), perda: Math.round(p.perda), san: K.pt(p.san), num: p.num, melhor: p.bestSan ? K.pt(p.bestSan) : '', fen: p.fen, u: p.u, b: p.best }));
+  const erros = L.filter(p => p.lado === eu && ['erro', 'capi', 'perdeu'].includes(p.cls)).map(p => ({ fase: p.fase, tipo: p.tipo, sit: sit(p), seq: p.i >= 2 && ['erro', 'capi', 'perdeu'].includes(L[p.i - 2].cls), perda: Math.round(p.perda), san: K.pt(p.san), num: p.num, melhor: p.bestSan ? K.pt(p.bestSan) : '', fen: p.fen, u: p.u, b: p.best, habito: !!p.habito }));
+  /* Tutor (como o do Lichess): o melhor e o pior momento da partida para você, a partir do lance 5 */
+  const wpEu = p => eu === 'w' ? wp(p.ev) : 100 - wp(p.ev);
+  const meio = L.filter(p => p.i >= 8 && p.lado === eu && p.best);
+  const pico = meio.find(p => wpEu(p) >= 80), vale = meio.find(p => wpEu(p) <= 20);
+  const mom = p => p && { fen: p.fen, ev: Math.round(eu === 'w' ? p.ev : -p.ev), num: p.num };
+  const tutor = meio.length ? { pw: Math.round(Math.max(...meio.map(wpEu))), vw: Math.round(Math.min(...meio.map(wpEu))), pico: mom(pico), vale: mom(vale), sf: !!L.forte } : { curta: true };
   let novos = 0;
   L.filter(p => p.lado === eu && ['erro', 'capi', 'perdeu'].includes(p.cls) && p.best && wp(p.bestScore) > 30).forEach(p => {
     if (S.meus.some(x => x.fen === p.fen)) return;
@@ -3683,20 +3811,20 @@ function salvarResultado(J, L) {
   const resumo = { prec, precAdv: precisao(L, eu === 'w' ? 'b' : 'w'), cont: contar(L, eu) };
   if (!J.origem) {
     const j = S.jogos.slice().reverse().find(x => x.lances && x.lances.join() === J.lances.join());
-    if (j) Object.assign(j, { prec, erros, precAdv: resumo.precAdv, cont: resumo.cont });
+    if (j) Object.assign(j, { prec, erros, precAdv: resumo.precAdv, cont: resumo.cont, tutor });
   } else {
     S.importadas = S.importadas || {};
     const pf = { abertura: 0, meio: 0, final: 0 }; L.forEach(p => { if (p.cls && p.lado === eu) pf[p.fase]++; });
-    S.importadas[J.origem.id] = Object.assign({}, J.origem, { cor: eu, prec, precAdv: resumo.precAdv, cont: resumo.cont, n: L.filter(p => p.cls && p.lado === eu).length, porFase: pf, analisada: K.hoje(), erros, lances: J.lances, ini: J.ini });
-    setTimeout(() => K.relatar({ tipo: 'importar', ok: true, nota: 1 }), 1200);
+    S.importadas[J.origem.id] = Object.assign({}, J.origem, { cor: eu, prec, precAdv: resumo.precAdv, cont: resumo.cont, n: L.filter(p => p.cls && p.lado === eu).length, porFase: pf, analisada: K.hoje(), erros, lances: J.lances, ini: J.ini, motor: L.forte ? 'sf' : 'proprio', tutor });
+    if (!J.reanalise) setTimeout(() => K.relatar({ tipo: 'importar', ok: true, nota: 1 }), 1200);
   }
   K.salvar();
   return novos;
 }
 /* análise sem tela, para "Analisar todas": grava igual à revisão normal */
 async function silencioso(J, progresso) {
-  const aval = fen => K.Motor.run(fen, { depth: PROF, multi: true, todas: true });
-  const L = await analisarLances(J.ini, J.lances, aval, progresso);
+  const L = await analisarLances(J.ini, J.lances, avaliador(), progresso);
+  L.forte = forte(); L.nivelMaia = await habitos(L, J.cor);
   const novos = salvarResultado(J, L);
   return { novos, prec: precisao(L, J.cor), ar: armadilha(J) };
 }
@@ -3704,9 +3832,9 @@ function analisar(J) {
   K.setAba('jogar');
   K.tela('Revisão da partida', main => {
     let vivo = true;
-    main.innerHTML = `<div class="card" style="gap:10px"><b>Revisando a partida…</b><div class="progresso"><i style="width:0%"></i></div><span class="muted" style="font-size:.85rem">O motor confere cada lance dos dois lados. Partidas longas levam alguns segundos.</span></div>`;
-    const aval = fen => K.Motor.run(fen, { depth: PROF, multi: true, todas: true });
-    analisarLances(J.ini, J.lances, aval, f => { const b = main.querySelector('.progresso i'); if (b) b.style.width = Math.round(f * 100) + '%'; }).then(L => {
+    main.innerHTML = `<div class="card" style="gap:10px"><b>Revisando a partida…</b><div class="progresso"><i style="width:0%"></i></div><span class="muted" style="font-size:.85rem">${forte() ? 'O Stockfish confere' : 'O motor confere'} cada lance dos dois lados. Partidas longas levam alguns segundos.</span></div>`;
+    analisarLances(J.ini, J.lances, avaliador(), f => { const b = main.querySelector('.progresso i'); if (b) b.style.width = Math.round(f * 100) + '%'; }).then(async L => {
+      L.forte = forte(); L.nivelMaia = await habitos(L, J.cor);
       if (!vivo) return;
       const novos = salvarResultado(J, L);
       resumo(main, J, L, novos);
@@ -3749,7 +3877,7 @@ function resumo(main, J, L, novos) {
   const ar = armadilha(J);
   const eu = J.cor, ele = eu === 'w' ? 'b' : 'w';
   const ce = contar(L, eu), cl = contar(L, ele), pf = porFase(L, eu), mom = momentos(L);
-  const nomeEle = J.origem ? J.origem.adversario || 'Adversário' : 'Computador' + (J.nivel ? ' ' + J.nivel : '');
+  const nomeEle = J.origem ? J.origem.adversario || 'Adversário' : (J.maia ? 'Maia ' + J.maia : 'Computador' + (J.nivel ? ' ' + J.nivel : ''));
   const fase = f => pf[f] == null ? '<span class="muted">—</span>' : `<b class="num">${pf[f]}%</b>`;
   const meusErros = L.filter(p => p.lado === eu && ['erro', 'capi', 'perdeu'].includes(p.cls));
   main.innerHTML = `<section class="painel rev-topo"><div class="rev-lados"><div><span class="eyebrow">Você</span><div class="rev-prec">${precisao(L, eu) ?? '—'}</div><span class="muted">precisão</span></div><div><span class="eyebrow">${K.esc(nomeEle)}</span><div class="rev-prec adv">${precisao(L, ele) ?? '—'}</div><span class="muted">precisão</span></div></div>
@@ -3760,9 +3888,10 @@ function resumo(main, J, L, novos) {
     ${cartaoArm(ar)}
     <button class="btn pri grande larg" id="rv-ir">Revisar lance a lance</button>
     ${meusErros.length ? `<button class="btn larg" id="rv-refazer">${meusErros.length > 1 ? `Tentar de novo seus ${meusErros.length} erros` : "Tentar de novo seu erro"}</button>` : ''}
-    ${mom.length ? `<section class="secao"><header><h2>Momentos-chave</h2></header>${mom.map(p => `<button class="card click" data-ply="${p.i}"><div class="linha" style="gap:10px">${selo(p.cls, 26)}<div class="cresce"><b>${p.num}${p.lado === 'w' ? '.' : '…'} ${K.esc(K.pt(p.san))}</b> <span class="muted">${p.lado === eu ? 'você' : 'adversário'}</span><br><span class="muted" style="font-size:.85rem">${CLS[p.cls].n}${p.bestSan ? ' · melhor era ' + K.esc(K.pt(p.bestSan)) : ''}</span></div></div></button>`).join('')}</section>` : ''}
+    ${mom.length ? `<section class="secao"><header><h2>Momentos-chave</h2></header>${mom.map(p => `<button class="card click" data-ply="${p.i}"><div class="linha" style="gap:10px">${selo(p.cls, 26)}<div class="cresce"><b>${p.num}${p.lado === 'w' ? '.' : '…'} ${K.esc(K.pt(p.san))}</b> <span class="muted">${p.lado === eu ? 'você' : 'adversário'}</span><br><span class="muted" style="font-size:.85rem">${CLS[p.cls].n}${p.bestSan ? ' · melhor era ' + K.esc(K.pt(p.bestSan)) : ''}${p.habito ? '<br>🧠 lance típico do seu nível' : ''}</span></div></div></button>`).join('')}</section>` : ''}
+    ${(() => { const h = meusErros.filter(p => p.habito).length; return h ? `<section class="card" style="gap:6px"><h3>🧠 Erro de hábito</h3><span style="font-size:.9rem">${h > 1 ? h + ' dos seus erros foram' : meusErros.length > 1 ? 'Um dos seus erros foi' : 'Seu erro foi'} um dos dois lances que jogadores de ~${L.nivelMaia} mais jogam (rede Maia). Não foi distração: é um padrão do nível, e treiná-lo rende mais que qualquer outro.</span></section>` : ''; })()}
     ${(() => { const t = {}; meusErros.forEach(p => { if (p.tipo) t[p.tipo] = (t[p.tipo] || 0) + 1; }); const l = Object.entries(t).sort((a, b) => b[1] - a[1]); return l.length && K.tipoErro ? `<section class="card" style="gap:6px"><h3>Que tipo de erro</h3>${l.map(([k, n]) => `<div class="linha"><span class="num rv-n">${n}</span><span class="cresce">${K.esc(K.tipoErro[k] || k)}</span></div>`).join('')}${K.diagnostico ? '<button class="btn peq" id="rv-diag">Ver todas as partidas e o treino de cada tipo</button>' : ''}</section>` : ''; })()}
-    <p class="muted" style="font-size:.82rem">${novos ? `${novos} posição${novos > 1 ? 'ões viraram' : ' virou'} exercício na <b>Trilha de recuperação</b> (volta amanhã). ` : ''}${(() => { const n = L.filter(p => p.lado === J.cor && ['erro', 'capi', 'perdeu'].includes(p.cls) && p.tipo === 'posicional').length; return n ? `🌿 ${n} ${n > 1 ? 'erros foram' : 'erro foi'} em posição sem tática: ${n > 1 ? 'eles entram' : 'ele entra'} em <b>Preparar o plano → Sem nada pronto</b>. ` : ''; })()}Motor simples (3 lances de profundidade): use os números como estimativa.</p>
+    <p class="muted" style="font-size:.82rem">${novos ? `${novos} posição${novos > 1 ? 'ões viraram' : ' virou'} exercício na <b>Trilha de recuperação</b> (volta amanhã). ` : ''}${(() => { const n = L.filter(p => p.lado === J.cor && ['erro', 'capi', 'perdeu'].includes(p.cls) && p.tipo === 'posicional').length; return n ? `🌿 ${n} ${n > 1 ? 'erros foram' : 'erro foi'} em posição sem tática: ${n > 1 ? 'eles entram' : 'ele entra'} em <b>Preparar o plano → Sem nada pronto</b>. ` : ''; })()}${L.forte ? 'Analisado com o Stockfish (profundidade ' + FORTE_PROF + ').' : 'Motor simples (3 lances de profundidade): use os números como estimativa.'}</p>
     ${J.depois ? '<button class="btn larg" id="an-depois">Começar a partida nova</button>' : ''}`;
   main.scrollTop = 0;
   main.querySelector('#rv-ir').onclick = () => passo(main, J, L, primeiro(L, eu));
@@ -3885,6 +4014,212 @@ function refazer(main, J, L, erros, i) {
 return { analisar, silencioso, _t: { armadilha, analisarLances, precisao, contar, porFase, momentos, wp, precLance, sacrificio, CLS } };
 };
 if (typeof module !== 'undefined') module.exports = raiz.RevisaoMod;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* Ideias do Lichess (lila: modules/tutor, modules/practice) e do Maia (CSSLab), com o motor do zerofish:
+   - Tutor: Conversão (ganha as partidas em que esteve ganhando?) e Recursos (salva as que esteve perdendo?)
+   - Prática: recomeça de um momento real das suas partidas e joga até o fim contra o Stockfish
+   - O que o seu nível erra: puzzles em que a rede Maia do seu rating escolhe o lance errado */
+(function (raiz) {
+raiz.PraticaMod = function (K) {
+'use strict';
+const X = K.X, { Chess } = X;
+const S = () => K.S();
+const forte = () => typeof Fortes !== 'undefined' && Fortes.ok();
+const LIMITE = 20;
+
+/* ---------- partidas analisadas (importadas + jogadas no app) ---------- */
+function partidas() {
+  const imp = Object.values(S().importadas || {}).filter(g => g.lances && g.lances.length).map(g => ({ g, res: g.resultado, nome: 'vs ' + (g.adversario || '?'), data: g.data,
+    J: { ini: g.ini || X.START, lances: g.lances, cor: g.cor, reanalise: true, origem: { id: g.id, plat: g.plat, adversario: g.adversario, data: g.data, resultado: g.resultado, ritmo: g.ritmo } } }));
+  const app = (S().jogos || []).filter(j => Array.isArray(j.erros) && j.lances && j.lances.length).map(j => ({ g: j, res: j.res, nome: j.maia ? 'vs Maia ' + j.maia : 'vs computador nível ' + j.nivel, data: j.data,
+    J: { ini: j.ini || X.START, lances: j.lances, cor: j.cor, nivel: j.nivel, maia: j.maia, reanalise: true } }));
+  return imp.concat(app);
+}
+function numeros() {
+  const ps = partidas(), com = ps.filter(p => p.g.tutor);
+  const ganhas = com.filter(p => p.g.tutor.pw >= 80), perdidas = com.filter(p => p.g.tutor.vw <= 20);
+  return { ps, com, sem: ps.length - com.length,
+    conv: ganhas.length ? { n: ganhas.length, ok: ganhas.filter(p => p.res === 'v').length } : null,
+    rec: perdidas.length ? { n: perdidas.length, ok: perdidas.filter(p => p.res !== 'd').length } : null };
+}
+const pct = x => Math.round(x.ok / x.n * 100);
+
+/* ---------- Tutor (vai no diagnóstico) ---------- */
+function cartaoTutor() {
+  const N = numeros(); if (!N.ps.length) return '';
+  const linha = (t, x, sub) => x ? `<div class="pilha" style="gap:4px"><div class="linha"><b class="cresce">${t}</b><span class="num">${pct(x)}%</span></div><div class="mini-barra" style="height:8px"><i style="width:${Math.max(3, pct(x))}%${pct(x) < 50 ? ';background:var(--bad)' : ''}"></i></div><span class="muted" style="font-size:.8rem">${sub(x)}</span></div>` : '';
+  const pv = posicoes();
+  return `<section class="card" style="gap:10px"><h3>🎓 Tutor: o que você faz com a vantagem</h3>
+    ${N.com.length ? linha('Conversão', N.conv, x => `Ganhou ${x.ok} de ${x.n} partida${x.n > 1 ? 's' : ''} em que chegou a estar ganhando.`) + linha('Recursos', N.rec, x => `Salvou ${x.ok} de ${x.n} partida${x.n > 1 ? 's' : ''} em que chegou a estar perdido.`) + (!N.conv && !N.rec ? '<span class="muted" style="font-size:.85rem">Nenhuma partida teve vantagem clara para um dos lados.</span>' : '') : ''}
+    ${N.sem ? `<span class="muted" style="font-size:.82rem">${N.sem} partida${N.sem > 1 ? 's foram analisadas' : ' foi analisada'} antes desta medida e ainda não ${N.sem > 1 ? 'entram' : 'entra'} na conta.</span>${forte() ? `<button class="btn peq" id="tu-rean">Reanalisar ${N.sem > 1 ? 'as ' + N.sem : 'a partida'} com o Stockfish</button><div id="tu-prog"></div>` : ''}` : ''}
+    ${pv.conv.length + pv.def.length ? `<button class="btn pri peq" id="tu-pratica">Praticar esses momentos (${pv.conv.length + pv.def.length})</button>` : ''}</section>`;
+}
+let rodando = false;
+async function reanalisar(main, volta) {
+  if (rodando) return; rodando = true;
+  const fila = numeros().ps.filter(p => !p.g.tutor);
+  const box = main.querySelector('#tu-prog'), bt = main.querySelector('#tu-rean');
+  if (bt) bt.disabled = true;
+  let k = 0;
+  try {
+    for (const p of fila) {
+      if (!main.isConnected) break;
+      k++;
+      const pinta = f => { if (box) box.innerHTML = `<div class="progresso" style="margin-top:6px"><i style="width:${Math.round((k - 1 + f) / fila.length * 100)}%"></i></div><span class="muted" style="font-size:.8rem">${k} de ${fila.length}: ${K.esc(p.nome)}. Pode sair: o que terminou fica salvo.</span>`; };
+      pinta(0);
+      await K.revisao().silencioso(p.J, pinta);
+    }
+  } finally { rodando = false; }
+  if (main.isConnected) volta();
+}
+function ligar(main, volta) {
+  const p = main.querySelector('#tu-pratica'); if (p) p.onclick = () => tela(volta);
+  const r = main.querySelector('#tu-rean'); if (r) r.onclick = () => reanalisar(main, volta);
+}
+
+/* ---------- Prática (como a do Lichess, mas com as suas posições) ---------- */
+function posicoes() {
+  const conv = [], def = [];
+  partidas().forEach(p => {
+    const t = p.g.tutor; if (!t) return;
+    if (t.pico) conv.push(Object.assign({ tipo: 'conv', cor: p.J.cor, nome: p.nome, data: p.data, res: p.res }, t.pico));
+    if (t.vale) def.push(Object.assign({ tipo: 'def', cor: p.J.cor, nome: p.nome, data: p.data, res: p.res }, t.vale));
+  });
+  const feito = x => ((S().pratica || {})[x.fen] || {}).ok ? 1 : 0;
+  /* primeiro as que você não converteu / não salvou, e as ainda não praticadas */
+  conv.sort((a, b) => feito(a) - feito(b) || (a.res === 'v') - (b.res === 'v'));
+  def.sort((a, b) => feito(a) - feito(b) || (a.res !== 'd') - (b.res !== 'd'));
+  return { conv, def };
+}
+const evTxt = ev => (ev > 0 ? '+' : '') + (ev / 100).toFixed(1).replace('.', ',');
+function tela(volta) {
+  K.setAba('jogar');
+  K.tela('Prática das suas partidas', main => {
+    const pv = posicoes(), reg = S().pratica || {};
+    const card = x => { const r = reg[x.fen]; return `<button class="card click" data-fen="${K.esc(x.fen)}" data-tp="${x.tipo}"><div class="linha" style="gap:10px"><span style="width:72px;flex:none">${K.miniTab(x.fen, x.cor)}</span><div class="cresce"><b>${K.esc(x.nome)}</b><br><span class="muted" style="font-size:.82rem">lance ${x.num} · você estava ${evTxt(x.ev)}${x.data ? ' · ' + x.data.split('-').reverse().join('/') : ''}</span><br>${x.tipo === 'conv' ? (x.res === 'v' ? '<span class="chip ok">você ganhou</span>' : '<span class="chip mal">não converteu</span>') : (x.res !== 'd' ? '<span class="chip ok">você salvou</span>' : '<span class="chip mal">perdeu</span>')} ${r ? `<span class="chip ${r.ok ? 'ok' : ''}">${r.ok ? 'praticada ✓' : 'tentada'}</span>` : ''}</div></div></button>`; };
+    main.innerHTML = `<p class="muted" style="font-size:.9rem;max-width:65ch">Como a Prática do Lichess, mas com momentos das <b>suas</b> partidas: você recomeça da posição e joga até o fim contra ${forte() ? 'o Stockfish' : 'o computador'}. Meta: ${LIMITE} lances.</p>
+      ${pv.conv.length ? `<section class="secao"><header><h2>🏁 Converter a vantagem</h2><span class="muted" style="font-size:.85rem">${pv.conv.length}</span></header><p class="muted" style="font-size:.85rem">Você estava ganhando. Vença ou mantenha a vantagem por ${LIMITE} lances.</p><div class="pilha">${pv.conv.slice(0, 12).map(card).join('')}</div></section>` : ''}
+      ${pv.def.length ? `<section class="secao"><header><h2>🛡️ Defender</h2><span class="muted" style="font-size:.85rem">${pv.def.length}</span></header><p class="muted" style="font-size:.85rem">Você estava perdido. Aguente ${LIMITE} lances sem levar mate e sem piorar.</p><div class="pilha">${pv.def.slice(0, 12).map(card).join('')}</div></section>` : ''}
+      ${pv.conv.length + pv.def.length ? '' : '<div class="vazio"><h3>Nenhum momento ainda</h3><p>Analise partidas (ou reanalise as antigas no diagnóstico): os momentos em que você esteve ganhando ou perdendo aparecem aqui.</p></div>'}`;
+    K.$$('[data-fen]', main).forEach(b => b.onclick = () => { const lista = pv[b.dataset.tp]; jogar(lista.find(x => x.fen === b.dataset.fen), () => tela(volta)); });
+  }, { voltar: volta || (() => K.irAba('jogar')) });
+}
+
+async function lanceMotor(fen) {
+  if (forte()) { try { const r = await Fortes.stockfish(fen, { depth: 10 }); if (r.best) return r.best; } catch (e) { /* cai no próprio */ } }
+  const r = await K.Motor.run(fen, { depth: 20, timeMs: 700 });
+  return r.move ? (typeof r.move === 'string' ? r.move : new Chess(fen).uci(r.move)) : null;
+}
+/* avaliação do ponto de vista de "cor" */
+async function avalPara(fen, cor) {
+  const vez = fen.split(' ')[1];
+  let s;
+  if (forte()) { try { s = (await Fortes.stockfish(fen, { depth: 12 })).bestScore; } catch (e) { s = null; } }
+  if (s == null) s = (await K.Motor.run(fen, { depth: 4 })).bestScore;
+  if (Math.abs(s) >= 10000 || X.isMateScore(s)) s = s > 0 ? 10000 : -10000;
+  return vez === cor ? s : -s;
+}
+
+function jogar(pos, volta) {
+  const lado = pos.cor, conv = pos.tipo === 'conv';
+  K.tela(conv ? 'Converter a vantagem' : 'Defender', main => {
+    let ch, n, acabou, token = 0, pensando = false;
+    main.innerHTML = `<div class="status"><i class="vez ${lado}"></i><div class="cresce"><b>${conv ? 'Vença ou mantenha a vantagem' : 'Aguente sem piorar'}</b><div class="muted" style="font-size:.85rem">${K.esc(pos.nome)} · você estava ${evTxt(pos.ev)}</div></div><span class="chip mono cnt"></span></div><div class="tb"></div><div class="fb"></div>
+      <div class="barra-btns"><button class="btn peq" id="pr-dica">Dica</button><button class="btn peq" id="pr-rec">Recomeçar</button></div>`;
+    const fb = K.$('.fb', main);
+    const tb = new K.Tabuleiro(K.$('.tb', main), { orient: lado, pode: c => !acabou && !pensando && c === lado && (ch.turn === X.WHITE ? 'w' : 'b') === lado, aoMover: mv => lance(mv) });
+    const cont = () => { K.$('.cnt', main).textContent = `${n}/${LIMITE}`; };
+    const ult = () => { const l = ch.played[ch.played.length - 1]; return l ? [X.sqName(l.from), X.sqName(l.to)] : null; };
+    function reset() { token++; ch = new Chess(pos.fen); n = 0; acabou = false; pensando = false; fb.innerHTML = ''; tb.setas = []; tb.posicao(ch, null); cont(); if ((ch.turn === X.WHITE ? 'w' : 'b') !== lado) resp(); }
+    function fim(ok, msg) {
+      acabou = true; token++;
+      const reg = S().pratica || (S().pratica = {});
+      const r = reg[pos.fen] || (reg[pos.fen] = { ok: false, tent: 0 });
+      r.tent++; if (ok) r.ok = true; r.data = K.hoje();
+      if (ok) { K.ganhaXP(30); K.som('certo'); } else K.som('erro');
+      K.salvar();
+      setTimeout(() => K.relatar({ tipo: 'pratica', ok, nota: ok ? 1 : 0 }), 900);
+      fb.innerHTML = `<div class="aviso ${ok ? 'ok' : 'mal'} pop"><strong>${ok ? 'Conseguiu!' : 'Não foi desta vez.'}</strong><span>${msg}</span><div class="barra-btns"><button class="btn pri peq" id="pr-de-novo">Tentar de novo</button><button class="btn peq" id="pr-lista">Outras posições</button></div></div>`;
+      K.$('#pr-de-novo', main).onclick = reset;
+      K.$('#pr-lista', main).onclick = volta;
+    }
+    async function checar(meu) {
+      const o = ch.outcome(), meuRes = lado === 'w' ? '1-0' : '0-1';
+      if (o) {
+        if (o.result === meuRes) return fim(true, `Xeque-mate em ${n} lances.`), true;
+        if (o.result === '1/2-1/2') return fim(!conv, conv ? 'A partida empatou: com vantagem, evite trocas que levem a afogamento ou repetição.' : 'Empate garantido: era exatamente o que precisava.'), true;
+        return fim(false, 'Levou mate.'), true;
+      }
+      if (meu && n >= LIMITE) {
+        fb.innerHTML = '<div class="aviso info">Conferindo a posição final…</div>';
+        const t = token, ev = await avalPara(ch.fen(), lado);
+        if (t !== token) return true;
+        if (conv) fim(ev >= Math.min(200, pos.ev - 100), ev >= Math.min(200, pos.ev - 100) ? `Vantagem mantida: ${evTxt(ev)} depois de ${LIMITE} lances.` : `A vantagem escapou: ${evTxt(ev)} (começou em ${evTxt(pos.ev)}). Troque peças quando estiver na frente e não deixe nada solto.`);
+        else fim(ev >= pos.ev - 100, ev >= pos.ev - 100 ? `Você aguentou: ${evTxt(ev)} (começou em ${evTxt(pos.ev)}).` : `Piorou: ${evTxt(ev)} (começou em ${evTxt(pos.ev)}). Na defesa, crie complicações e não troque peças à toa.`);
+        return true;
+      }
+      return false;
+    }
+    async function lance(mv) {
+      const m = ch.play(K.uciDe(mv)); if (!m) return;
+      K.somLance(m); n++; cont(); tb.setas = []; tb.posicao(ch, ult()); fb.innerHTML = '';
+      if (await checar(true)) return;
+      resp();
+    }
+    async function resp() {
+      const meu = ++token; pensando = true;
+      const u = await lanceMotor(ch.fen());
+      if (meu !== token) return;
+      pensando = false;
+      if (!u) { checar(false); return; }
+      const m = ch.play(u); K.somLance(m); tb.posicao(ch, ult());
+      checar(false);
+    }
+    K.$('#pr-dica', main).onclick = async () => {
+      if (acabou || pensando) return;
+      fb.innerHTML = '<div class="aviso info">Pensando…</div>';
+      const t = token, u = await lanceMotor(ch.fen());
+      if (t !== token || !u) return;
+      tb.setas = [[u.slice(0, 2), u.slice(2, 4), 'g']]; tb.render();
+      fb.innerHTML = `<div class="aviso info"><strong>Sugestão: ${K.esc(K.pt(new Chess(ch.fen()).san(new Chess(ch.fen()).find(u))))}</strong></div>`;
+    };
+    K.$('#pr-rec', main).onclick = reset;
+    reset();
+    return () => { token++; };
+  }, { voltar: volta });
+}
+
+/* ---------- O que o seu nível erra (Maia) ---------- */
+function cartaoNivel() {
+  if (typeof Fortes === 'undefined' || !Fortes.suportado()) return '';
+  return `<button class="card click" data-m="nivelerra"><div class="linha"><div class="cresce"><h3>🧠 O que o seu nível erra</h3><span class="muted" style="font-size:.88rem">Puzzles em que a rede Maia, que joga como gente de ~${Fortes.nivelPerto(Math.max(1100, S().rating))}, escolhe o lance errado. Vale rating.</span></div><span class="chip acc">novo</span></div></button>`;
+}
+function nivelErra() {
+  K.setAba('taticas');
+  K.tela('O que o seu nível erra', main => {
+    let vivo = true;
+    const nivel = Fortes.nivelPerto(Math.max(1100, S().rating));
+    main.innerHTML = `<div class="card" style="gap:10px"><b>Separando puzzles em que o Maia ${nivel} erra…</b><div class="progresso"><i style="width:0%"></i></div><span class="muted" style="font-size:.85rem">A rede Maia aprendeu com milhões de partidas de gente do seu nível. Onde ela erra, a maioria erra. São os padrões que mais rendem treinar.</span></div>`;
+    (async () => {
+      await K.pzCarregado();
+      const r = S().rating, puz = S().puz || {};
+      const cand = K.PZ().filter(p => Math.abs(p.rating - r) <= 300 && !(puz[p.id] && puz[p.id].ok)).sort(() => Math.random() - .5).slice(0, 60);
+      const lista = [];
+      for (let i = 0; i < cand.length && lista.length < 10; i++) {
+        if (!vivo) return;
+        try { const m = await Fortes.maia(cand[i].fen, nivel); if (m.best && m.best !== cand[i].line[0]) lista.push(cand[i]); } catch (e) { break; }
+        const b = main.querySelector('.progresso i'); if (b) b.style.width = Math.round(Math.max(i / cand.length, lista.length / 10) * 100) + '%';
+      }
+      if (!vivo) return;
+      K.sessaoPuzzles('O que o seu nível erra', { rated: true, vazio: lista.length ? 'Você fez todos. Volte amanhã para outra leva.' : 'Não achei puzzles novos perto do seu rating.', proximo: () => lista.shift() || null });
+    })();
+    return () => { vivo = false; };
+  }, { voltar: () => K.irAba('taticas') });
+}
+
+return { cartaoTutor, ligar, tela, cartaoNivel, nivelErra, _t: { numeros, posicoes, partidas } };
+};
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* Resumo da semana: junta, dos últimos 7 dias, a balança, os puzzles, o tema mais fraco, a certeza e as partidas,
@@ -4930,6 +5265,10 @@ const NIVEIS = [
   { n: 5, nome: 'Dama', elo: '~1600', p: { depth: 4, noise: 8 }, peca: 'q' },
   { n: 6, nome: 'Rei', elo: '~1900', p: { depth: 30, timeMs: 1500 }, peca: 'k' },
 ];
+
+/* Maia (rede do CSSLab que joga como humano de um rating): nível equivalente para placar e XP */
+const nivelDeMaia = r => r < 1250 ? 3 : r < 1550 ? 4 : r < 1800 ? 5 : 6;
+const temMaia = () => typeof Fortes !== 'undefined' && Fortes.suportado();
 
 /* ================= estado salvo ================= */
 const KEY = 'xadrez-de-bolso-v1';
@@ -6039,6 +6378,37 @@ function abrirLicao(id) {
 }
 
 /* ---------- treino de coordenadas ---------- */
+/* "Nomeie a casa": a casa fica marcada e você escolhe o nome (o outro modo do treinador do Lichess) */
+function drillNomear(host, aoFim, cr) {
+  host.innerHTML = `<div class="linha"><div class="cresce"><span class="eyebrow">Qual é a casa marcada?</span></div><div style="text-align:right"><div class="relogio rl"></div><span class="muted pts" style="font-size:.85rem"></span></div></div><div class="tb"></div><div class="opc" style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px"></div>`;
+  let alvo = null, ac = 0, er = 0, fim = false;
+  const t0 = Date.now();
+  const tb = new Tabuleiro($('.tb', host), { coords: false });
+  tb.orient = cr.orient; tb.posicao(new Chess('8/8/8/8/8/8/8/8 w - - 0 1'));
+  const r8 = () => Math.floor(Math.random() * 8);
+  const pts = () => { $('.pts', host).textContent = ac + ' acertos'; };
+  function sorteia() {
+    let a; do { a = FILES[r8()] + (1 + r8()); } while (a === alvo); alvo = a;
+    tb.marcas = [alvo]; tb.render();
+    const ops = new Set([alvo]);
+    while (ops.size < 4) ops.add(Math.random() < .5 ? alvo[0] + (1 + r8()) : FILES[r8()] + alvo[1]);
+    const lista = [...ops].sort(() => Math.random() - .5);
+    $('.opc', host).innerHTML = lista.map(o => `<button class="btn mono" data-c="${o}" style="font-size:1.15rem">${o}</button>`).join('');
+    $$('.opc [data-c]', host).forEach(b => b.onclick = () => {
+      if (fim) return;
+      if (b.dataset.c === alvo) { ac++; som('lance'); tb.piscar(alvo, 'ok-flash', 250); }
+      else { er++; som('erro'); tb.piscar(alvo, 'erro-flash', 400); }
+      pts(); sorteia();
+    });
+  }
+  const timer = setInterval(() => {
+    const r = Math.max(0, cr.seg - (Date.now() - t0) / 1000);
+    $('.rl', host).textContent = r.toFixed(1);
+    if (r <= 0) { clearInterval(timer); fim = true; $('.opc', host).innerHTML = '<div class="fb" style="grid-column:1/-1"></div>'; aoFim && aoFim(ac, er); }
+  }, 100);
+  sorteia(); pts();
+  return () => clearInterval(timer);
+}
 function drillCasas(host, n, aoFim, cronometro) {
   host.innerHTML = `<div class="linha"><div class="cresce"><span class="eyebrow">Toque na casa</span><div class="grande-alvo mono alvo"></div></div><div style="text-align:right"><div class="relogio rl"></div><span class="muted pts" style="font-size:.85rem"></span></div></div><div class="tb"></div><div class="fb"></div>`;
   let alvo, acertos = 0, erros = 0, fim = false, t0 = Date.now(), timer = null;
@@ -6100,9 +6470,10 @@ function telaTaticas() {
           ${Trilha.cartao()}
           ${Kotov.cartao()}
           ${Plano.cartao()}
+          ${Pratica.cartaoNivel()}
         </section>
         <section class="secao"><header><h2>Por tema</h2></header><div class="temas">${temas.map(x => `<button class="tema-btn" data-t="${x.t}"><b>${esc(C.TEMAS[x.t])}</b><span>${x.n} puzzles${x.s ? ` · ${Math.round(x.s.ok / x.s.n * 100)}% certos` : ''}</span><div class="mini-barra"><i style="width:${x.s ? Math.round(x.s.ok / x.s.n * 100) : 0}%"></i></div></button>`).join('')}</div></section>`;
-      $$('[data-m]', main).forEach(b => b.onclick = () => ({ adapt: treinoAdaptativo, misto: Misto.iniciar, rev: revisaoPuzzles, rush: relampago, pica: picaPau, golpe: golpeOuNao, meus: () => treinoTema('meus-erros'), trilha: () => Trilha.tela(), kotov: () => Kotov.inicio(), plano: () => Plano.inicio(), motivo: () => Jogos.jogar(Jogos.JOGOS.find(j => j.id === 'motivo')) })[b.dataset.m]());
+      $$('[data-m]', main).forEach(b => b.onclick = () => ({ adapt: treinoAdaptativo, misto: Misto.iniciar, rev: revisaoPuzzles, rush: relampago, pica: picaPau, golpe: golpeOuNao, meus: () => treinoTema('meus-erros'), trilha: () => Trilha.tela(), kotov: () => Kotov.inicio(), plano: () => Plano.inicio(), nivelerra: () => Pratica.nivelErra(), motivo: () => Jogos.jogar(Jogos.JOGOS.find(j => j.id === 'motivo')) })[b.dataset.m]());
       $$('[data-t]', main).forEach(b => b.onclick = () => treinoTema(b.dataset.t));
     };
     desenhar();
@@ -6130,25 +6501,39 @@ function treinoTema(t) {
   const fila = (nao.length ? nao : lista).slice();
   sessaoPuzzles(C.TEMAS[t] || t, { rated: t !== 'meus-erros', cat: t === 'meus-erros' ? 'revisar' : undefined, titulo: C.TEMAS[t], vazio: t === 'meus-erros' ? 'Jogue e analise partidas: os lances que perderam material entram aqui.' : 'Você viu todos deste tema.', proximo: () => fila.shift() || null });
 }
-function relampago() {
+const STORM_BONUS = { 5: 3, 12: 5, 20: 7, 30: 10, 40: 10, 50: 10 };
+function relampago(modo) {
   abaAtual = 'taticas';
-  tela('Relâmpago', main => {
-    main.innerHTML = `<div class="card" style="gap:12px"><h2>3 minutos</h2><p class="muted">Os puzzles começam fáceis e vão ficando difíceis. Cada acerto é um ponto. Três erros encerram a rodada. Não vale rating, vale recorde.</p><span class="chip ouro" style="align-self:flex-start">Recorde: ${S.rush}</span><button class="btn pri larg" id="go">Começar</button></div>`;
+  modo = typeof modo === 'string' ? modo : (S.cfg.relModo || 'rush');
+  const storm = modo === 'storm', recorde = () => storm ? (S.storm || 0) : S.rush;
+  tela(storm ? 'Tempestade' : 'Relâmpago', main => {
+    main.innerHTML = `<div class="card" style="gap:12px"><div class="seg" id="rl-modo"><button data-md="rush" aria-pressed="${!storm}">Relâmpago</button><button data-md="storm" aria-pressed="${storm}">Tempestade</button></div><h2>3 minutos</h2><p class="muted">${storm ? 'Como o Puzzle Storm do Lichess: não há limite de erros, mas cada erro custa 10 segundos. Sequências de acertos dão tempo: +3 s aos 5, +5 s aos 12, +7 s aos 20, +10 s aos 30.' : 'Os puzzles começam fáceis e vão ficando difíceis. Cada acerto é um ponto. Três erros encerram a rodada. Não vale rating, vale recorde.'}</p><span class="chip ouro" style="align-self:flex-start">Recorde: ${recorde()}</span><button class="btn pri larg" id="go">Começar</button></div>`;
+    $$('#rl-modo [data-md]', main).forEach(b => b.onclick = () => { S.cfg.relModo = b.dataset.md; salvar(); relampago(b.dataset.md); });
     let timer = null;
     $('#go', main).onclick = () => pzCarregado.then(() => {
       const ord = PZ.slice().sort((a, b) => a.rating - b.rating);
-      let alvo = 500, pts = 0, erros = 0, usados = new Set(), t0 = Date.now(), acabou = false;
-      main.innerHTML = `<div class="linha"><span class="relogio rl">3:00</span><span class="cresce"></span><span class="chip ok mono">✓ <b class="pp">0</b></span><span class="chip mal mono">✗ <b class="ee">0</b>/3</span></div><div class="pz pilha"></div>`;
+      let alvo = 500, pts = 0, erros = 0, usados = new Set(), t0 = Date.now(), acabou = false, bonus = 0, combo = 0, melhorCombo = 0;
+      main.innerHTML = `<div class="linha"><span class="relogio rl">3:00</span><span class="cresce bonus-st muted mono"></span><span class="chip ok mono">✓ <b class="pp">0</b></span>${storm ? '<span class="chip ouro mono">combo <b class="cb">0</b></span>' : '<span class="chip mal mono">✗ <b class="ee">0</b>/3</span>'}</div><div class="pz pilha"></div>`;
       const fim = () => {
         if (acabou) return; acabou = true; clearInterval(timer);
-        const rec = pts > S.rush; if (rec) S.rush = pts; ganhaXP(pts * 3); salvar(); som('fim');
-        main.innerHTML = `<div class="card pop" style="align-items:center;text-align:center;padding:26px"><span class="eyebrow">Fim da rodada</span><div class="grande-alvo">${pts}</div><p class="muted">${rec ? 'Novo recorde!' : 'Recorde: ' + S.rush}</p><button class="btn pri larg" id="de-novo">Jogar de novo</button></div>`;
-        $('#de-novo', main).onclick = relampago;
+        const rec = pts > recorde(); if (rec) { if (storm) S.storm = pts; else S.rush = pts; } ganhaXP(pts * 3); salvar(); som('fim');
+        main.innerHTML = `<div class="card pop" style="align-items:center;text-align:center;padding:26px"><span class="eyebrow">Fim da rodada</span><div class="grande-alvo">${pts}</div><p class="muted">${rec ? 'Novo recorde!' : 'Recorde: ' + recorde()}${storm ? ` · ${erros} erro${erros === 1 ? '' : 's'} · maior sequência ${melhorCombo}` : ''}</p><button class="btn pri larg" id="de-novo">Jogar de novo</button></div>`;
+        $('#de-novo', main).onclick = () => relampago(modo);
       };
-      timer = setInterval(() => { const r = Math.max(0, 180 - (Date.now() - t0) / 1000); $('.rl', main) && ($('.rl', main).textContent = Math.floor(r / 60) + ':' + String(Math.floor(r % 60)).padStart(2, '0')); if (r <= 0) fim(); }, 250);
+      const aviso = t => { const el = $('.bonus-st', main); if (el) { el.textContent = t; setTimeout(() => { if (el.textContent === t) el.textContent = ''; }, 1400); } };
+      timer = setInterval(() => { const r = Math.max(0, 180 + bonus - (Date.now() - t0) / 1000); $('.rl', main) && ($('.rl', main).textContent = Math.floor(r / 60) + ':' + String(Math.floor(r % 60)).padStart(2, '0')); if (r <= 0) fim(); }, 250);
       executorPuzzle($('.pz', main), { auto: true, rated: false,
         proximo: () => { if (acabou) return null; const c = ord.filter(p => !usados.has(p.id) && p.rating >= alvo - 60).slice(0, 6); const p = c[Math.floor(Math.random() * c.length)] || ord.find(p => !usados.has(p.id)); if (p) usados.add(p.id); return p; },
-        aoResultado: ok => { if (ok) { pts++; alvo += 55; } else { erros++; } $('.pp', main) && ($('.pp', main).textContent = pts); $('.ee', main) && ($('.ee', main).textContent = erros); if (erros >= 3) setTimeout(fim, 900); },
+        aoResultado: ok => {
+          if (ok) { pts++; alvo += 55; } else { erros++; }
+          if (storm) {
+            if (ok) { combo++; melhorCombo = Math.max(melhorCombo, combo); const b = STORM_BONUS[combo]; if (b) { bonus += b; aviso('+' + b + ' s'); } }
+            else { combo = 0; bonus -= 10; aviso('−10 s'); }
+            $('.cb', main) && ($('.cb', main).textContent = combo);
+          }
+          $('.pp', main) && ($('.pp', main).textContent = pts); $('.ee', main) && ($('.ee', main).textContent = erros);
+          if (!storm && erros >= 3) setTimeout(fim, 900);
+        },
         aoAcabar: fim });
     });
     return () => clearInterval(timer);
@@ -6307,9 +6692,12 @@ function telaJogar() {
     const jogos = S.jogos;
     const placar = n => { const j = jogos.filter(x => x.nivel === n); return { v: j.filter(x => x.res === 'v').length, e: j.filter(x => x.res === 'e').length, d: j.filter(x => x.res === 'd').length }; };
     main.innerHTML = `
-      ${S.partida ? `<button class="card click" id="cont"><span class="eyebrow">Partida em andamento</span><h3>Continuar contra o nível ${S.partida.nivel}</h3><span class="muted">${S.partida.lances.length} lances jogados</span></button>` : ''}
+      ${S.partida ? `<button class="card click" id="cont"><span class="eyebrow">Partida em andamento</span><h3>Continuar contra ${S.partida.maia ? 'o Maia ' + S.partida.maia : 'o nível ' + S.partida.nivel}</h3><span class="muted">${S.partida.lances.length} lances jogados</span></button>` : ''}
       <section class="secao"><header><h2>Adversário</h2></header><div class="niveis">${NIVEIS.map(n => { const p = placar(n.n); return `<button class="nivel" data-n="${n.n}" aria-pressed="${cfg.nivel === n.n}"><span class="casa-ico">${pecaSvg('b', n.peca).replace('class="pc"', '')}</span><b>${n.nome}</b><span>${n.elo}</span>${p.v + p.e + p.d ? `<span class="mono">${p.v}-${p.e}-${p.d}</span>` : ''}</button>`; }).join('')}</div>
         <p class="muted" style="font-size:.8rem">Força aproximada. Os níveis baixos erram de propósito, como um iniciante.</p></section>
+      <section class="card maia-card"><div class="troca"><div><b>🧠 Adversário humano (Maia)</b><br><span class="muted" style="font-size:.85rem">Rede treinada em milhões de partidas do Lichess: joga e erra como gente do rating escolhido. Treina para as partidas de verdade.</span></div>${temMaia() ? `<button class="interruptor" id="maia-on" aria-pressed="${!!cfg.maia}" aria-label="Adversário humano"></button>` : ''}</div>
+        ${temMaia() ? `<div class="seg seg-cfg" id="maia-niv" ${cfg.maia ? '' : 'hidden'}>${Fortes.NIVEIS.map(r => `<button data-mr="${r}" aria-pressed="${cfg.maia === r}">${r}</button>`).join('')}</div>
+        <span class="muted" id="maia-dica" style="font-size:.8rem" ${cfg.maia ? '' : 'hidden'}>O Maia mais fraco joga como 1100. Comece por ele e suba quando vencer 3 seguidas.</span>` : '<span class="muted" style="font-size:.8rem">Funciona no app instalado (pelo link do GitHub), não dentro do Claude.</span>'}</section>
       <section class="secao"><header><h2>Suas peças</h2></header><div class="seg" id="cor">${[['w', 'Brancas'], ['b', 'Pretas'], ['?', 'Sorteio']].map(([k, n]) => `<button data-c="${k}" aria-pressed="${cfg.cor === k}">${n}</button>`).join('')}</div></section>
       <section class="card"><div class="troca"><div><b>Treinador</b><br><span class="muted" style="font-size:.85rem">Avisa quando seu lance perde material e deixa desfazer.</span></div><button class="interruptor" id="trein" aria-pressed="${cfg.treinador}" aria-label="Treinador"></button></div>
         <div class="troca" style="border-top:1px solid var(--line);padding-top:10px"><div><b>Refute seu lance</b><br><span class="muted" style="font-size:.85rem">Antes de confirmar, você joga a melhor resposta do adversário.</span></div><button class="interruptor" id="refute-j" aria-pressed="${cfgOn('refuteJogo')}" aria-label="Refute seu lance"></button></div>
@@ -6320,7 +6708,7 @@ function telaJogar() {
       <button class="card click" id="ir-diario"><div class="linha"><span class="ico-cfg">${ICON.lapis}</span><div class="cresce"><h3>Diário de erros e decisões</h3><span class="muted" style="font-size:.85rem">${(S.decisoes || []).length} trocas de lance · ${(S.notas || []).length} anotações. Veja se voltar atrás costuma ajudar você.</span></div></div></button>
       <section class="secao"><header><h2>Suas partidas online</h2></header>
         <button class="card click" id="ir-import"><h3>Importar do Chess.com ou Lichess</h3><span class="muted" style="font-size:.85rem">Analise suas partidas de verdade. Seus erros viram exercícios.</span></button>
-        ${Object.keys(S.importadas || {}).length || (S.jogos || []).some(j => Array.isArray(j.erros)) ? `<button class="card click" id="ir-diag"><h3>Seu diagnóstico</h3><span class="muted" style="font-size:.85rem">Onde e como você perde pontos.</span></button>` : ''}</section>`;
+        ${Object.keys(S.importadas || {}).length || (S.jogos || []).some(j => Array.isArray(j.erros)) ? `<button class="card click" id="ir-diag"><h3>Seu diagnóstico</h3><span class="muted" style="font-size:.85rem">Onde e como você perde pontos.</span></button><button class="card click" id="ir-pratica"><h3>🏁 Prática das suas partidas</h3><span class="muted" style="font-size:.85rem">Recomece dos momentos em que esteve ganhando ou perdendo e jogue até o fim.</span></button>` : ''}</section>`;
     $('#refute-j', main).onclick = e => { cfg.refuteJogo = !cfgOn('refuteJogo'); salvar(); e.currentTarget.setAttribute('aria-pressed', cfg.refuteJogo); };
     $('#pensada', main).onclick = e => { cfg.pensada = !cfg.pensada; salvar(); e.currentTarget.setAttribute('aria-pressed', cfg.pensada); $('#pensada-modo', main).hidden = !cfg.pensada; };
     ligarModoPensada(main);
@@ -6328,10 +6716,18 @@ function telaJogar() {
     $('#ir-diario', main).onclick = () => telaDiario('trocas', telaJogar);
     $('#ir-balanca', main).onclick = () => Balanca.telaBalanca(telaJogar);
     const dg = $('#ir-diag', main); if (dg) dg.onclick = () => Estudo.telaDiagnostico();
-    $$('.nivel', main).forEach(b => b.onclick = () => { cfg.nivel = +b.dataset.n; salvar(); $$('.nivel', main).forEach(x => x.setAttribute('aria-pressed', x === b)); });
+    const ip = $('#ir-pratica', main); if (ip) ip.onclick = () => Pratica.tela(telaJogar);
+    $$('.nivel', main).forEach(b => b.onclick = () => { cfg.nivel = +b.dataset.n; cfg.maia = 0; salvar(); $$('.nivel', main).forEach(x => x.setAttribute('aria-pressed', x === b)); const mo = $('#maia-on', main); if (mo) { mo.setAttribute('aria-pressed', false); $('#maia-niv', main).hidden = $('#maia-dica', main).hidden = true; } });
+    const mOn = $('#maia-on', main);
+    if (mOn) {
+      const pinta = () => { mOn.setAttribute('aria-pressed', !!cfg.maia); $('#maia-niv', main).hidden = $('#maia-dica', main).hidden = !cfg.maia; $$('#maia-niv button', main).forEach(x => x.setAttribute('aria-pressed', +x.dataset.mr === cfg.maia)); $$('.nivel', main).forEach(x => x.setAttribute('aria-pressed', !cfg.maia && +x.dataset.n === cfg.nivel)); };
+      mOn.onclick = () => { cfg.maia = cfg.maia ? 0 : 1100; salvar(); pinta(); if (cfg.maia) Fortes.aquecer(cfg.maia); };
+      $$('#maia-niv button', main).forEach(b => b.onclick = () => { cfg.maia = +b.dataset.mr; salvar(); pinta(); Fortes.aquecer(cfg.maia); });
+      if (cfg.maia) { pinta(); Fortes.aquecer(cfg.maia); }
+    }
     $$('#cor button', main).forEach(b => b.onclick = () => { cfg.cor = b.dataset.c; salvar(); $$('#cor button', main).forEach(x => x.setAttribute('aria-pressed', x === b)); });
     $('#trein', main).onclick = e => { cfg.treinador = !cfg.treinador; salvar(); e.currentTarget.setAttribute('aria-pressed', cfg.treinador); };
-    $('#comecar', main).onclick = () => { const cor = cfg.cor === '?' ? (Math.random() < .5 ? 'w' : 'b') : cfg.cor; Balanca.antesDeJogar(() => { S.partida = { nivel: cfg.nivel, cor, lances: [], ini: X.START }; salvar(); partida(); }, telaJogar); };
+    $('#comecar', main).onclick = () => { const cor = cfg.cor === '?' ? (Math.random() < .5 ? 'w' : 'b') : cfg.cor; const maia = temMaia() && cfg.maia ? cfg.maia : 0; Balanca.antesDeJogar(() => { S.partida = { nivel: maia ? nivelDeMaia(maia) : cfg.nivel, maia, cor, lances: [], ini: X.START }; salvar(); partida(); }, telaJogar); };
     const c = $('#cont', main); if (c) c.onclick = partida;
   });
 }
@@ -6365,7 +6761,8 @@ function partida() {
   let pendente = null;
   const decBase = (fen, u, origem, extra) => Object.assign({ tipo: 'troca', origem, fen, orig: u, nivel: P.nivel, num: new Chess(fen).full }, extra || {});
   const largarPendente = () => { if (pendente) { registrarDecisao(Object.assign(pendente, { novo: null })); pendente = null; } };
-  tela('Nível ' + nivel.n + ' · ' + nivel.nome, main => {
+  const nomeAdv = P.maia ? 'Maia ' + P.maia + ' · humano' : 'Computador · ' + nivel.nome;
+  tela(P.maia ? 'Maia ' + P.maia : 'Nível ' + nivel.n + ' · ' + nivel.nome, main => {
     main.innerHTML = `<div class="jogador" id="j-adv"></div><div class="tb"></div><div class="jogador" id="j-voce"></div>
       <div class="fb"></div><div class="lances" id="lances" aria-label="Lances"></div>
       <div class="barra-btns"><button class="btn peq" id="dica">Dica</button><button class="btn peq" id="desf">Desfazer</button><button class="btn peq" id="virar">Virar</button><button class="btn peq" id="aband">Abandonar</button></div>`;
@@ -6378,7 +6775,7 @@ function partida() {
       const dif = cp.w - cp.b;
       const advCor = P.cor === 'w' ? 'b' : 'w';
       const vant = c => { const d = c === 'w' ? dif : -dif; return d > 0 ? ' +' + d : ''; };
-      $('#j-adv', main).innerHTML = `<span class="mini-av">${pecaSvg('b', nivel.peca)}</span><span>Computador · ${esc(nivel.nome)}</span><span class="capt">${vant(advCor)}</span>${pensando ? '<span class="chip">pensando…</span>' : ''}`;
+      $('#j-adv', main).innerHTML = `<span class="mini-av">${pecaSvg('b', nivel.peca)}</span><span>${esc(nomeAdv)}</span><span class="capt">${vant(advCor)}</span>${pensando ? '<span class="chip">pensando…</span>' : ''}`;
       $('#j-voce', main).innerHTML = `<span class="mini-av">${pecaSvg(P.cor, 'k')}</span><span>Você (${P.cor === 'w' ? 'brancas' : 'pretas'})</span><span class="capt">${vant(P.cor)}</span>`;
       const ls = ch.played.map(m => pt(m.san));
       let html = '';
@@ -6398,14 +6795,14 @@ function partida() {
     function terminar(res, motivo) {
       acabou = true; token++; Balanca.mudar(null);
       const lances = ch.played.map(m => ch.uci(m));
-      S.jogos.push({ nivel: P.nivel, cor: P.cor, res, data: hoje(), n: lances.length, ini: P.ini, lances });
+      S.jogos.push({ nivel: P.nivel, maia: P.maia || 0, cor: P.cor, res, data: hoje(), n: lances.length, ini: P.ini, lances });
       S.partida = null; dia().jog++; ganhaXP(res === 'v' ? 40 + 10 * P.nivel : 15); salvar();
       setTimeout(() => relatar({ tipo: 'partida', nivel: P.nivel, pensada: !!S.cfg.pensada, ok: res === 'v', nota: res === 'v' ? 1 : 0 }), 1200);
       som('fim');
-      const titulo = { v: 'Você venceu!', e: 'Empate', d: 'O computador venceu' }[res];
+      const titulo = { v: 'Você venceu!', e: 'Empate', d: P.maia ? 'O Maia ' + P.maia + ' venceu' : 'O computador venceu' }[res];
       fb.innerHTML = `<div class="aviso ${res === 'v' ? 'ok celebra' : res === 'e' ? 'info' : 'mal'} pop">${res === 'v' ? festa() : ''}<strong>${titulo}</strong><span>${esc(motivo)}. Analise a partida: seus erros viram exercícios.</span><div class="barra-btns"><button class="btn pri peq" id="anal">Analisar partida</button><button class="btn peq" id="nova">Nova partida</button></div></div>`;
-      $('#anal', main).onclick = () => analisar({ ini: P.ini, lances, cor: P.cor, nivel: P.nivel });
-      $('#nova', main).onclick = () => Balanca.antesDeJogar(() => { S.partida = { nivel: P.nivel, cor: P.cor, lances: [], ini: X.START }; salvar(); partida(); }, telaJogar);
+      $('#anal', main).onclick = () => analisar({ ini: P.ini, lances, cor: P.cor, nivel: P.nivel, maia: P.maia || 0 });
+      $('#nova', main).onclick = () => Balanca.antesDeJogar(() => { S.partida = { nivel: P.nivel, maia: P.maia || 0, cor: P.cor, lances: [], ini: X.START }; salvar(); partida(); }, telaJogar);
       atualizar();
     }
     /* Refute seu lance: prever a resposta, ver a do motor e então manter ou trocar */
@@ -6476,12 +6873,25 @@ function partida() {
       const meu = ++token;
       pensando = true; atualizar();
       const t0 = Date.now();
-      const r = await Motor.run(ch.fen(), nivel.p);
+      let r = null, mm = null;
+      if (P.maia && temMaia()) {
+        /* Maia: a política da rede em ordem; 80% o lance mais provável, às vezes o 2º ou o 3º, como gente */
+        try {
+          const z = await Fortes.maia(ch.fen(), P.maia, 3);
+          const ls = z.linhas.map(l => l.u).filter(Boolean);
+          const sorte = Math.random(), k = sorte < .8 || ls.length < 2 ? 0 : sorte < .95 || ls.length < 3 ? 1 : 2;
+          mm = ls[k] || z.best;
+        } catch (e) { mm = null; }
+      }
+      if (!mm) r = await Motor.run(ch.fen(), nivel.p);
       const espera = 450 - (Date.now() - t0); if (espera > 0) await esperar(espera);
       if (meu !== token) return;
       pensando = false;
-      if (!r.move) { checarFim(); return; }
-      const m = ch.play(r.move); somLance(m);
+      if (!mm && !r.move) { checarFim(); return; }
+      let m = mm ? ch.play(mm) : null;
+      if (!m && r) m = ch.play(r.move);
+      if (!m) { const r2 = await Motor.run(ch.fen(), nivel.p); if (!r2.move) { checarFim(); return; } m = ch.play(r2.move); }
+      somLance(m);
       salvarPartida(); atualizar();
       if (!checarFim()) checagem();
     }
@@ -7046,16 +7456,20 @@ function treinarFinal(id) {
 
 function telaCoord() {
   tela('Coordenadas', main => {
-    let orient = 'w', parar = null;
+    let orient = 'w', parar = null, modo = S.cfg.coordModo || 'tocar';
+    const recorde = () => modo === 'nomear' ? (S.coordN || 0) : S.coord;
     const inicio = () => {
-      main.innerHTML = `<div class="card" style="gap:12px"><h2>30 segundos</h2><p class="muted">Aparece o nome de uma casa; toque nela o mais rápido que puder. O tabuleiro fica sem as letras e números.</p>
+      main.innerHTML = `<div class="card" style="gap:12px"><h2>30 segundos</h2>
+        <div class="seg" id="c-modo"><button data-cm="tocar" aria-pressed="${modo === 'tocar'}">Ache a casa</button><button data-cm="nomear" aria-pressed="${modo === 'nomear'}">Nomeie a casa</button></div>
+        <p class="muted">${modo === 'nomear' ? 'Uma casa fica marcada; escolha o nome dela entre quatro. Como o segundo modo do treinador de coordenadas do Lichess.' : 'Aparece o nome de uma casa; toque nela o mais rápido que puder. O tabuleiro fica sem as letras e números.'}</p>
         <div class="seg" id="lado"><button data-o="w" aria-pressed="${orient === 'w'}">Lado das brancas</button><button data-o="b" aria-pressed="${orient === 'b'}">Lado das pretas</button></div>
-        <span class="chip ouro" style="align-self:flex-start">Recorde: ${S.coord}</span><button class="btn pri larg" id="go">Começar</button></div>`;
+        <span class="chip ouro" style="align-self:flex-start">Recorde: ${recorde()}</span><button class="btn pri larg" id="go">Começar</button></div>`;
+      $$('#c-modo [data-cm]', main).forEach(b => b.onclick = () => { modo = S.cfg.coordModo = b.dataset.cm; salvar(); inicio(); });
       $$('#lado button', main).forEach(b => b.onclick = () => { orient = b.dataset.o; $$('#lado button', main).forEach(x => x.setAttribute('aria-pressed', x === b)); });
       $('#go', main).onclick = () => {
         main.innerHTML = '<div class="dr pilha"></div>';
-        parar = drillCasas($('.dr', main), 0, (ac, er) => {
-          const rec = ac > S.coord; if (rec) S.coord = ac; ganhaXP(ac); salvar(); som('fim');
+        parar = (modo === 'nomear' ? (h, n, f, c) => drillNomear(h, f, c) : drillCasas)($('.dr', main), 0, (ac, er) => {
+          const rec = ac > recorde(); if (rec) { if (modo === 'nomear') S.coordN = ac; else S.coord = ac; } ganhaXP(ac); salvar(); som('fim');
           const fbx = $('.fb', main);
           fbx.innerHTML = `<div class="aviso ${rec ? 'ok' : 'info'} pop"><strong>${ac} acertos${rec ? ' — novo recorde!' : ''}</strong><span>${er} erro${er === 1 ? '' : 's'}.</span><button class="btn pri peq" id="nov">De novo</button></div>`;
           $('#nov', main).onclick = inicio;
@@ -7151,7 +7565,10 @@ function telaAjustes(rolagem) {
         <li><b>Recolher estrelas</b>: exercício de movimento das peças, como na área "Aprender" do Lichess.</li>
         <li><b>Revisão espaçada</b>: os erros voltam em 1, 3, 7, 16 e 35 dias, como no MoveTrainer do Chessable e no Anki.</li>
         <li><b>Pica-pau</b>: o <i>Woodpecker Method</i> (Smith &amp; Tikkanen) — repetir um conjunto em ciclos mais rápidos.</li>
-        <li><b>Relâmpago</b>: corrida contra o relógio, no estilo Puzzle Rush/Storm.</li>
+        <li><b>Relâmpago e Tempestade</b>: corrida contra o relógio, nos estilos Puzzle Rush e Puzzle Storm (Lichess).</li>
+        <li><b>Stockfish</b> (análise e Prática): versão para navegador do pacote <i>zerofish</i> do Lichess. Licença GPL-3.</li>
+        <li><b>Maia</b> (adversário humano, erro de hábito, "O que o seu nível erra"): redes do CSSLab (Universidade de Toronto) rodando no <i>Lc0</i>. Licença GPL-3.</li>
+        <li><b>Tutor e Prática</b>: ideias dos módulos <i>tutor</i> e <i>practice</i> do Lichess (lila, AGPL-3). Coordenadas "Nomeie a casa": treinador de coordenadas do Lichess.</li>
         <li><b>Treinador e análise</b>: avisos de lance perdedor e erros que viram exercício, como os coaches dos apps atuais.</li></ul>
         <p class="muted">As posições calmas do "Golpe ou não?" vêm da mesma base do Lichess (o momento antes do erro) e foram filtradas pelo motor do app. São 3.450 puzzles: 3.000 vêm da base aberta do Lichess (licença CC0, posições de partidas reais) e 450 foram gerados pelo motor do próprio app, que jogou contra si mesmo. Os lances das partidas clássicas novas foram conferidos com a Wikipédia.</p></div></details>`;
     const redesenhar = () => telaAjustes(main.scrollTop);
@@ -7214,9 +7631,10 @@ const Estudo = window.EstudoMod({
   silencioso: (J, f) => Revisao.silencioso(J, f), trilha: () => Trilha,
   S: () => S, setAba: k => { abaAtual = k; }, Jogos, FASE_NOME, TIPO_ERRO,
   treinoAdaptativo: () => treinoAdaptativo(), treinoTema: t => treinoTema(t), abrirLicao: id => abrirLicao(id),
-  telaAberturas: () => telaAberturas(), telaFinais: () => telaFinais(), plano: () => Plano,
+  telaAberturas: () => telaAberturas(), telaFinais: () => telaFinais(), plano: () => Plano, pratica: () => Pratica,
 });
 const Revisao = window.RevisaoMod({ X, C, Motor, Tabuleiro, tela, esc, pt, S: () => S, salvar, hoje, emDias, explicar, botaoExplicar, faseDe, relatar, som, somLance, pecaSvg, setAba: k => { abaAtual = k; }, irAba, armadilhas: () => Armadilhas, tipoErro: TIPO_ERRO, diagnostico: () => Estudo.telaDiagnostico() });
+const Pratica = window.PraticaMod({ X, Motor, Tabuleiro, tela, irAba, esc, pt, som, somLance, salvar, ganhaXP, hoje, relatar, uciDe, miniTab, $, $$, S: () => S, setAba: k => { abaAtual = k; }, revisao: () => Revisao, pzCarregado: () => pzCarregado, PZ: () => PZ, sessaoPuzzles: (t, o) => sessaoPuzzles(t, o) });
 const Armadilhas = window.ArmadilhasMod({ relatar, X, Tabuleiro, Motor, tela, irAba, esc, pt, som, somLance, salvar, ganhaXP, S: () => S, setAba: k => { abaAtual = k; } });
 const Plano = window.PlanoMod({ relatar, X, Tabuleiro, Motor, tela, irAba, esc, pt, som, somLance, salvar, ganhaXP, carregarQuietos: () => carregarQuietos(), S: () => S, setAba: k => { abaAtual = k; } });
 const Kotov = window.KotovMod({ relatar, trilha: () => Trilha, X, Tabuleiro, Motor, tela, irAba, esc, pt, som, somLance, salvar, ganhaXP, pzCarregado, PZ: () => PZ, S: () => S, setAba: k => { abaAtual = k; } });
