@@ -294,7 +294,7 @@ nav.abas button[aria-current="page"]::before { content: ""; position: absolute; 
 .chip { display: inline-flex; align-items: center; gap: 4px; font-size: .76rem; font-weight: 800; padding: 3px 10px; border-radius: 999px; background: var(--surface-2); color: var(--muted); white-space: nowrap; font-family: var(--font-body); }
 .chip.ok { background: var(--good-soft); color: var(--good); }
 .chip.ouro { background: var(--gold-soft); color: var(--gold); }
-.chip.acc { background: var(--accent-soft); color: var(--accent); }
+.chip.acc { background: var(--accent-soft); color: var(--accent); color: color-mix(in srgb, var(--accent) 55%, var(--ink)); }
 .chip.mal { background: var(--bad-soft); color: var(--bad); }
 
 /* início */
@@ -316,6 +316,8 @@ nav.abas button[aria-current="page"]::before { content: ""; position: absolute; 
 .mini i.d { background: var(--sq-dark); }
 .mini i svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .painel.continuar { background: var(--continuar-bg); }
+/* o fundo do painel do dia é mais claro/escuro que o da página: o cinza de apoio sobe um tom para manter 4,5:1 */
+.painel.continuar .muted, .painel.continuar .eyebrow, .painel.continuar .heroi figcaption, .painel.continuar .ed-pq summary { color: color-mix(in srgb, var(--muted) 72%, var(--ink)); }
 .ico-plano { width: 44px; height: 44px; border-radius: 12px; background: var(--sunken-soft); display: grid; place-items: center; flex: none; color: var(--accent); }
 .ico-plano svg { width: 26px; height: 26px; }
 .pontos-plano { display: flex; align-items: center; gap: 0; padding-top: 4px; }
@@ -513,10 +515,10 @@ nav.abas button[aria-current="page"]::before { content: ""; position: absolute; 
 .heroi-tab:focus-visible { outline: 3px solid var(--gold); outline-offset: 6px; }
 .heroi figcaption { text-align: center; font-size: .8rem; color: var(--muted); }
 .ed-atual { display: flex; flex-direction: column; gap: 2px; }
-.ed-etapa { display: block; font-size: .85rem; font-weight: 700; color: var(--accent); }
+.ed-etapa { display: block; font-size: .85rem; font-weight: 700; color: var(--accent); color: color-mix(in srgb, var(--accent) 70%, var(--ink)); }
 .ed-atual h2 { margin: 0; }
 .ed-pq { margin: 0; font-size: .88rem; line-height: 1.45; }
-.ed-pq summary { cursor: pointer; color: var(--muted); font-weight: 700; width: max-content; max-width: 100%; }
+.ed-pq summary { cursor: pointer; color: var(--muted); font-weight: 700; width: max-content; max-width: 100%; padding: 10px 0; margin: -10px 0; }
 .ed-pq[open] { padding: 8px 10px; border-left: 3px solid var(--accent); background: rgba(255,255,255,.04); border-radius: 0 8px 8px 0; }
 .ed-pq[open] summary { margin-bottom: 4px; }
 /* os blocos do dia como um caminho: a linha liga um passo ao seguinte */
@@ -535,7 +537,7 @@ nav.abas button[aria-current="page"]::before { content: ""; position: absolute; 
 .ed-item.f .ed-n { background: #2C8A4B; color: #fff; box-shadow: none; }
 .ed-item.a .ed-n { background: var(--accent); color: #fff; box-shadow: none; }
 .ed-semana { display: flex; justify-content: space-between; gap: 2px; }
-.ed-semana span { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: .68rem; opacity: .55; padding: 4px 0; border-radius: 8px; }
+.ed-semana span { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: .68rem; opacity: .8; padding: 4px 0; border-radius: 8px; }
 .ed-semana span i { font-style: normal; font-size: 1.05rem; }
 .ed-semana span.feito { opacity: .9; }
 .ed-semana span.feito i { color: #2C8A4B; font-weight: 700; }
@@ -571,11 +573,13 @@ nav.abas button[aria-current="page"]::before { content: ""; position: absolute; 
 .nivel b { font-size: .9rem; }
 .nivel span { font-size: .72rem; color: var(--muted); }
 .nivel[aria-pressed="true"] { border-color: var(--accent); background: var(--sel-bg); }
+.nivel[aria-pressed="true"] span { color: color-mix(in srgb, var(--muted) 70%, var(--ink)); }
 .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
 .seg button { border: 2px solid transparent; background: var(--surface-2); padding: 10px 6px; border-radius: 10px; font-weight: 800; cursor: pointer; font-size: .92rem; box-shadow: 0 3px 0 var(--press); }
 .seg button[aria-pressed="true"] { border-color: var(--accent); background: var(--sel-bg); }
 .troca { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0; }
 .interruptor { width: 50px; height: 30px; border-radius: 999px; border: 0; background: var(--surface-3); position: relative; cursor: pointer; flex: none; }
+.interruptor::before { content: ""; position: absolute; inset: -9px -4px; } /* área de toque de 58×48 sem mudar o desenho */
 .interruptor::after { content: ""; position: absolute; left: 3px; top: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: left .15s; }
 .interruptor[aria-pressed="true"] { background: var(--accent); }
 .interruptor[aria-pressed="true"]::after { left: 23px; }
@@ -612,7 +616,7 @@ textarea.campo { font: 500 .85rem/1.45 var(--font-mono); resize: vertical; }
 .secao-j { display: flex; flex-direction: column; gap: 6px; }
 .banner-j { background: var(--sc); color: #fff; border-radius: calc(var(--r) + 4px); padding: 14px 16px; display: flex; align-items: center; gap: 12px; box-shadow: 0 5px 0 var(--ss); margin-bottom: 14px; }
 .banner-j h2 { color: #fff; font-size: 1.3rem; }
-.eyebrow-j { font-size: .82rem; font-weight: 700; opacity: .9; }
+.eyebrow-j { font-size: .82rem; font-weight: 700; }
 .banner-j .pular { background: rgba(0, 0, 0, .22); color: #fff; box-shadow: 0 3px 0 rgba(0, 0, 0, .25); flex: none; border: 2px solid rgba(255, 255, 255, .35); }
 .selo-ok { width: 38px; height: 38px; border-radius: 50%; background: rgba(255, 255, 255, .25); display: grid; place-items: center; flex: none; }
 .selo-ok svg { width: 22px; height: 22px; }
@@ -631,8 +635,8 @@ textarea.campo { font: 500 .85rem/1.45 var(--font-mono); resize: vertical; }
 .no.travado .no-icone { width: 30px; height: 30px; opacity: .8; }
 .no.feito .no-icone svg .pc, .no .no-icone > svg.pc { position: static; }
 @keyframes pulso { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
-.comecar { position: absolute; bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%); background: var(--surface); color: var(--sc); border: 2px solid var(--line); font-weight: 800; font-size: .85rem; padding: 6px 12px; border-radius: 10px; white-space: nowrap; box-shadow: 0 3px 0 var(--press); z-index: 2; }
-.comecar::after { content: ""; position: absolute; top: 100%; left: 50%; transform: translateX(-50%); border: 7px solid transparent; border-top-color: var(--surface); }
+.comecar { position: absolute; bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%); background: var(--surface); color: var(--ink); border: 2px solid var(--sc); font-weight: 800; font-size: .85rem; padding: 6px 12px; border-radius: 10px; white-space: nowrap; box-shadow: 0 3px 0 var(--press); z-index: 2; }
+.comecar::after { content: ""; position: absolute; top: 100%; left: 50%; transform: translateX(-50%); border: 7px solid transparent; border-top-color: var(--sc); }
 .no-linha:has(.comecar) { margin-top: 38px; }
 .estrelas { display: inline-flex; gap: 2px; }
 .estrelas i { width: var(--t); height: var(--t); color: var(--surface-3); display: block; }
@@ -642,7 +646,7 @@ textarea.campo { font: 500 .85rem/1.45 var(--font-mono); resize: vertical; }
 .no-icone.bau-aberto { width: 84px; height: 84px; color: #E8A33A; display: grid; animation: crescer .6s cubic-bezier(.3, 1.6, .5, 1) both; }
 .folha { position: fixed; left: 0; right: 0; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px)); z-index: 60; padding: 10px max(10px, env(safe-area-inset-left, 0px)) 10px max(10px, env(safe-area-inset-right, 0px)); display: flex; justify-content: center; pointer-events: none; }
 .folha-corpo { pointer-events: auto; width: 100%; max-width: 620px; background: var(--surface); color: var(--ink); border: 1px solid var(--card-border); border-radius: calc(var(--r) + 4px); padding: 16px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 -2px 0 var(--line), 0 12px 40px rgba(0, 0, 0, .45); }
-.link-mais { border: 0; background: none; color: var(--accent); font-weight: 800; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.link-mais { border: 0; background: none; color: var(--accent); color: color-mix(in srgb, var(--accent) 70%, var(--ink)); font-weight: 800; padding: 11px 4px; margin: -11px -4px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .celebra { position: relative; overflow: hidden; }
 .festa { position: absolute; inset: 0; pointer-events: none; }
 .festa span { position: absolute; top: -40px; width: 26px; height: 26px; opacity: 0; animation: cair 1.6s ease-in forwards; }
@@ -2950,17 +2954,17 @@ const ICO = {
 
 /* ---------- o caminho ---------- */
 const SECOES = [
-  { id: 's1', titulo: 'Primeiros passos', sub: 'O tabuleiro, as peças e como capturar', cor: '#3F8A2E', sombra: '#275C1B', pula: ['peca-indefesa', 'mate1'],
+  { id: 's1', titulo: 'Primeiros passos', sub: 'O tabuleiro, as peças e como capturar', cor: '#357A26', sombra: '#22561A', pula: ['peca-indefesa', 'mate1'],
     passos: [['licao', 'tabuleiro'], ['jogo', 'cor'], ['licao', 'torre'], ['licao', 'bispo'], ['licao', 'dama'], ['licao', 'rei'], ['licao', 'cavalo'], ['jogo', 'cavalo'], ['licao', 'peao'], ['licao', 'capturas'], ['bau'], ['jogo', 'livre']] },
-  { id: 's2', titulo: 'Regras e mates', sub: 'Valor das peças, xeque, mate e os primeiros golpes', cor: '#2F72B8', sombra: '#1C4D82', pula: ['mate1', 'corredor', 'peca-indefesa'],
+  { id: 's2', titulo: 'Regras e mates', sub: 'Valor das peças, xeque, mate e os primeiros golpes', cor: '#2A68A8', sombra: '#1C4D82', pula: ['mate1', 'corredor', 'peca-indefesa'],
     passos: [['licao', 'valor'], ['jogo', 'troca'], ['licao', 'xeque'], ['licao', 'mate'], ['licao', 'especiais'], ['licao', 'corredor'], ['tema', 'mate1'], ['licao', 'beijo'], ['licao', 'escada'], ['licao', 'pastor'], ['abertura', 'e5:2'], ['partida', 1], ['bau'], ['prova', ['mate1', 'corredor', 'peca-indefesa']]] },
-  { id: 's3', titulo: 'Táticas', sub: 'Garfo, cravada, espeto e ataque descoberto', cor: '#C2561F', sombra: '#87380F', pula: ['garfo', 'cravada', 'espeto', 'mate2'],
+  { id: 's3', titulo: 'Táticas', sub: 'Garfo, cravada, espeto e ataque descoberto', cor: '#A84A18', sombra: '#74300C', pula: ['garfo', 'cravada', 'espeto', 'mate2'],
     passos: [['licao', 'indefesa'], ['tema', 'peca-indefesa'], ['jogo', 'solta'], ['licao', 'garfo'], ['tema', 'garfo'], ['licao', 'cravada'], ['tema', 'cravada'], ['jogo', 'conta'], ['licao', 'espeto'], ['tema', 'espeto'], ['licao', 'descoberto'], ['tema', 'ataque-descoberto'], ['jogo', 'motivo', { v2: 1 }], ['licao', 'mate2'], ['tema', 'mate2'], ['jogo', 'imagine'], ['partida', 2], ['bau'], ['prova', ['garfo', 'cravada', 'espeto', 'ataque-descoberto', 'mate2']]] },
   { id: 's4', titulo: 'Abertura e plano', sub: 'Princípios, repertório e como pensar o lance', cor: '#7C4DA8', sombra: '#53307A', pula: ['combinacao', 'captura-vantajosa', 'mate2'],
     passos: [['licao', 'principios'], ['abertura', 'italiana:0'], ['licao', 'pensar'], ['partida', 2, { pensada: true }], ['licao', 'meiojogo'], ['mestre', 'opera'], ['abertura', 'gambito-dama:0'], ['abertura', 'caro-kann:0'], ['mestre', 'legal'], ['jogo', 'memoria'], ['tema', 'combinacao'], ['jogo', 'motivo', { v2: 1 }], ['partida', 3], ['bau'], ['prova', ['combinacao', 'captura-vantajosa', 'mate2', 'garfo']]] },
   { id: 's5', titulo: 'Finais', sub: 'Oposição, quadrado e os mates elementares', cor: '#5B6670', sombra: '#3B444C',
     passos: [['licao', 'oposicao'], ['final', 'kpk1'], ['licao', 'quadrado'], ['final', 'quadrado'], ['final', 'casas-chave'], ['licao', 'matesbasicos'], ['final', 'krrk'], ['final', 'kqk'], ['final', 'krk'], ['bau'], ['final', 'kpk2'], ['final', 'defesa-kpk'], ['final', 'lucena'], ['final', 'philidor'], ['partida', 4]] },
-  { id: 's6', titulo: 'Rumo ao torneio', sub: 'Suas partidas reais, mestres e cálculo às cegas', cor: '#A8791A', sombra: '#73520D',
+  { id: 's6', titulo: 'Rumo ao torneio', sub: 'Suas partidas reais, mestres e cálculo às cegas', cor: '#8C6412', sombra: '#5E420A',
     passos: [['importar'], ['mestre', 'reti'], ['jogo', 'cegas'], ['jogo', 'motivo', { v2: 1 }], ['tema', 'mate3'], ['mestre', 'imortal'], ['partida', 5], ['jogo', 'labirinto'], ['final', 'kqkr'], ['mestre', 'sempreviva'], ['bau'], ['partida', 5, { pensada: true }], ['mestre', 'caca-rei'], ['final', 'kbnk'], ['partida', 6], ['trofeu']] },
 ];
 /* chave estável por passo (seção:tipo:id[:p]) — inserir passos novos não desloca o progresso de ninguém */
@@ -3192,7 +3196,7 @@ function telaJornada() {
       const nos = TODOS.filter(n => n.sec === sec);
       const feitos = nos.filter(feito).length;
       const travada = TODOS.indexOf(nos[0]) > at;
-      h += `<section class="secao-j" style="--sc:${sec.cor};--ss:${sec.sombra}"><div class="banner-j"><div class="cresce"><span class="eyebrow-j">Seção ${SECOES.indexOf(sec) + 1} · ${feitos}/${nos.length}</span><h2>${esc(sec.titulo)}</h2><span style="font-size:.86rem;opacity:.92">${esc(sec.sub)}</span></div>
+      h += `<section class="secao-j" style="--sc:${sec.cor};--ss:${sec.sombra}"><div class="banner-j"><div class="cresce"><span class="eyebrow-j">Seção ${SECOES.indexOf(sec) + 1} · ${feitos}/${nos.length}</span><h2>${esc(sec.titulo)}</h2><span style="font-size:.86rem">${esc(sec.sub)}</span></div>
         ${sec.pula && feitos < nos.length ? `<button class="btn peq pular" data-pula="${sec.id}">${travada ? 'Já sei: pular' : 'Pular com teste'}</button>` : feitos === nos.length ? `<span class="selo-ok">${ICON.check}</span>` : ''}</div><div class="caminho">`;
       nos.forEach((n, i) => {
         const idx = TODOS.indexOf(n);
@@ -6622,11 +6626,11 @@ function telaTaticas() {
           <button class="card click" data-m="misto"><div class="linha"><div class="cresce"><h3>Treino misturado</h3><span class="muted" style="font-size:.88rem">10 puzzles de temas diferentes, sem dizer qual. Vale rating.</span></div><span class="chip acc">${Misto.rotulo()}</span></div></button>
           <button class="card click" data-m="rev"><div class="linha"><div class="cresce"><h3>Revisão espaçada</h3><span class="muted" style="font-size:.88rem">O que você errou volta em 1, 3, 7, 16 e 35 dias.</span></div><span class="chip ${nv ? 'ouro' : 'ok'}">${nv ? nv + ' para hoje' : 'em dia'}</span></div></button>
           <div class="grade2">
-            <button class="card click" data-m="rush"><h3>Relâmpago</h3><span class="muted" style="font-size:.85rem">3 minutos, dificuldade crescente, 3 erros e acabou.</span><span class="chip ouro">Recorde ${S.rush}</span></button>
-            <button class="card click" data-m="pica"><h3>Pica-pau</h3><span class="muted" style="font-size:.85rem">O mesmo conjunto em ciclos cada vez mais rápidos.</span><span class="chip">${S.pica ? S.pica.ciclos.length + (S.pica.ciclos.length === 1 ? ' ciclo' : ' ciclos') : 'nenhum ciclo'}</span></button>
+            <button class="card click" data-m="rush"><h3>Relâmpago</h3><span class="muted" style="font-size:.85rem">3 minutos, dificuldade crescente, 3 erros e acabou.</span>${S.rush ? `<span class="chip ouro">Recorde ${S.rush}</span>` : ''}</button>
+            <button class="card click" data-m="pica"><h3>Pica-pau</h3><span class="muted" style="font-size:.85rem">O mesmo conjunto em ciclos cada vez mais rápidos.</span>${S.pica && S.pica.ciclos.length ? `<span class="chip">${S.pica.ciclos.length + (S.pica.ciclos.length === 1 ? ' ciclo' : ' ciclos')}</span>` : ''}</button>
           </div>
-          <button class="card click" data-m="golpe"><div class="linha"><div class="cresce"><h3>Golpe ou não?</h3><span class="muted" style="font-size:.88rem">Posições com e sem tática, misturadas. Decida antes de jogar.</span></div><span class="chip acc">novo</span></div></button>
-          <button class="card click" data-m="motivo"><div class="linha"><div class="cresce"><h3>Motivo tático</h3><span class="muted" style="font-size:.88rem">Diga o nome do golpe e depois jogue. O tabuleiro cresce de 4×4 a 8×8.</span></div><span class="chip acc">novo</span></div></button>
+          <button class="card click" data-m="golpe"><div class="linha"><div class="cresce"><h3>Golpe ou não?</h3><span class="muted" style="font-size:.88rem">Posições com e sem tática, misturadas. Decida antes de jogar.</span></div></div></button>
+          <button class="card click" data-m="motivo"><div class="linha"><div class="cresce"><h3>Motivo tático</h3><span class="muted" style="font-size:.88rem">Diga o nome do golpe e depois jogue. O tabuleiro cresce de 4×4 a 8×8.</span></div></div></button>
           ${Trilha.cartao()}
           ${Kotov.cartao()}
           ${Plano.cartao()}
