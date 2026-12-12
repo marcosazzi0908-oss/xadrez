@@ -216,7 +216,7 @@ b, strong { font-weight: 800; }
 .muted { color: var(--muted); }
 /* a fonte mono fica reservada para notação de lances e relógios; contadores usam números tabulares */
 .chip.mono, .num { font-family: var(--font-body); font-variant-numeric: tabular-nums; font-weight: 800; }
-.eyebrow { font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 800; }
+.eyebrow { font-size: .82rem; color: var(--muted); font-weight: 700; }
 
 #app { display: flex; flex-direction: column; height: 100%; max-width: 640px; margin: 0 auto; }
 .topbar { display: flex; align-items: center; gap: 10px; min-height: 54px; padding-block: 6px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); background: var(--topbar); }
@@ -507,21 +507,33 @@ nav.abas button[aria-current="page"]::before { content: ""; position: absolute; 
 .arm-aviso { border-left: 4px solid #C2413A; } .arm-aviso.escapou, .arm-aviso.castigou { border-left-color: #2C8A4B; }
 /* estudo do dia */
 .ed { gap: 12px; }
-.ed-atual { display: flex; gap: 12px; align-items: flex-start; }
-.ed-ico { flex: none; width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; font-size: 1.5rem; background: rgba(255,255,255,.08); }
-.ed-etapa { display: block; font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
-.ed-atual h2 { margin: 2px 0; }
-.ed-pq { margin: 0; font-size: .88rem; line-height: 1.45; padding: 8px 10px; border-left: 3px solid var(--accent); background: rgba(255,255,255,.04); border-radius: 0 8px 8px 0; }
-.ed-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.ed-item { width: 100%; display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 10px; border: 1px solid transparent; background: rgba(255,255,255,.04); color: inherit; font: inherit; font-size: .9rem; text-align: left; cursor: pointer; }
+.heroi { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.heroi-tab { display: block; width: 100%; max-width: min(300px, 100%); margin-inline: auto; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 6px; }
+.heroi-tab .mini { border-radius: 4px; box-shadow: 0 0 0 4px var(--sunken, rgba(0,0,0,.25)), 0 10px 24px rgba(0, 0, 0, .35); }
+.heroi-tab:focus-visible { outline: 3px solid var(--gold); outline-offset: 6px; }
+.heroi figcaption { text-align: center; font-size: .8rem; color: var(--muted); }
+.ed-atual { display: flex; flex-direction: column; gap: 2px; }
+.ed-etapa { display: block; font-size: .85rem; font-weight: 700; color: var(--accent); }
+.ed-atual h2 { margin: 0; }
+.ed-pq { margin: 0; font-size: .88rem; line-height: 1.45; }
+.ed-pq summary { cursor: pointer; color: var(--muted); font-weight: 700; width: max-content; max-width: 100%; }
+.ed-pq[open] { padding: 8px 10px; border-left: 3px solid var(--accent); background: rgba(255,255,255,.04); border-radius: 0 8px 8px 0; }
+.ed-pq[open] summary { margin-bottom: 4px; }
+/* os blocos do dia como um caminho: a linha liga um passo ao seguinte */
+.ed-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.ed-lista li { position: relative; }
+.ed-lista li:not(:last-child)::after { content: ""; position: absolute; left: 21px; top: 34px; bottom: -8px; width: 2px; background: currentColor; opacity: .18; pointer-events: none; }
+.ed-lista li:has(.ed-item.f):not(:last-child)::after { background: #2C8A4B; opacity: .7; }
+.ed-item { width: 100%; display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 10px; border: 1px solid transparent; background: none; color: inherit; font: inherit; font-size: .9rem; text-align: left; cursor: pointer; }
+.ed-item:hover { background: rgba(255,255,255,.05); }
 .ed-item .cresce { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ed-item small { display: block; font-size: .68rem; text-transform: uppercase; letter-spacing: .05em; opacity: .7; }
-.ed-item.a { border-color: var(--accent); }
+.ed-item small { display: block; font-size: .75rem; opacity: .72; }
+.ed-item.a { border-color: var(--accent); background: rgba(255,255,255,.04); }
 .ed-item.f { opacity: .6; }
 .ed-item.f .cresce { text-decoration: line-through; }
-.ed-n { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: .8rem; font-weight: 700; background: rgba(255,255,255,.1); }
-.ed-item.f .ed-n { background: #2C8A4B; color: #fff; }
-.ed-item.a .ed-n { background: var(--accent); color: #fff; }
+.ed-n { flex: none; position: relative; z-index: 1; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: .8rem; font-weight: 700; background: var(--continuar-bg, var(--painel-bg)); box-shadow: inset 0 0 0 2px rgba(255,255,255,.22); }
+.ed-item.f .ed-n { background: #2C8A4B; color: #fff; box-shadow: none; }
+.ed-item.a .ed-n { background: var(--accent); color: #fff; box-shadow: none; }
 .ed-semana { display: flex; justify-content: space-between; gap: 2px; }
 .ed-semana span { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: .68rem; opacity: .55; padding: 4px 0; border-radius: 8px; }
 .ed-semana span i { font-style: normal; font-size: 1.05rem; }
@@ -600,7 +612,7 @@ textarea.campo { font: 500 .85rem/1.45 var(--font-mono); resize: vertical; }
 .secao-j { display: flex; flex-direction: column; gap: 6px; }
 .banner-j { background: var(--sc); color: #fff; border-radius: calc(var(--r) + 4px); padding: 14px 16px; display: flex; align-items: center; gap: 12px; box-shadow: 0 5px 0 var(--ss); margin-bottom: 14px; }
 .banner-j h2 { color: #fff; font-size: 1.3rem; }
-.eyebrow-j { font-size: .72rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; opacity: .85; }
+.eyebrow-j { font-size: .82rem; font-weight: 700; opacity: .9; }
 .banner-j .pular { background: rgba(0, 0, 0, .22); color: #fff; box-shadow: 0 3px 0 rgba(0, 0, 0, .25); flex: none; border: 2px solid rgba(255, 255, 255, .35); }
 .selo-ok { width: 38px; height: 38px; border-radius: 50%; background: rgba(255, 255, 255, .25); display: grid; place-items: center; flex: none; }
 .selo-ok svg { width: 22px; height: 22px; }
@@ -619,7 +631,7 @@ textarea.campo { font: 500 .85rem/1.45 var(--font-mono); resize: vertical; }
 .no.travado .no-icone { width: 30px; height: 30px; opacity: .8; }
 .no.feito .no-icone svg .pc, .no .no-icone > svg.pc { position: static; }
 @keyframes pulso { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
-.comecar { position: absolute; bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%); background: var(--surface); color: var(--sc); border: 2px solid var(--line); font-weight: 900; font-size: .78rem; letter-spacing: .06em; text-transform: uppercase; padding: 6px 12px; border-radius: 10px; white-space: nowrap; box-shadow: 0 3px 0 var(--press); z-index: 2; }
+.comecar { position: absolute; bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%); background: var(--surface); color: var(--sc); border: 2px solid var(--line); font-weight: 800; font-size: .85rem; padding: 6px 12px; border-radius: 10px; white-space: nowrap; box-shadow: 0 3px 0 var(--press); z-index: 2; }
 .comecar::after { content: ""; position: absolute; top: 100%; left: 50%; transform: translateX(-50%); border: 7px solid transparent; border-top-color: var(--surface); }
 .no-linha:has(.comecar) { margin-top: 38px; }
 .estrelas { display: inline-flex; gap: 2px; }
@@ -6280,28 +6292,46 @@ function telaInicio() {
     /* plano curto (1 ou 2): fica o mais importante; a ordem de execução continua a do dia */
     /* entram as que couberam no tempo (com o tempo que ganharam) e as que já foram feitas hoje */
     Object.keys(rep.alloc).forEach(id => { if (BLOCOS[id]) BLOCOS[id].min = rep.alloc[id]; });
+    Object.keys(BLOCOS).forEach(id => { if (BLOCOS[id]) BLOCOS[id].id = id; });
     const itens = ed.ids.filter(id => BLOCOS[id] && (id in rep.alloc || BLOCOS[id].feito())).map(id => BLOCOS[id]);
+    /* tabuleiro da abertura da tela: a posição do bloco atual quando ela existe; senão, o puzzle do dia */
+    const posHeroi = (it, pd) => {
+      if (it && it.id === 'part') return { fen: X.START, ori: S.cfg.cor === 'b' ? 'b' : 'w', leg: 'Posição inicial da sua partida', doBloco: true };
+      const amostra = (p, leg) => p && p.fen ? { fen: p.fen, ori: p.fen.split(' ')[1], leg, doBloco: true } : null;
+      let h = null;
+      if (it && it.id === 'rev') h = nt ? amostra(Trilha.vencidos()[0], 'Uma posição dos seus erros, na Trilha') : amostra(puzzle(vencidos()[0]), 'Uma das suas revisões de hoje');
+      if (it && it.id === 'tat') {
+        const lista = fr ? porTema(fr.t) : PZ;
+        const p = lista.slice().sort((a, b) => Math.abs(a.rating - S.rating) - Math.abs(b.rating - S.rating))[0];
+        h = amostra(p, fr ? 'Um puzzle do seu tema fraco' : 'Um puzzle no seu nível');
+      }
+      if (h) return h;
+      if (pd) return { fen: pd.fen, ori: pd.fen.split(' ')[1], leg: `Puzzle do dia (${pd.fen.split(' ')[1] === 'w' ? 'brancas' : 'pretas'} jogam): toque para resolver`, doBloco: false };
+      return { fen: X.START, ori: 'w', leg: '', doBloco: false };
+    };
     const fora = rep.fora.filter(id => BLOCOS[id] && !BLOCOS[id].feito()).map(id => BLOCOS[id].etapa.replace(/ ⭐$/, ''));
     const desenhar = () => {
       const pd = puzzleDoDia();
       const cl = classe(S.rating);
-      const nivel = NIVEIS[S.cfg.nivel - 1];
       itens.forEach(i => { i.ok = !!i.feito(); });
       if (BLOCOS.pilar.ok && PZ.length && Pilares.concluir(pk, hoje())) salvar();
       const feitosHoje = itens.filter(i => i.ok).length;
       const ki = itens.findIndex(i => !i.ok);
       const prox1 = itens[ki];
       const minTot = itens.filter(i => !i.ok).reduce((a, i) => a + i.min, 0);
+      const hp = posHeroi(prox1, pd);
+      const fig = `<figure class="heroi"><button class="heroi-tab" id="heroi-tab" aria-label="${esc(hp.doBloco && prox1 ? 'Começar: ' + prox1.t : hp.leg)}">${miniTab(hp.fen, hp.ori)}</button>${hp.leg ? `<figcaption>${esc(hp.leg)}</figcaption>` : ''}</figure>`;
       const cicloV = Pilares.ciclo(), feitosC = Pilares.feitosNoCiclo(), hojeFeito = cic.hist[hoje()];
       main.innerHTML = `
       <section class="perfil"><div class="avatar" title="Sua classe">${pecaSvg('w', cl.peca)}</div><div class="cresce" style="display:flex;flex-direction:column;gap:3px"><div class="linha" style="gap:8px"><b>Classe ${cl.nome}</b><span class="chip acc">${S.rating}</span></div>
         <div class="progresso" style="height:6px"><i style="width:${cl.pct}%"></i></div><span class="muted" style="font-size:.8rem">${cl.prox ? `Faltam ${cl.falta} pontos de rating para a classe ${cl.prox}` : 'Classe máxima. Parabéns!'}</span></div></section>
       <section class="painel continuar ed">
         <div class="linha"><span class="eyebrow cresce">Estudo do dia · ${feitosHoje} de ${itens.length}</span>${d.estudo && tempo ? `<span class="chip ${(d.seg || 0) >= tempo * 60 ? 'acc' : ''}" title="Tempo com o app na tela desde o primeiro Começar">⏱️ ${Math.min(tempo, Math.floor((d.seg || 0) / 60))} de ${tempo} min</span>` : minTot ? `<span class="chip">≈ ${minTot} min</span>` : ''}</div>
-        ${prox1 ? `<div class="ed-atual"><span class="ed-ico">${prox1.ico}</span><div class="cresce"><span class="ed-etapa">${esc(prox1.etapa)}</span><h2>${esc(prox1.t)}</h2><span class="muted" style="font-size:.88rem">${esc(prox1.s)}</span></div></div>
-          <p class="ed-pq"><b>Por quê:</b> ${esc(prox1.pq)}</p>
+        ${prox1 ? `<div class="ed-atual"><span class="ed-etapa">${prox1.ico} ${esc(prox1.etapa)}</span><h2>${esc(prox1.t)}</h2><span class="muted" style="font-size:.88rem">${esc(prox1.s)}</span></div>
+          ${fig}
+          <details class="ed-pq"><summary>Por que isso agora?</summary>${esc(prox1.pq)}</details>
           <button class="btn pri grande larg" id="continuar">Começar · ${prox1.min} min</button>`
-        : `<h2>Estudo do dia completo! 🎉</h2><span class="muted" style="font-size:.9rem">Volte amanhã para manter a sequência de ${sequencia()} dia${sequencia() === 1 ? '' : 's'}. No próximo treino, o pilar é outro.</span>`}
+        : `${fig}<h2>Estudo do dia completo! 🎉</h2><span class="muted" style="font-size:.9rem">Volte amanhã para manter a sequência de ${sequencia()} dia${sequencia() === 1 ? '' : 's'}. No próximo treino, o pilar é outro.</span>`}
         <ol class="ed-lista">${itens.map((it, k) => `<li><button class="ed-item ${it.ok ? 'f' : k === ki ? 'a' : ''}" data-k="${k}"><span class="ed-n">${it.ok ? '✓' : k + 1}</span><span class="cresce"><small>${esc(it.etapa)}</small>${esc(it.t)}</span><span class="muted num">${it.min}′</span></button></li>`).join('')}</ol>
         <div class="ed-ciclo"><div class="linha"><b class="cresce" style="font-size:.85rem">Método dos 6 Pilares · ciclo ${cic.n}</b><span class="muted" style="font-size:.75rem">1 pilar por dia de treino</span></div>
           <div class="ed-semana" aria-label="Pilares do ciclo">${cicloV.map(p => { const f = feitosC.includes(p) || (p === pk && hojeFeito); return `<span class="${p === pk ? 'hoje' : ''} ${f ? 'feito' : ''}" title="${esc(Pilares.NOME[p])}${cic.prio === p ? ' (prioridade)' : ''}"><i>${f && p !== pk ? '✓' : Pilares.ICO[p]}</i>${esc(Pilares.NOME[p].split('/')[0])}${cic.prio === p ? '⭐' : ''}</span>`; }).join('')}</div>
@@ -6311,17 +6341,17 @@ function telaInicio() {
       ${Natal.cartao()}
       ${Resumo.cartao()}
       ${S.partida ? acao('cont-part', ICON.jogar, '#5b7a3a', 'Continuar partida', `${S.partida.lances.length} lances · nível ${S.partida.nivel}`) : ''}
-      <button class="tile" id="jogar-tile">${miniTab(X.START, S.cfg.cor === 'b' ? 'b' : 'w')}<div class="lado"><span class="eyebrow">Jogar</span><b>Contra o computador</b><span class="muted" style="font-size:.85rem">Nível ${nivel.n} · ${esc(nivel.nome)} (${nivel.elo})</span><span class="btn pri peq">Jogar</span></div></button>
-      ${pd ? `<button class="tile" id="pzdia">${miniTab(pd.fen, pd.fen.split(' ')[1])}<div class="lado"><span class="eyebrow">Puzzle do dia</span><b>${esc(descTema(pd))}</b><span class="muted" style="font-size:.85rem">${pd.fen.split(' ')[1] === 'w' ? 'Brancas' : 'Pretas'} jogam · ${pd.rating}</span><span class="btn peq">Resolver</span></div></button>` : ''}`;
+      ${pd && hp.doBloco ? `<button class="tile" id="pzdia">${miniTab(pd.fen, pd.fen.split(' ')[1])}<div class="lado"><span class="eyebrow">Puzzle do dia</span><b>${esc(descTema(pd))}</b><span class="muted" style="font-size:.85rem">${pd.fen.split(' ')[1] === 'w' ? 'Brancas' : 'Pretas'} jogam · ${pd.rating}</span><span class="btn peq">Resolver</span></div></button>` : ''}`;
       const comecar = () => { if (!d.estudo) { d.estudo = true; salvar(); } };
       $$('.ed-item', main).forEach(b => b.onclick = () => { comecar(); itens[+b.dataset.k].ir(); });
       const ct = $('#continuar', main); if (ct) ct.onclick = () => { comecar(); prox1.ir(); };
       const nt = $('#ir-natal', main); if (nt) nt.onclick = () => Natal.tela(telaInicio);
       $$('#plano-tempo [data-tp]', main).forEach(b => b.onclick = () => { d.tempo = S.cfg.tempo = +b.dataset.tp; if (!d.tempo || d.tempo * 60 > (d.seg || 0)) d.av = d.tempo && d.tempo * 60 - 120 <= (d.seg || 0) ? 1 : 0; salvar(); telaInicio(); });
-      $('#jogar-tile', main).onclick = () => irAba('jogar');
       const cp = $('#cont-part', main); if (cp) cp.onclick = partida;
       const rs = $('#ir-resumo', main); if (rs) rs.onclick = () => Resumo.tela(telaInicio);
-      const pz = $('#pzdia', main); if (pz) pz.onclick = () => { let primeiro = true; abaAtual = 'taticas'; const vistos = new Set([pd.id]); sessaoPuzzles('Puzzle do dia', { rated: true, proximo: () => { if (primeiro) { primeiro = false; return pd; } const p = proximoAdaptativo(vistos); if (p) vistos.add(p.id); return p; } }); };
+      const abrirPzDia = () => { let primeiro = true; abaAtual = 'taticas'; const vistos = new Set([pd.id]); sessaoPuzzles('Puzzle do dia', { rated: true, proximo: () => { if (primeiro) { primeiro = false; return pd; } const p = proximoAdaptativo(vistos); if (p) vistos.add(p.id); return p; } }); };
+      const pz = $('#pzdia', main); if (pz) pz.onclick = abrirPzDia;
+      $('#heroi-tab', main).onclick = () => { if (hp.doBloco && prox1) { comecar(); prox1.ir(); } else if (pd) abrirPzDia(); };
     };
     desenhar();
     if (!PZ.length) pzCarregado.then(() => { if (abaAtual === 'inicio' && $('.ed')) telaInicio(); });
